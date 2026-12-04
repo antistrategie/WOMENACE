@@ -118,10 +118,16 @@ public static class SupportTeams
             new Member("MTR01_MemberC", "Chiffon"),
             new Member("MTR01_MemberB", "Cashmere"),
             new Member("MTR01_MemberA", "Taffeta")),
+        new("AGL01", "porcelain",
+            new RifleMember("AGL01_MemberC", "porcelain_ClukaySR01_WL", "active.porcelain_rifle_suppressive_fire"),
+            new Member("AGL01_MemberA", "Celadon"),
+            new Member("AGL01_MemberC", "Blanc"),
+            new Member("AGL01_MemberB", "Sancai")),
     };
 
     private static readonly Dictionary<string, Team> BySquadId = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Team> ByLockedItemId = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, Team> ByRifleSkillId = new(StringComparer.Ordinal);
 
     static SupportTeams()
     {

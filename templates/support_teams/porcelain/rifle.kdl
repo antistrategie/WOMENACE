@@ -1,0 +1,77 @@
+clone "SkillTemplate" from="active.light_mg_suppressive_fire" id="active.porcelain_rifle_suppressive_fire" {
+    // Innate rifle skill granted on player_squad.porcelain rather than weapon.porcelain, so it
+    // appears beside Deploy and stays off the weapon card. No weapon item backs an innate skill,
+    // so its ranges and Attack ballistics (cloned from weapon.klukai) live on the skill.
+    set "Title" {
+        set "m_DefaultTranslation" "Suppressive Fire"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Blanc fires a sweeping rifle salvo at a target area to suppress the enemy."
+    }
+
+    // Beside Deploy on the tactical bar without claiming Deploy's stance hotkey.
+    set "Order" enum="SkillOrder" "First"
+    set "KeyBind" enum="KeyBindPlayerSetting" "Auto"
+    set "ExecutingElement" enum="ExecutingElementType" "All"
+
+    set "IsLimitedUses" #true
+    set "Uses" 5
+
+    // Usable in every stance (standing, deployed or set up).
+    set "IsDeploymentRequired" #false
+    set "IsWeaponSetupRequired" #false
+
+    // Layer 0 holds the crew's stance while SupportTeamRifleSystem drives Layer 1 (Rifle).
+    set "AnimationType" enum="AnimationType" "None"
+    set "IsOverrideAimSlot" #true
+    set "OverrideAimSlot" enum="VisualAlterationSlot" "None"
+    set "MuzzleType" enum="MuzzleType" "Muzzle2"
+
+    set "IsUsedInBackground" #false
+    set "OverrideBackgroundUseWithSkill" #null
+
+    clear "Tags"
+    append "Tags" "inaccurate"
+    append "Tags" "suppressive"
+    append "Tags" "projectile"
+    append "Tags" "mobile"
+
+    // HK416 (weapon.klukai) ranges and Attack ballistics.
+    set "IsOverridingRanges" #true
+    set "MinRange" 1
+    set "IdealRange" 4
+    set "MaxRange" 8
+
+    set "EventHandlers" index=0 {
+        set "Damage" 10.0
+        set "DamageDropoff" -0.82
+        set "ArmorPenetration" 28.0
+        set "ArmorPenetrationDropoff" -1.86
+        set "DamageToArmorDurability" 9.0
+        set "DamageToArmorDurabilityDropoff" -0.62
+        set "AccuracyBonus" 10.0
+        set "AccuracyDropoff" -6.0
+        set "Suppression" 3.0
+    }
+
+    // HK416 burst audio (matching active.fire_klukai_hk416).
+    clear "SoundsOnAttackPerElement"
+    clear "SoundsOnAttack"
+    append "SoundsOnAttack" {
+        set "bankId" "wmgfl_weapons_ar_addition_bank"
+        set "itemId" "ar_burst"
+    }
+    append "SoundsOnAttack" {
+        set "bankId" "weapons_soundbank"
+        set "itemId" "small_caliber_brass_burst"
+    }
+    append "SoundsOnAttack" {
+        set "bankId" "wmgfl_weapons_ar_addition_bank"
+        set "itemId" "ar_burst_distant"
+    }
+    clear "SoundsOnAttackFar"
+    append "SoundsOnAttackFar" {
+        set "bankId" "wmgfl_weapons_ar_addition_bank"
+        set "itemId" "ar_burst_distant"
+    }
+}

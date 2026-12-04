@@ -1,0 +1,271 @@
+clone "TagTemplate" from="unique" id="wmgfl_team_porcelain"
+
+// Team Porcelain, GFL2's AGL01 Armed Echelon. One element whose body is the whole crew and
+// automatic grenade launcher (SupportTeamSystem loads porcelain/default/main), on the construct
+// animator contract. Its body, clips and sprites are built by scripts/support_team/prepare_team.py.
+// The speaker's Tags carry no wmgfl token, so the Doll systems keyed on that marker leave the team
+// alone.
+clone "SpeakerTemplate" from="sy" id="wmgfl_porcelain_speaker" {
+    set "Tags" "female infantry"
+    set "Nickname" {
+        set "m_DefaultTranslation" "Porcelain"
+    }
+    // The full name heads the unit window and the mission's unit panel, so it names the team.
+    // Celadon, the crew's leader, is the first of the crew listed under it.
+    set "Forename" {
+        set "m_DefaultTranslation" "Team Porcelain"
+    }
+    set "Surname" {
+        set "m_DefaultTranslation" ""
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Name: Team Porcelain
+
+            Proficiency: Automatic Grenade Launcher Team
+
+            Members: Celadon (leader), Blanc (loader), Sancai (operator)
+
+            Affiliation(s): Doll Community
+            """
+    }
+
+    // The bark and slot portraits are the leader's face, as the roster's other portraits are a
+    // Doll's head, and the stand image is the whole crew with Celadon in front
+    // (scripts/support_team/make_team_sprites.py).
+    set "BarkImage" asset="porcelain/bark"
+    set "StandLookLeftImage" asset="porcelain/stand_look_left"
+    set "StandLookRightImage" asset="porcelain/stand_look_right"
+    set "StandLookRightInactiveImage" asset="porcelain/stand_look_right_inactive"
+}
+
+clone "ElementAnimatorTemplate" from="animator.construct_soldier" id="animator.porcelain" {
+    set "DeathBehaviour" enum="AnimatorDeathBehaviour" "DeathAnimations"
+}
+
+clone "ArmorTemplate" from="armor.player_fatigues" id="armor.porcelain_default" {
+    set "Title" {
+        set "m_DefaultTranslation" "Porcelain Field Kit"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Field Kit"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "The crew's own field gear, kept neat and pressed between kung fu films and mala hotpot."
+    }
+    append "OnlyEquipableBy" "wmgfl_team_porcelain"
+    append "Tags" "jy_no_sell"
+}
+
+// The MK9MOD2 K-GMW's stats, deploy step and encumbrance, as the team's main weapon.
+clone "WeaponTemplate" from="specialweapon.tripod_auto_grenade_launcher" id="weapon.porcelain" {
+    set "Title" {
+        set "m_DefaultTranslation" "Porcelain AGL"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Auto Launcher"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Issued from a deal with Vasily and Dr. White. Since Mokosh cannot make use of this weapon, it was gifted to the Commander. While they love the feeling of blasting through belts of ammo, the Doll Community's supply is limited so they must constantly fight the urge to do so."
+    }
+    // The team's main weapon. Its grenade launcher is part of the team's body, so the weapon
+    // carries no model of its own for the back or the hand.
+    set "SlotType" enum="ItemSlot" "InfantryWeapon"
+    set "Model" #null
+    set "ModelSecondary" #null
+
+    set "Icon" asset="weapon/porcelain/Icon"
+    set "IconEquipment" asset="weapon/porcelain/IconEquipment"
+    set "IconEquipmentDisabled" asset="weapon/porcelain/IconEquipmentDisabled"
+    set "IconSkillBar" asset="weapon/porcelain/IconSkillBar"
+    set "IconSkillBarDisabled" asset="weapon/porcelain/IconSkillBarDisabled"
+    append "OnlyEquipableBy" "wmgfl_team_porcelain"
+    append "Tags" "jy_no_sell"
+    // The fire skill is the team's own clone. The deploy skill and the encumbrance stay as the
+    // K-GMW has them.
+    set "SkillsGranted" index=0 "active.porcelain_launch_frag_grenade_salvo"
+}
+
+// The grenade salvo, with the team's own skill icon and burst timing matched to its Fire clip.
+// A clone, so vanilla's K-GMW keeps its own. Every ImpactOnSurface entry stays as cloned (the
+// preloader indexes all 14).
+clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="active.porcelain_launch_frag_grenade_salvo" {
+    set "Icon" asset="weapon/porcelain/SkillIcon"
+    set "IconDisabled" asset="weapon/porcelain/SkillIconDisabled"
+    set "Uses" 10
+    // The Fire clip carries the whole burst in one take (1.88 s, with three kicks at 0.05 s,
+    // 0.18 s and 0.30 s), so Shoot_Single fires once for the salvo rather than queueing another
+    // trigger on each repetition.
+    set "IsPlayingAnimationForEachRepetition" #false
+    set "DelayAfterAnimationTrigger" 0.05
+    set "RepetitionDelay" 0.13
+}
+
+clone "EntityTemplate" from="player_squad.carda" id="player_squad.porcelain" {
+    append "Tags" "wmgfl_team_porcelain"
+    append "Tags" "jy_armor_restricted"
+    append "Tags" "jy_weapon_restricted"
+    append "Tags" "jy_special_restricted"
+    append "Tags" "jy_vehicle_restricted"
+
+    set "OverrideAnimatorController" #null
+    set "AnimatorTemplate" "animator.porcelain"
+    // Carda's squad aims with its Animation slot, which leaves the element's facing alone and
+    // hands the turn to the human soldier controller's rotation parameters. The team's own
+    // controller has no turning states, so it aims as vanilla's constructs do, by turning the
+    // whole element to the target (Element.AimAt).
+    set "AimWithVisualSlot" enum="VisualAlterationSlot" "EntireModel"
+
+    // The emblem: the team's grenade-salvo skill icon over Mokosh's logo.
+    set "Badge" asset="porcelain/badge_unit_window"
+    set "BadgeWhite" asset="porcelain/badge_white"
+
+    // The affiliation, which the header shows after the rank, as a Doll's squad does.
+    set "Title" {
+        set "m_DefaultTranslation" "Doll Community"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A trio that extols the virtues of firepower. Its members are the leader Celadon, the loader Blanc and the operator Sancai. As adherents of firepower supremacy, they actively applied to operate an automatic grenade launcher, a weapon that could drench the battlefield in explosions. They are very enthusiastic about fighting."
+    }
+
+    clear "Items"
+    append "Items" "armor.porcelain_default"
+    append "Items" "weapon.porcelain"
+
+    // Innate rifle skill, shown beside Deploy rather than on the heavy weapon.
+    append "Skills" "active.porcelain_rifle_suppressive_fire"
+
+    set "Properties" {
+        set "MinElements" 1
+        set "MaxElements" 1
+    }
+
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "OverrideScaleForSquadLeader" #false
+}
+
+clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.porcelain" {
+    set "InfantryUnitTemplate" "player_squad.porcelain"
+    set "SpeakerTemplate" "wmgfl_porcelain_speaker"
+    set "CustomHead" #null
+    set "UnitTitle" {
+        set "m_DefaultTranslation" "Armed Echelon"
+    }
+    set "UnitDescription" {
+        set "m_DefaultTranslation" "A trio that extols the virtues of firepower. Its members are the leader Celadon, the loader Blanc and the operator Sancai. As adherents of firepower supremacy, they actively applied to operate an automatic grenade launcher, a weapon that could drench the battlefield in explosions. They are very enthusiastic about fighting."
+    }
+
+    set "Slot" asset="porcelain/slot"
+    set "SlotInactive" asset="porcelain/slot_inactive"
+    set "SlotBadge" asset="porcelain/slot_badge"
+
+    set "BadgeDragged" asset="porcelain/badge_dragged"
+    set "BigBadge" asset="porcelain/big_badge"
+    set "BadgeUnitWindow" asset="porcelain/badge_unit_window"
+    set "BadgeMini" asset="porcelain/badge_mini"
+
+    // The crew are Doll Community, so the portraits stand on its disc, as a Doll's do.
+    set "FactionBackground" asset="factions/background_doll_community_1180x1040"
+    set "BigBackground" asset="factions/background_doll_community_972x906"
+    set "SlotFactionBackground" asset="factions/background_doll_community_162x162"
+
+    // GFL2 gives the team no voice but its skill call-out, so every bark the leader inherits is
+    // silent, and the moods are blank, as Carda's lines are her own.
+    set "HiringSelectBarkSound" {
+        set "bankId" 0
+        set "itemId" 0
+    }
+    set "HiredBarkSound" {
+        set "bankId" 0
+        set "itemId" 0
+    }
+    set "PromotionBarkSounds" index=0 {
+        set "Sound" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "PromotionBarkSounds" index=1 {
+        set "Sound" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "PromotionBarkSounds" index=2 {
+        set "Sound" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "PromotionBarkSounds" index=3 {
+        set "Sound" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+
+    clear "EmotionalStateResponses"
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Eager"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Determined"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Overconfident"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Euphoric"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Hesitant"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Frustrated"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Disheartened"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Miserable"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "GoodwillTowards"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "AnimosityTowards"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+}

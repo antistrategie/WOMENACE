@@ -1,0 +1,88 @@
+{
+  "team": "porcelain",
+  "code": "AGL01",
+  "archives": {
+    "crew_idle_scene": "9ad20bec896773744c1a7d1a375bed1a.bundle:0",
+    "idle_clips": "73894074f0e58cf81f9108752dc6ef4d.bundle:0",
+    "crew_weapon_ultraskill": "2b8d21fc16a31a3de00dbf56589422b9.bundle:0",
+    "launcher_mesh": "e8b07514d15ba4c219f78a5aaf23e60e.bundle:0",
+    "launcher_textures": "f3be277b5b3a5df567eaaa3ec9bb4c88.bundle:0",
+    "launcher_material": "a4ffbe68907498163a800a8996ed9bfd.bundle:5317565",
+    "rifle": "4c8f6ce9a3f9a967c3ceade81d2c7098.bundle:0",
+    "lind_clips": "1a476fe52d06a2ce8e173e5ae076f667.bundle:0"
+  },
+  "exports": [
+    {
+      "out": "export/states",
+      "scene_root": "c_AGL01_Idle",
+      "archives": ["crew_idle_scene", "idle_clips", "launcher_mesh", "launcher_textures", "launcher_material", "rifle", "lind_clips"],
+      "objects": {
+        "AGL01_MemberA": ["c_AGL01_MemberA_slg_Idel", "@lind"],
+        "AGL01_MemberB": ["c_AGL01_MemberB_slg_Idel", "@lind"],
+        "AGL01_MemberC": ["c_AGL01_MemberC_slg_Idel", "@lind"],
+        "AGL01_WL": ["c_AGL01_slg_Idel_Weapon"],
+        "ClukaySR01_WL": ["c_AGL01_slg_Idel_Gun"],
+        "Binocle": ["c_AGL01_slg_Idel_Binocle"]
+      }
+    },
+    {
+      "out": "export/ult",
+      "scene_root": "AGL01_UltraSkill",
+      "archives": ["crew_weapon_ultraskill", "launcher_mesh", "launcher_textures", "launcher_material", "rifle"],
+      "objects": {
+        "AGL01_MemberA": ["c_AGL01_MemberA_slg_UltraSkill"],
+        "AGL01_MemberB": ["c_AGL01_MemberB_slg_UltraSkill"],
+        "AGL01_MemberC": ["c_AGL01_MemberC_slg_UltraSkill"],
+        "AGL01_WL": ["c_AGL01_slg_UltraSkill_Weapon"],
+        "AGL01_Bullet_WL": ["c_AGL01_slg_UltraSkill_Bullet"],
+        "ClukaySR01_WL": ["c_AGL01_slg_UltraSkill_Gun"],
+        "Binocle": ["c_AGL01_slg_UltraSkill_Binocle"]
+      }
+    }
+  ],
+  "clip_sets": {
+    "lind": ["c_LindSSR01_slg_Run", "c_LindSSR01_slg_RunStart", "c_LindSSR01_slg_RunStop", "c_LindSSR01_slg_Idle",
+             "c_LindSSR01_slg_Fire", "c_LindSSR01_slg_KnockBack", "c_LindSSR01_slg_Die", "c_LindSSR01_slg_MoveOverCover"]
+  },
+  "art": {
+    "Support_Whole_GuildWar_AGL01": "594fe376fa7175a31ff91609ffc4f101.bundle:0",
+    "Support_Card_GuildWar_AGL01": "594fe376fa7175a31ff91609ffc4f101.bundle:0",
+    "Skill_AGL01_Active": "9405364c5f0c1f4a8bcb6fd5fd6e4113.bundle:0",
+    "Img_GuildWarChapter_Team_AGL01": "dec79686b3c2cd1d42cc3477969cc949.bundle:0",
+    "Img_Guild_Faction_Logo_3": "dec79686b3c2cd1d42cc3477969cc949.bundle:0",
+    "Support_Ammo_LCH_01_1": "ee6abb5ab82bbfd899333c1b219e4804.bundle:0",
+    "Support_Ammo_LCH_01_2": "ee6abb5ab82bbfd899333c1b219e4804.bundle:0",
+    "Support_Ammo_LCH_01_3": "ee6abb5ab82bbfd899333c1b219e4804.bundle:0"
+  },
+  "weapon_render": {
+    "fbx": "export/states/AGL01_WL/AGL01_WL.fbx",
+    "diffuse": "export/states/AGL01_WL",
+    "size": [2400, 1200],
+    "axis": "plus_y"
+  },
+  "sprites": {
+    "whole": "Support_Whole_GuildWar_AGL01",
+    "heads": ["726,800,144", "1090,1050,136", "1402,880,126"],
+    "lead": 0,
+    "front_outline": [
+      "673,872", "682,854", "718,860", "725,843", "746,842",
+      "754,820", "780,803", "815,803", "845,820", "865,850",
+      "865,895", "872,912", "858,925", "882,945", "888,975",
+      "912,980", "920,1045", "912,1070", "912,1105", "903,1105",
+      "902,1072", "892,1072", "895,1120", "898,1135", "865,1135",
+      "840,1132", "785,1132", "742,1126", "718,1135", "700,1135",
+      "718,1085", "702,1080", "704,1040", "716,1005", "736,1000",
+      "744,965", "758,925", "748,900", "748,890", "718,892", "678,888"
+    ],
+    "logo": "Img_Guild_Faction_Logo_3",
+    "icon": "Skill_AGL01_Active",
+    "items": {
+      "standard_agl_ammo": "Support_Ammo_LCH_01_2"
+    },
+    "straighten": false
+  },
+  "install": {
+    "textures_from": "export/states",
+    "skip_textures": ["RampMap_Linear_RGBAHalf.png"]
+  }
+}

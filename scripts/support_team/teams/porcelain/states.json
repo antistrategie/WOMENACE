@@ -1,0 +1,2529 @@
+{
+  "team": "porcelain",
+  "preview": false,
+  "out_dir": "states",
+  "review": "states/porcelain_review.blend",
+  "members": [
+    "export/states/AGL01_MemberA/AGL01_MemberA.fbx",
+    "export/states/AGL01_MemberB/AGL01_MemberB.fbx",
+    "export/states/AGL01_MemberC/AGL01_MemberC.fbx"
+  ],
+  "props": [
+    "export/states/AGL01_WL/AGL01_WL.fbx",
+    "export/states/ClukaySR01_WL/ClukaySR01_WL.fbx",
+    "export/states/Binocle/Binocle.fbx"
+  ],
+  "extra_sources": [
+    "export/ult/AGL01_MemberA/AGL01_MemberA.fbx",
+    "export/ult/AGL01_MemberB/AGL01_MemberB.fbx",
+    "export/ult/AGL01_MemberC/AGL01_MemberC.fbx",
+    "export/ult/AGL01_WL/AGL01_WL.fbx",
+    "export/ult/ClukaySR01_WL/ClukaySR01_WL.fbx"
+  ],
+  "texture_dirs": [
+    "export/states/AGL01_MemberA",
+    "export/states/AGL01_MemberB",
+    "export/states/AGL01_MemberC",
+    "export/states/AGL01_WL",
+    "export/states/ClukaySR01_WL",
+    "export/states/Binocle"
+  ],
+  "crew": ["AGL01_MemberA", "AGL01_MemberB", "AGL01_MemberC"],
+  "prop_names": ["AGL01_WL", "porcelain_ClukaySR01_WL", "porcelain_Binocle"],
+  "formation_clip": {
+    "AGL01_MemberA": "c_AGL01_MemberA_slg_Idel",
+    "AGL01_MemberB": "c_AGL01_MemberB_slg_Idel",
+    "AGL01_MemberC": "c_AGL01_MemberC_slg_Idel"
+  },
+  "prop_idle": {
+    "AGL01_WL": "c_AGL01_slg_Idel_Weapon",
+    "porcelain_ClukaySR01_WL": "c_AGL01_slg_Idel_Gun"
+  },
+  "prop_idle_unscaled": ["AGL01_WL"],
+  "spine_bone": "Spine2_M",
+  "prop_materials": ["cw_", "binocle"],
+  "coat": {
+    "chains": {
+      "L": [
+        ["Cloth_L01", "front"],
+        ["Cloth_L04", "side"],
+        ["Cloth_L07", "back"]
+      ],
+      "R": [
+        ["Cloth_R01", "front"],
+        ["Cloth_R04", "side"],
+        ["Cloth_R07", "back"]
+      ]
+    },
+    "follow": {
+      "front": [1.0, 0.3],
+      "side": [0.7, 0.6],
+      "back": [0.3, 0.9]
+    },
+    "parent": "Spine1_M"
+  },
+  "split": [
+    {
+      "prop": "AGL01_WL",
+      "bone": "Drum",
+      "from": "GrenadeLauncher_MUP02",
+      "axis": 0,
+      "below": -0.055
+    },
+    {
+      "prop": "AGL01_WL",
+      "bone": "GrenadeLauncher_MUP02",
+      "from": "Drum",
+      "axis": 2,
+      "mid_below": 0.25
+    },
+    {
+      "prop": "AGL01_WL",
+      "bone": "GrenadeLauncher_MUP02",
+      "from": "Drum",
+      "axis": 2,
+      "mid_above": 0.46
+    },
+    {
+      "prop": "AGL01_WL",
+      "bone": "Optic",
+      "from": "GrenadeLauncher_MUP02",
+      "axis": 0,
+      "mid_above": 0.07
+    },
+    {
+      "prop": "AGL01_WL",
+      "bone": "GrenadeLauncher_MUP02",
+      "from": "Optic",
+      "axis": 1,
+      "mid_below": 0.38
+    },
+    {
+      "prop": "AGL01_WL",
+      "bone": "GrenadeLauncher_MUP02",
+      "from": "Optic",
+      "axis": 2,
+      "mid_above": 0.07
+    }
+  ],
+  "markers": [
+    {
+      "name": "launcher_muzzle",
+      "prop": "AGL01_WL",
+      "bone": "GrenadeLauncher_MUP02",
+      "at": [0.0, 0.413, 0.894]
+    },
+    {
+      "name": "rifle_muzzle",
+      "prop": "porcelain_ClukaySR01_WL",
+      "bone": "Weapon",
+      "at": [-0.515, 0.07, 0.0]
+    }
+  ],
+  "states": [
+    {
+      "name": "Idle",
+      "loop": true,
+      "in_place": true,
+      "idle_hair": true,
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_LindSSR01_slg_Idle",
+          "offset": 0
+        },
+        "AGL01_MemberB": {
+          "clip": "c_LindSSR01_slg_Idle",
+          "offset": 40
+        },
+        "AGL01_MemberC": {
+          "clip": "c_AGL01_MemberC_slg_Idel",
+          "place": "native"
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "carrier": "AGL01_MemberB",
+          "bone": "Chest_M",
+          "ride": {
+            "at": [-0.2612, 0.5238, 0.0367],
+            "rot": [-32.08, -15.058, -124.209]
+          },
+          "grip_space": "prop",
+          "grips": {
+            "R": {
+              "at": [0.0989, 0.4258, -0.1507],
+              "fingers": [-0.189, -0.9662, -0.175],
+              "palm": [0.1073, -0.1975, 0.9744],
+              "pole": [0.15, 0.5781, -0.3758],
+              "hinge": true,
+              "twist_limit": 70,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.8
+              }
+            },
+            "L": {
+              "at": [0.038, 0.365, 0.532],
+              "fingers": [-1.0, 0.0, 0.0],
+              "palm": [0.0, 1.0, 0.0],
+              "pole": [0.5033, 0.1383, 0.6549],
+              "hinge": true,
+              "twist_limit": 180,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.65
+              }
+            }
+          },
+          "fold": [
+            {
+              "bone": "GrenadeLauncher_L01",
+              "about": [0.288, 0.194, -0.259],
+              "axis": [-0.8006, 0.4321, -0.4152],
+              "angle": 134.62
+            },
+            {
+              "bone": "GrenadeLauncher_R01",
+              "about": [-0.289, 0.194, -0.256],
+              "axis": [-0.7977, -0.4398, 0.4126],
+              "angle": 134.66
+            },
+            {
+              "bone": "GrenadeLauncher_MF01",
+              "about": [0.0, 0.265, 0.25],
+              "axis": [1.0, 0.0083, -0.001],
+              "angle": 133.52
+            }
+          ],
+          "bone_sling": {
+            "GrenadeLauncher_Bnd": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [-0.0238, -0.3411, -0.0098],
+              "rot": [-0.117, 96.318, -19.035],
+              "pivot": [0.0, 0.1, 0.07]
+            },
+            "GrenadeLauncher_MUP01": {
+              "stay": true
+            },
+            "Drum": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [0.0688, 0.2974, 0.0171],
+              "rot": [-108.849, -72.792, -19.109],
+              "pivot": [-0.21, 0.35, 0.356],
+              "grips": {
+                "L": {
+                  "at": [-0.035, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [-1.0, 0.0, 0.0],
+                  "pole": [0.22, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                },
+                "R": {
+                  "at": [-0.377, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [1.0, 0.0, 0.0],
+                  "pole": [-0.64, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                }
+              }
+            }
+          },
+          "hide": {
+            "Optic": 1
+          }
+        },
+        "porcelain_ClukaySR01_WL": "idle",
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.1145, 0.0001, -0.0144],
+            "rot": [98.116, -2.228, 0.662]
+          },
+          "hide": {
+            "Binocle": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "IdleDeployed",
+      "loop": true,
+      "native": true,
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_AGL01_MemberA_slg_Idel"
+        },
+        "AGL01_MemberB": {
+          "clip": "c_AGL01_MemberB_slg_Idel"
+        },
+        "AGL01_MemberC": {
+          "clip": "c_AGL01_MemberC_slg_Idel"
+        }
+      },
+      "props": {
+        "AGL01_WL": "idle",
+        "porcelain_ClukaySR01_WL": "idle",
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.1145, 0.0001, -0.0144],
+            "rot": [98.116, -2.228, 0.662]
+          },
+          "hide": {
+            "Binocle": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "Run",
+      "loop": true,
+      "in_place": true,
+      "idle_hair": true,
+      "lower_knees": 0.35,
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_LindSSR01_slg_Run",
+          "offset": 0,
+          "nudge": [-0.078, 0.062]
+        },
+        "AGL01_MemberB": {
+          "clip": "c_LindSSR01_slg_Run",
+          "offset": 11
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_Run",
+          "offset": 22
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "carrier": "AGL01_MemberB",
+          "bone": "Chest_M",
+          "ride": {
+            "at": [-0.2612, 0.5238, 0.0367],
+            "rot": [-32.08, -15.058, -124.209]
+          },
+          "grip_space": "prop",
+          "grips": {
+            "R": {
+              "at": [0.0989, 0.4258, -0.1507],
+              "fingers": [-0.189, -0.9662, -0.175],
+              "palm": [0.1073, -0.1975, 0.9744],
+              "pole": [0.15, 0.5781, -0.3758],
+              "hinge": true,
+              "twist_limit": 70,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.8
+              }
+            },
+            "L": {
+              "at": [0.038, 0.365, 0.532],
+              "fingers": [-1.0, 0.0, 0.0],
+              "palm": [0.0, 1.0, 0.0],
+              "pole": [0.5033, 0.1383, 0.6549],
+              "hinge": true,
+              "twist_limit": 180,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.65
+              }
+            }
+          },
+          "fold": [
+            {
+              "bone": "GrenadeLauncher_L01",
+              "about": [0.288, 0.194, -0.259],
+              "axis": [-0.8006, 0.4321, -0.4152],
+              "angle": 134.62
+            },
+            {
+              "bone": "GrenadeLauncher_R01",
+              "about": [-0.289, 0.194, -0.256],
+              "axis": [-0.7977, -0.4398, 0.4126],
+              "angle": 134.66
+            },
+            {
+              "bone": "GrenadeLauncher_MF01",
+              "about": [0.0, 0.265, 0.25],
+              "axis": [1.0, 0.0083, -0.001],
+              "angle": 133.52
+            }
+          ],
+          "bone_sling": {
+            "GrenadeLauncher_Bnd": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [-0.0238, -0.3411, -0.0098],
+              "rot": [-0.117, 96.318, -19.035],
+              "pivot": [0.0, 0.1, 0.07]
+            },
+            "GrenadeLauncher_MUP01": {
+              "stay": true
+            },
+            "Drum": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [0.0688, 0.2974, 0.0171],
+              "rot": [-108.849, -72.792, -19.109],
+              "pivot": [-0.21, 0.35, 0.356],
+              "grips": {
+                "L": {
+                  "at": [-0.035, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [-1.0, 0.0, 0.0],
+                  "pole": [0.22, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                },
+                "R": {
+                  "at": [-0.377, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [1.0, 0.0, 0.0],
+                  "pole": [-0.64, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                }
+              }
+            }
+          },
+          "hide": {
+            "Optic": 1
+          }
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "idle:porcelain_ClukaySR01_WL",
+            "carrier_ref": "idle:AGL01_MemberC",
+            "frame": 1
+          }
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.1145, 0.0001, -0.0144],
+            "rot": [98.116, -2.228, 0.662]
+          },
+          "hide": {
+            "Binocle": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "SetUp",
+      "anchor": {
+        "prop": "AGL01_WL",
+        "ref": "AGL01_WL",
+        "frame": 1
+      },
+      "loop": true,
+      "length": 161,
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_AGL01_MemberB_slg_UltraSkill",
+          "of": "AGL01_MemberB",
+          "range": [1, 2],
+          "place": "anchor",
+          "breathe": {
+            "bones": ["Spine1_M", "Spine2_M", "Chest_M", "Neck_M", "Head_M"],
+            "scale": 1.0
+          }
+        },
+        "AGL01_MemberB": {
+          "clip": "c_AGL01_MemberA_slg_UltraSkill",
+          "of": "AGL01_MemberA",
+          "range": [1, 2],
+          "place": "anchor",
+          "breathe": {
+            "bones": ["Spine1_M", "Spine2_M", "Chest_M", "Neck_M", "Head_M"],
+            "scale": 1.0
+          }
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_Idle",
+          "offset": 0,
+          "upper": {
+            "clip": "c_AGL01_MemberC_slg_UltraSkill",
+            "frame": 79,
+            "from": "Spine1_M"
+          },
+          "place": "anchor",
+          "nudge": [1.154, 0.061]
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "follow": "AGL01_MemberB",
+          "prop_ref": "AGL01_WL",
+          "range": [1, 2],
+          "bones": ["GrenadeLauncher_MUP01", "GrenadeLauncher_MUP02"]
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "ClukaySR01_WL",
+            "carrier_ref": "AGL01_MemberC",
+            "frame": 79
+          }
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Head_M",
+          "ride": {
+            "at": [0.0, 0.0051, 0.1631],
+            "rot": [0.0, 0.0, 0.0]
+          },
+          "grip_space": "prop",
+          "grips": {
+            "L": {
+              "at": [0.1, -0.025, -0.02],
+              "fingers": [0.0, 0.949, 0.316],
+              "palm": [-1.0, 0.0, 0.0],
+              "pole": [0.3, -0.35, 0.0],
+              "hinge": true,
+              "twist_limit": 90,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.7
+              }
+            }
+          }
+        }
+      },
+      "idle_hair": true
+    },
+    {
+      "name": "AimIn",
+      "anchor": {
+        "prop": "AGL01_WL",
+        "ref": "AGL01_WL",
+        "frame": 1
+      },
+      "length_from": "AGL01_MemberB",
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_AGL01_MemberB_slg_UltraSkill",
+          "of": "AGL01_MemberB",
+          "range": [1, 79],
+          "place": "anchor"
+        },
+        "AGL01_MemberB": {
+          "clip": "c_AGL01_MemberA_slg_UltraSkill",
+          "of": "AGL01_MemberA",
+          "range": [1, 79],
+          "place": "anchor"
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_Idle",
+          "offset": 0,
+          "upper": {
+            "clip": "c_AGL01_MemberC_slg_UltraSkill",
+            "frame": 79,
+            "from": "Spine1_M"
+          },
+          "place": "anchor",
+          "nudge": [1.154, 0.061]
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "follow": "AGL01_MemberB",
+          "prop_ref": "AGL01_WL",
+          "range": [1, 79],
+          "bones": ["GrenadeLauncher_MUP01", "GrenadeLauncher_MUP02"]
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "ClukaySR01_WL",
+            "carrier_ref": "AGL01_MemberC",
+            "frame": 79
+          }
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.035, 0.0202, 0.0969],
+            "rot": [2.748, 96.588, 113.484]
+          }
+        }
+      },
+      "idle_hair": true
+    },
+    {
+      "name": "AimHold",
+      "anchor": {
+        "prop": "AGL01_WL",
+        "ref": "AGL01_WL",
+        "frame": 1
+      },
+      "length_from": "AGL01_MemberB",
+      "loop": true,
+      "pingpong": true,
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_AGL01_MemberB_slg_UltraSkill",
+          "of": "AGL01_MemberB",
+          "range": [73, 81],
+          "place": "anchor"
+        },
+        "AGL01_MemberB": {
+          "clip": "c_AGL01_MemberA_slg_UltraSkill",
+          "of": "AGL01_MemberA",
+          "range": [73, 81],
+          "place": "anchor"
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_Idle",
+          "offset": 0,
+          "upper": {
+            "clip": "c_AGL01_MemberC_slg_UltraSkill",
+            "frame": 79,
+            "from": "Spine1_M"
+          },
+          "place": "anchor",
+          "nudge": [1.154, 0.061]
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "follow": "AGL01_MemberB",
+          "prop_ref": "AGL01_WL",
+          "range": [73, 81],
+          "bones": ["GrenadeLauncher_MUP01", "GrenadeLauncher_MUP02"]
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "ClukaySR01_WL",
+            "carrier_ref": "AGL01_MemberC",
+            "frame": 79
+          }
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.035, 0.0202, 0.0969],
+            "rot": [2.748, 96.588, 113.484]
+          }
+        }
+      },
+      "idle_hair": true
+    },
+    {
+      "name": "Fire",
+      "anchor": {
+        "prop": "AGL01_WL",
+        "ref": "AGL01_WL",
+        "frame": 1
+      },
+      "length_from": "AGL01_MemberB",
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_AGL01_MemberB_slg_UltraSkill",
+          "of": "AGL01_MemberB",
+          "range": [79, 192],
+          "place": "anchor"
+        },
+        "AGL01_MemberB": {
+          "clip": "c_AGL01_MemberA_slg_UltraSkill",
+          "of": "AGL01_MemberA",
+          "range": [79, 192],
+          "place": "anchor"
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_Idle",
+          "offset": 0,
+          "upper": {
+            "clip": "c_AGL01_MemberC_slg_UltraSkill",
+            "frame": 79,
+            "from": "Spine1_M"
+          },
+          "place": "anchor",
+          "nudge": [1.154, 0.061]
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "follow": "AGL01_MemberB",
+          "prop_ref": "AGL01_WL",
+          "range": [79, 192],
+          "bones": ["GrenadeLauncher_MUP01", "GrenadeLauncher_MUP02"]
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "ClukaySR01_WL",
+            "carrier_ref": "AGL01_MemberC",
+            "frame": 79
+          }
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.035, 0.0202, 0.0969],
+            "rot": [2.748, 96.588, 113.484]
+          },
+          "hide": {
+            "Binocle": 1
+          }
+        }
+      },
+      "idle_hair": true
+    },
+    {
+      "name": "Hit",
+      "idle_hair": true,
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_LindSSR01_slg_KnockBack",
+          "offset": 0
+        },
+        "AGL01_MemberB": {
+          "clip": "c_LindSSR01_slg_KnockBack",
+          "offset": 3
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_KnockBack",
+          "offset": 6
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "carrier": "AGL01_MemberB",
+          "bone": "Chest_M",
+          "ride": {
+            "at": [-0.2612, 0.5238, 0.0367],
+            "rot": [-32.08, -15.058, -124.209]
+          },
+          "grip_space": "prop",
+          "grips": {
+            "R": {
+              "at": [0.0989, 0.4258, -0.1507],
+              "fingers": [-0.189, -0.9662, -0.175],
+              "palm": [0.1073, -0.1975, 0.9744],
+              "pole": [0.15, 0.5781, -0.3758],
+              "hinge": true,
+              "twist_limit": 70,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.8
+              }
+            },
+            "L": {
+              "at": [0.038, 0.365, 0.532],
+              "fingers": [-1.0, 0.0, 0.0],
+              "palm": [0.0, 1.0, 0.0],
+              "pole": [0.5033, 0.1383, 0.6549],
+              "hinge": true,
+              "twist_limit": 180,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.65
+              }
+            }
+          },
+          "fold": [
+            {
+              "bone": "GrenadeLauncher_L01",
+              "about": [0.288, 0.194, -0.259],
+              "axis": [-0.8006, 0.4321, -0.4152],
+              "angle": 134.62
+            },
+            {
+              "bone": "GrenadeLauncher_R01",
+              "about": [-0.289, 0.194, -0.256],
+              "axis": [-0.7977, -0.4398, 0.4126],
+              "angle": 134.66
+            },
+            {
+              "bone": "GrenadeLauncher_MF01",
+              "about": [0.0, 0.265, 0.25],
+              "axis": [1.0, 0.0083, -0.001],
+              "angle": 133.52
+            }
+          ],
+          "bone_sling": {
+            "GrenadeLauncher_Bnd": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [-0.0238, -0.3411, -0.0098],
+              "rot": [-0.117, 96.318, -19.035],
+              "pivot": [0.0, 0.1, 0.07]
+            },
+            "GrenadeLauncher_MUP01": {
+              "stay": true
+            },
+            "Drum": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [0.0688, 0.2974, 0.0171],
+              "rot": [-108.849, -72.792, -19.109],
+              "pivot": [-0.21, 0.35, 0.356],
+              "grips": {
+                "L": {
+                  "at": [-0.035, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [-1.0, 0.0, 0.0],
+                  "pole": [0.22, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                },
+                "R": {
+                  "at": [-0.377, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [1.0, 0.0, 0.0],
+                  "pole": [-0.64, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                }
+              }
+            }
+          },
+          "hide": {
+            "Optic": 1
+          }
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "idle:porcelain_ClukaySR01_WL",
+            "carrier_ref": "idle:AGL01_MemberC",
+            "frame": 1
+          }
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.1145, 0.0001, -0.0144],
+            "rot": [98.116, -2.228, 0.662]
+          },
+          "hide": {
+            "Binocle": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "Death",
+      "idle_hair": true,
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_LindSSR01_slg_Die",
+          "offset": 0
+        },
+        "AGL01_MemberB": {
+          "clip": "c_LindSSR01_slg_Die",
+          "offset": 10
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_Die",
+          "offset": 20
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "carrier": "AGL01_MemberB",
+          "bone": "Chest_M",
+          "ride": {
+            "at": [-0.2612, 0.5238, 0.0367],
+            "rot": [-32.08, -15.058, -124.209]
+          },
+          "grip_space": "prop",
+          "grips": {
+            "R": {
+              "at": [0.0989, 0.4258, -0.1507],
+              "fingers": [-0.189, -0.9662, -0.175],
+              "palm": [0.1073, -0.1975, 0.9744],
+              "pole": [0.15, 0.5781, -0.3758],
+              "hinge": true,
+              "twist_limit": 70,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.8
+              }
+            },
+            "L": {
+              "at": [0.038, 0.365, 0.532],
+              "fingers": [-1.0, 0.0, 0.0],
+              "palm": [0.0, 1.0, 0.0],
+              "pole": [0.5033, 0.1383, 0.6549],
+              "hinge": true,
+              "twist_limit": 180,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.65
+              }
+            }
+          },
+          "fold": [
+            {
+              "bone": "GrenadeLauncher_L01",
+              "about": [0.288, 0.194, -0.259],
+              "axis": [-0.8006, 0.4321, -0.4152],
+              "angle": 134.62
+            },
+            {
+              "bone": "GrenadeLauncher_R01",
+              "about": [-0.289, 0.194, -0.256],
+              "axis": [-0.7977, -0.4398, 0.4126],
+              "angle": 134.66
+            },
+            {
+              "bone": "GrenadeLauncher_MF01",
+              "about": [0.0, 0.265, 0.25],
+              "axis": [1.0, 0.0083, -0.001],
+              "angle": 133.52
+            }
+          ],
+          "bone_sling": {
+            "GrenadeLauncher_Bnd": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [-0.0238, -0.3411, -0.0098],
+              "rot": [-0.117, 96.318, -19.035],
+              "pivot": [0.0, 0.1, 0.07]
+            },
+            "GrenadeLauncher_MUP01": {
+              "stay": true
+            },
+            "Drum": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [0.0688, 0.2974, 0.0171],
+              "rot": [-108.849, -72.792, -19.109],
+              "pivot": [-0.21, 0.35, 0.356],
+              "grips": {
+                "L": {
+                  "at": [-0.035, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [-1.0, 0.0, 0.0],
+                  "pole": [0.22, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                },
+                "R": {
+                  "at": [-0.377, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [1.0, 0.0, 0.0],
+                  "pole": [-0.64, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                }
+              }
+            }
+          },
+          "hide": {
+            "Optic": 1
+          }
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "idle:porcelain_ClukaySR01_WL",
+            "carrier_ref": "idle:AGL01_MemberC",
+            "frame": 1
+          }
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.1145, 0.0001, -0.0144],
+            "rot": [98.116, -2.228, 0.662]
+          },
+          "hide": {
+            "Binocle": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "Vault",
+      "idle_hair": true,
+      "travel": "AGL01_MemberA",
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_LindSSR01_slg_MoveOverCover",
+          "offset": 0
+        },
+        "AGL01_MemberB": {
+          "clip": "c_LindSSR01_slg_MoveOverCover",
+          "offset": 0
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_MoveOverCover",
+          "offset": 0
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "carrier": "AGL01_MemberB",
+          "bone": "Chest_M",
+          "ride": {
+            "at": [-0.2612, 0.5238, 0.0367],
+            "rot": [-32.08, -15.058, -124.209]
+          },
+          "grip_space": "prop",
+          "grips": {
+            "R": {
+              "at": [0.0989, 0.4258, -0.1507],
+              "fingers": [-0.189, -0.9662, -0.175],
+              "palm": [0.1073, -0.1975, 0.9744],
+              "pole": [0.15, 0.5781, -0.3758],
+              "hinge": true,
+              "twist_limit": 70,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.8
+              }
+            },
+            "L": {
+              "at": [0.038, 0.365, 0.532],
+              "fingers": [-1.0, 0.0, 0.0],
+              "palm": [0.0, 1.0, 0.0],
+              "pole": [0.5033, 0.1383, 0.6549],
+              "hinge": true,
+              "twist_limit": 180,
+              "close": {
+                "clip": "c_AGL01_MemberA_slg_UltraSkill",
+                "of": "AGL01_MemberA",
+                "frame": 79,
+                "weight": 0.65
+              }
+            }
+          },
+          "fold": [
+            {
+              "bone": "GrenadeLauncher_L01",
+              "about": [0.288, 0.194, -0.259],
+              "axis": [-0.8006, 0.4321, -0.4152],
+              "angle": 134.62
+            },
+            {
+              "bone": "GrenadeLauncher_R01",
+              "about": [-0.289, 0.194, -0.256],
+              "axis": [-0.7977, -0.4398, 0.4126],
+              "angle": 134.66
+            },
+            {
+              "bone": "GrenadeLauncher_MF01",
+              "about": [0.0, 0.265, 0.25],
+              "axis": [1.0, 0.0083, -0.001],
+              "angle": 133.52
+            }
+          ],
+          "bone_sling": {
+            "GrenadeLauncher_Bnd": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [-0.0238, -0.3411, -0.0098],
+              "rot": [-0.117, 96.318, -19.035],
+              "pivot": [0.0, 0.1, 0.07]
+            },
+            "GrenadeLauncher_MUP01": {
+              "stay": true
+            },
+            "Drum": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "local": true,
+              "at": [0.0688, 0.2974, 0.0171],
+              "rot": [-108.849, -72.792, -19.109],
+              "pivot": [-0.21, 0.35, 0.356],
+              "grips": {
+                "L": {
+                  "at": [-0.035, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [-1.0, 0.0, 0.0],
+                  "pole": [0.22, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                },
+                "R": {
+                  "at": [-0.377, 0.364, 0.394],
+                  "fingers": [0.0, 0.0, 1.0],
+                  "palm": [1.0, 0.0, 0.0],
+                  "pole": [-0.64, 0.15, 0.19],
+                  "hinge": true,
+                  "twist_limit": 70,
+                  "flat": 90
+                }
+              }
+            }
+          },
+          "hide": {
+            "Optic": 1
+          }
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "idle:porcelain_ClukaySR01_WL",
+            "carrier_ref": "idle:AGL01_MemberC",
+            "frame": 1
+          }
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.1145, 0.0001, -0.0144],
+            "rot": [98.116, -2.228, 0.662]
+          },
+          "hide": {
+            "Binocle": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "Deploy",
+      "between": ["Idle", "IdleDeployed"],
+      "length": 660,
+      "crew": {
+        "AGL01_MemberA": {
+          "anatomy": true,
+          "coat": true,
+          "crouch": 0.0,
+          "lift": 0.06,
+          "easing": "gentle",
+          "dynamics": {
+            "weight": 1.0,
+            "spine": {
+              "f": 3.6,
+              "zeta": 0.82,
+              "share": 0.5,
+              "max_deg": 9.0
+            },
+            "coat": {
+              "f": 2.8,
+              "zeta": 0.62
+            },
+            "head_lead": 0.75
+          },
+          "breathe": {
+            "bones": ["Spine1_M", "Spine2_M", "Chest_M", "Neck_M", "Head_M"],
+            "scale": 0.6
+          },
+          "smooth": {
+            "sigma": 1.2,
+            "radius": 3
+          },
+          "hang": {
+            "window": [0.6328, 0.6756, 0.7329, 0.8149],
+            "elbow": 18,
+            "ahead": 8,
+            "route": 0.02
+          },
+          "keys": [
+            {
+              "at": 0.0,
+              "pose": "from"
+            },
+            {
+              "at": 0.0319,
+              "pose": "from",
+              "turn": -31.2,
+              "shift": [-0.074, 0.068],
+              "steps": 1,
+              "feet": {
+                "L": [-0.173, 0.065],
+                "R": [0.115, 0.089]
+              },
+              "lower": -0.01
+            },
+            {
+              "at": 0.0683,
+              "pose": "from",
+              "turn": -112.3,
+              "shift": [-0.3, 0.212],
+              "steps": 1,
+              "feet": {
+                "L": [-0.054, -0.163],
+                "R": [0.047, 0.165]
+              },
+              "lower": -0.01,
+              "lift": 0.06,
+              "arc": {
+                "L": [0.024, 0.132]
+              }
+            },
+            {
+              "at": 0.1002,
+              "pose": "from",
+              "turn": -156.0,
+              "shift": [-0.172, 0.134],
+              "steps": 1,
+              "feet": {
+                "L": [-0.054, -0.063],
+                "R": [0.047, 0.065]
+              },
+              "lower": -0.01,
+              "lift": 0.06,
+              "arc": {
+                "R": [0.0, -0.08]
+              }
+            },
+            {
+              "at": 0.4398,
+              "pose": "from",
+              "turn": -156.0,
+              "shift": [-0.172, 0.134],
+              "steps": 1,
+              "feet": {
+                "L": [-0.054, -0.063],
+                "R": [0.047, 0.065]
+              },
+              "lower": -0.01
+            },
+            {
+              "at": 0.4853,
+              "pose": "from",
+              "turn": -231.0,
+              "shift": [-0.22, 0.101],
+              "steps": 1,
+              "feet": {
+                "L": [-0.151, -0.193],
+                "R": [-0.049, 0.159]
+              },
+              "lower": -0.015,
+              "lift": 0.15,
+              "arc": {
+                "R": [0.049, 0.063]
+              }
+            },
+            {
+              "at": 0.5308,
+              "pose": "from",
+              "turn": -319.5,
+              "shift": [-0.164, 0.058],
+              "steps": 1,
+              "feet": {
+                "L": [-0.168, -0.099],
+                "R": [0.162, 0.101]
+              },
+              "lower": -0.015,
+              "lift": 0.1
+            },
+            {
+              "at": 0.5918,
+              "pose": "from",
+              "turn": -319.5,
+              "shift": [-0.204, -0.082],
+              "steps": 1,
+              "feet": {
+                "L": [-0.307, -0.054],
+                "R": [0.363, 0.144]
+              },
+              "heel": {
+                "L": 55
+              },
+              "lower": 0.3,
+              "lift": 0.08
+            },
+            {
+              "at": 0.6191,
+              "pose": "from",
+              "turn": -319.5,
+              "shift": [-0.204, -0.082],
+              "steps": 1,
+              "feet": {
+                "L": [-0.307, -0.054],
+                "R": [0.363, 0.144]
+              },
+              "heel": {
+                "L": 55
+              },
+              "lower": 0.3
+            },
+            {
+              "at": 0.6692,
+              "pose": "from",
+              "turn": -319.5,
+              "shift": [-0.094, 0.128],
+              "steps": 1,
+              "feet": {
+                "L": [-0.101, -0.171],
+                "R": [0.094, 0.173]
+              },
+              "lower": -0.01,
+              "lift": 0.08,
+              "arms": ["IdleDeployed", 1]
+            },
+            {
+              "at": 0.6829,
+              "pose": "from",
+              "turn": -319.5,
+              "shift": [-0.094, 0.128],
+              "steps": 1,
+              "feet": {
+                "L": [-0.101, -0.171],
+                "R": [0.094, 0.173]
+              },
+              "lower": -0.01,
+              "arms": ["IdleDeployed", 1]
+            },
+            {
+              "at": 0.742,
+              "pose": "from",
+              "turn": -291.7,
+              "shift": [0.038, 0.073],
+              "steps": 1,
+              "feet": {
+                "L": [-0.096, -0.128],
+                "R": [-0.074, 0.093]
+              },
+              "lower": -0.01,
+              "lift": 0.06,
+              "arms": ["IdleDeployed", 1]
+            },
+            {
+              "at": 0.8376,
+              "pose": "to",
+              "steps": 1,
+              "lift": {
+                "R": 0.12,
+                "L": 0.0
+              }
+            }
+          ],
+          "twist": [
+            {
+              "degrees": 30,
+              "side": -1,
+              "window": [0.0, 0.0273, 0.0546, 0.091]
+            },
+            {
+              "degrees": 30,
+              "side": -1,
+              "window": [0.4398, 0.4625, 0.4944, 0.5354]
+            }
+          ],
+          "hands": {
+            "prop": "AGL01_WL",
+            "bone": "Drum",
+            "until": 0.61,
+            "release": 0.6537,
+            "fingers": "from",
+            "keep_turn": true,
+            "via": {
+              "R": [0.16, -0.22, 0.14]
+            }
+          },
+          "bend": {
+            "degrees": 24,
+            "hip": 34,
+            "window": [0.5326, 0.59, 0.6191, 0.6665]
+          },
+          "look": {
+            "at": ["AGL01_WL", "Drum"],
+            "window": [0.5235, 0.569, 0.6328, 0.6829]
+          }
+        },
+        "AGL01_MemberB": {
+          "coat": true,
+          "crouch": 0.0,
+          "easing": "gentle",
+          "dynamics": {
+            "weight": 0.8,
+            "spine": {
+              "f": 3.6,
+              "zeta": 0.84,
+              "share": 0.45,
+              "max_deg": 8.0
+            },
+            "coat": {
+              "f": 2.8,
+              "zeta": 0.65
+            },
+            "head_lead": 0.65
+          },
+          "breathe": {
+            "bones": ["Spine1_M", "Spine2_M", "Chest_M", "Neck_M", "Head_M"],
+            "scale": 0.6
+          },
+          "smooth": {
+            "sigma": 1.2,
+            "radius": 3
+          },
+          "keys": [
+            {
+              "at": 0.0,
+              "pose": "from"
+            },
+            {
+              "at": 0.1275,
+              "pose": "from"
+            },
+            {
+              "at": 0.2185,
+              "pose": "from",
+              "turn": -22.4,
+              "shift": [-0.088, -0.045],
+              "steps": 1
+            },
+            {
+              "at": 0.4206,
+              "pose": "from",
+              "turn": -22.4,
+              "shift": [-0.088, -0.045]
+            },
+            {
+              "at": 0.4734,
+              "pose": "to",
+              "turn": -40.0,
+              "shift": [-0.005, 0.018]
+            },
+            {
+              "at": 0.61,
+              "pose": "to",
+              "steps": 1
+            }
+          ],
+          "hands": {
+            "prop": "AGL01_WL",
+            "bone": "GrenadeLauncher_MUP02",
+            "until": 0.5608,
+            "release": 0.6373,
+            "keep_turn": true,
+            "elbow_out": "body",
+            "sides": {
+              "L": [0.4461, 0.5008],
+              "R": [0.4825, 0.5372]
+            },
+            "via": {
+              "L": [-0.12, -0.25, 0.3]
+            }
+          },
+          "twist": {
+            "degrees": 15,
+            "window": [0.2549, 0.3278, 0.5463, 0.6191],
+            "toward": ["AGL01_WL", "GrenadeLauncher_MUP02"]
+          },
+          "look": {
+            "at": ["AGL01_WL", "GrenadeLauncher_Bnd"],
+            "level": true,
+            "window": [0.2549, 0.3569, 0.5863, 0.6883]
+          }
+        },
+        "AGL01_MemberC": {
+          "coat": true,
+          "crouch": 0.0,
+          "lift": 0.02,
+          "anatomy": true,
+          "easing": "gentle",
+          "dynamics": {
+            "weight": 1.0,
+            "spine": {
+              "f": 3.6,
+              "zeta": 0.84,
+              "share": 0.45,
+              "max_deg": 7.0
+            },
+            "coat": {
+              "f": 2.8,
+              "zeta": 0.62
+            },
+            "head_lead": 0.75
+          },
+          "breathe": {
+            "bones": ["Spine1_M", "Spine2_M", "Chest_M", "Neck_M", "Head_M"],
+            "scale": 0.35
+          },
+          "smooth": {
+            "sigma": 1.2,
+            "radius": 3
+          },
+          "hang": {
+            "window": [0.3596, 0.3961, 0.4234, 0.4871],
+            "elbow": 20,
+            "ahead": 10,
+            "route": 0.02
+          },
+          "keys": [
+            {
+              "at": 0.0,
+              "pose": "from"
+            },
+            {
+              "at": 0.0546,
+              "pose": "from",
+              "turn": 75.0,
+              "shift": [0.1, -0.027],
+              "steps": 1,
+              "feet": {
+                "L": [-0.017, 0.011],
+                "R": [-0.099, 0.256]
+              },
+              "toe": {
+                "R": 18
+              }
+            },
+            {
+              "at": 0.1138,
+              "pose": "from",
+              "turn": 115.4,
+              "shift": [0.166, 0.037],
+              "steps": 1,
+              "feet": {
+                "L": [0.021, 0.037],
+                "R": [0.13, 0.084]
+              },
+              "toe": {
+                "L": 8,
+                "R": 12
+              },
+              "arms": ["AimIn", 16],
+              "arms_of": "AGL01_MemberA"
+            },
+            {
+              "at": 0.2185,
+              "pose": "from",
+              "turn": 115.4,
+              "shift": [0.166, 0.037],
+              "steps": 1,
+              "feet": {
+                "L": [0.021, 0.037],
+                "R": [0.13, 0.084]
+              },
+              "toe": {
+                "L": 8,
+                "R": 12
+              },
+              "arms": ["AimIn", 16],
+              "arms_of": "AGL01_MemberA"
+            },
+            {
+              "at": 0.2932,
+              "pose": "from",
+              "turn": 39.9,
+              "shift": [0.007, 0.114],
+              "steps": 1,
+              "feet": {
+                "L": [0.031, 0.052],
+                "R": [0.12, 0.069]
+              },
+              "toe": {
+                "L": 6,
+                "R": 14
+              },
+              "arms": ["AimIn", 16],
+              "arms_of": "AGL01_MemberA"
+            },
+            {
+              "at": 0.3642,
+              "pose": "from",
+              "turn": 39.9,
+              "shift": [0.007, 0.114],
+              "steps": 1,
+              "feet": {
+                "L": [0.261, 0.022],
+                "R": [-0.13, 0.099]
+              },
+              "toe": {
+                "L": 4,
+                "R": 16
+              },
+              "heel": {
+                "R": 55
+              },
+              "lower": 0.4,
+              "arms": "from",
+              "arms_frame": "hips",
+              "elbows": {
+                "L": 25,
+                "R": 25
+              }
+            },
+            {
+              "at": 0.4052,
+              "pose": "from",
+              "turn": 39.9,
+              "shift": [0.007, 0.114],
+              "steps": 1,
+              "feet": {
+                "L": [0.261, 0.022],
+                "R": [-0.13, 0.099]
+              },
+              "toe": {
+                "L": 4,
+                "R": 16
+              },
+              "heel": {
+                "R": 55
+              },
+              "lower": 0.4,
+              "arms": "from",
+              "arms_frame": "hips",
+              "elbows": {
+                "L": 25,
+                "R": 25
+              }
+            },
+            {
+              "at": 0.4962,
+              "pose": "from",
+              "turn": 39.9,
+              "shift": [-0.248, 0.109],
+              "steps": 1,
+              "feet": {
+                "L": [0.026, 0.017],
+                "R": [0.125, 0.104]
+              },
+              "toe": {
+                "L": 7,
+                "R": 16
+              },
+              "elbows": {
+                "L": 15,
+                "R": 15
+              },
+              "lift": {
+                "L": 0.06,
+                "R": 0.0
+              }
+            },
+            {
+              "at": 0.5281,
+              "pose": "from",
+              "turn": 39.9,
+              "shift": [-0.248, 0.109],
+              "steps": 1,
+              "feet": {
+                "L": [0.026, 0.017],
+                "R": [0.125, 0.104]
+              },
+              "toe": {
+                "L": 7,
+                "R": 16
+              },
+              "elbows": {
+                "L": 15,
+                "R": 15
+              }
+            },
+            {
+              "at": 0.7575,
+              "pose": "from",
+              "turn": 39.9,
+              "shift": [-0.248, 0.109],
+              "steps": 1,
+              "feet": {
+                "L": [0.026, 0.017],
+                "R": [0.125, 0.104]
+              },
+              "toe": {
+                "L": 7,
+                "R": 16
+              },
+              "elbows": {
+                "L": 15,
+                "R": 15
+              }
+            },
+            {
+              "at": 0.8285,
+              "pose": "from",
+              "turn": 39.9,
+              "shift": [-0.248, 0.109],
+              "steps": 1,
+              "feet": {
+                "L": [0.026, 0.017],
+                "R": [0.125, 0.104]
+              },
+              "toe": {
+                "L": 7,
+                "R": 16
+              },
+              "arms": ["IdleDeployed", 1]
+            },
+            {
+              "at": 0.8376,
+              "pose": "from",
+              "turn": 39.9,
+              "shift": [-0.248, 0.109],
+              "steps": 1,
+              "feet": {
+                "L": [0.026, 0.017],
+                "R": [0.125, 0.104]
+              },
+              "toe": {
+                "L": 7,
+                "R": 16
+              },
+              "arms": ["IdleDeployed", 1]
+            },
+            {
+              "at": 0.9788,
+              "pose": "to"
+            }
+          ],
+          "walks": [
+            {
+              "from": 0.8376,
+              "to": 0.9788,
+              "steps": 2,
+              "stride": 0.3,
+              "stride_speed": 0.45,
+              "sway": 0.02,
+              "toe_out": 8,
+              "lift": 0.035,
+              "roll": [20.0, 12.0],
+              "settle": 0.8,
+              "closing": 0.9,
+              "width": 0.1,
+              "level": 0.0
+            }
+          ],
+          "bend": {
+            "degrees": 65,
+            "window": [0.2932, 0.3569, 0.3988, 0.4734]
+          },
+          "grab": [
+            {
+              "prop": "AGL01_WL",
+              "window": [0.1366, 0.1775, 0.3687, 0.4006],
+              "hands": {
+                "L": ["GrenadeLauncher_R01", 0.5]
+              },
+              "fingers": ["SetUp", 1]
+            },
+            {
+              "prop": "AGL01_WL",
+              "window": [0.2003, 0.2367, 0.3569, 0.3933],
+              "hands": {
+                "R": ["GrenadeLauncher_L01", 0.5]
+              },
+              "fingers": ["SetUp", 1],
+              "elbow_out": "body"
+            },
+            {
+              "prop": "porcelain_ClukaySR01_WL",
+              "window": [0.5208, 0.5772, 0.7065, 0.7575],
+              "hands": {
+                "R": {
+                  "bone": "Weapon",
+                  "at": [-0.38, 0.131, -0.0271],
+                  "fingers": [0.0, -0.8855, -0.4646],
+                  "palm": [0.0, -0.4646, 0.8855]
+                }
+              },
+              "keep_turn": true,
+              "slide_to": {
+                "bone": "Weapon",
+                "at": [0.0128, -0.0027, -0.0118],
+                "fingers": [-0.9915, 0.1279, -0.0247],
+                "palm": [-0.0559, -0.2463, 0.9676]
+              },
+              "slide_lift": [0.04, -0.08, -0.1],
+              "fingers": ["SetUp", 1],
+              "elbow_out": [0.42, -0.18, -0.06],
+              "via": [
+                [0.16, -0.24, 0.04]
+              ],
+              "wrist_limit": 70
+            },
+            {
+              "prop": "porcelain_ClukaySR01_WL",
+              "window": [0.7575, 0.7575, 0.9514, 0.9697],
+              "hands": {
+                "R": {
+                  "bone": "Weapon",
+                  "at": [0.0128, -0.0027, -0.0118],
+                  "fingers": [-0.9915, 0.1279, -0.0247],
+                  "palm": [-0.0559, -0.2463, 0.9676]
+                }
+              },
+              "keep_turn": true,
+              "fingers": ["SetUp", 1],
+              "elbow_out": [0.42, -0.18, -0.06],
+              "wrist_limit": 70,
+              "clear": 0.03
+            },
+            {
+              "prop": "porcelain_ClukaySR01_WL",
+              "window": [0.6483, 0.7065, 0.7393, 0.7703],
+              "hands": {
+                "L": {
+                  "bone": "Weapon",
+                  "at": [-0.46, 0.0994, 0.0458],
+                  "fingers": [-0.27, -0.6318, -0.7266],
+                  "palm": [0.136, 0.722, -0.6784]
+                }
+              },
+              "keep_turn": true,
+              "fingers": ["SetUp", 1],
+              "via": [
+                [0.1, -0.16, 0.16]
+              ],
+              "clear": 0.03
+            }
+          ]
+        }
+      },
+      "props": {
+        "AGL01_WL": {
+          "bones": {
+            "GrenadeLauncher_Bnd": {
+              "phases": [
+                {
+                  "until": 0.1866,
+                  "carrier": "AGL01_MemberA",
+                  "bone": "Chest_M"
+                },
+                {
+                  "until": 0.3642,
+                  "carrier": "AGL01_MemberC",
+                  "bone": "Chest_M",
+                  "ride": {
+                    "at": [0.122, 0.33, -0.0373],
+                    "rot": [-40.132, 76.436, -24.179]
+                  },
+                  "blend": 0.0501
+                },
+                {
+                  "until": 0.4052,
+                  "opens": true
+                },
+                {
+                  "place": "to"
+                }
+              ]
+            },
+            "GrenadeLauncher_MUP01": {
+              "carrier": "AGL01_MemberB",
+              "bone": "Chest_M",
+              "lands": true,
+              "path": [
+                [0.0, 0.0],
+                [0.4334, 0.0],
+                [0.5463, 1.0]
+              ],
+              "clear": {
+                "of": "AGL01_MemberB",
+                "by": 0.25,
+                "fade": [0.4079, 0.4844]
+              }
+            },
+            "Drum": {
+              "carrier": "AGL01_MemberA",
+              "bone": "Chest_M",
+              "lands": true,
+              "path": [
+                [0.0, 0.0],
+                [0.5508, 0.0],
+                [0.6118, 1.0]
+              ]
+            },
+            "Optic": {
+              "phases": [
+                {
+                  "until": 0.5736,
+                  "hide": true
+                },
+                {
+                  "place": "to"
+                }
+              ]
+            }
+          }
+        },
+        "porcelain_ClukaySR01_WL": {
+          "spline": true,
+          "tension": 0.1,
+          "phases": [
+            {
+              "until": 0.0,
+              "place": "from"
+            },
+            {
+              "until": 0.5736,
+              "carrier": "AGL01_MemberC",
+              "bone": "Chest_M",
+              "ride": {
+                "at": [-0.0203, -0.2169, 0.0685],
+                "rot": [-86.0, -50.0, 0.0]
+              },
+              "blend": 0.0
+            },
+            {
+              "until": 0.6118,
+              "carrier": "AGL01_MemberC",
+              "bone": "Chest_M",
+              "ride": {
+                "at": [-0.0011, -0.3266, -0.1488],
+                "rot": [-5.36, -22.52, -45.9]
+              },
+              "blend": 0.0382
+            },
+            {
+              "until": 0.6446,
+              "carrier": "AGL01_MemberC",
+              "bone": "Chest_M",
+              "ride": {
+                "at": [-0.0474, -0.2844, -0.2957],
+                "rot": [55.99, -21.65, -79.23]
+              },
+              "blend": 0.0328
+            },
+            {
+              "until": 0.6756,
+              "carrier": "AGL01_MemberC",
+              "bone": "Chest_M",
+              "ride": {
+                "at": [-0.0643, -0.1215, -0.4477],
+                "rot": [40.0, 20.0, -90.0]
+              },
+              "blend": 0.031
+            },
+            {
+              "until": 0.7065,
+              "carrier": "AGL01_MemberC",
+              "bone": "Chest_M",
+              "ride": {
+                "at": [0.0236, 0.0481, -0.4362],
+                "rot": [60.42, 65.19, -51.92]
+              },
+              "blend": 0.031
+            },
+            {
+              "until": 0.7575,
+              "carrier": "AGL01_MemberC",
+              "bone": "Chest_M",
+              "ride": {
+                "at": [0.0513, 0.1402, -0.1163],
+                "rot": [50.42, 65.19, -51.92]
+              },
+              "blend": 0.051
+            },
+            {
+              "until": 0.7976,
+              "carrier": "AGL01_MemberC",
+              "bone": "Chest_M",
+              "ride": {
+                "at": [-0.1575, 0.2425, -0.2044],
+                "rot": [38.48, 9.85, -17.5]
+              },
+              "blend": 0.0401
+            },
+            {
+              "until": 0.9651,
+              "carrier": "AGL01_MemberC",
+              "bone": "Chest_M",
+              "ride": {
+                "at": [-0.3053, 0.0437, -0.3177],
+                "rot": [-17.351, -26.811, 1.189]
+              },
+              "blend": 0.0419
+            },
+            {
+              "carrier": "AGL01_MemberC",
+              "bone": "Wrist_R",
+              "ride": {
+                "at": [0.1259, 0.0817, -0.0208],
+                "rot": [-12.085, -177.517, -5.186]
+              },
+              "blend": 0.0137
+            }
+          ]
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L"
+        }
+      }
+    },
+    {
+      "name": "Man",
+      "between": ["IdleDeployed", "SetUp"],
+      "length": 360,
+      "crew": {
+        "AGL01_MemberA": {
+          "coat": true,
+          "crouch": 0.0,
+          "lift": 0.04,
+          "anatomy": true,
+          "easing": "gentle",
+          "dynamics": {
+            "weight": 1.0,
+            "spine": {
+              "f": 3.6,
+              "zeta": 0.84,
+              "share": 0.45,
+              "max_deg": 7.0
+            },
+            "coat": {
+              "f": 2.8,
+              "zeta": 0.62
+            },
+            "head_lead": 0.75
+          },
+          "breathe": {
+            "bones": ["Spine1_M", "Spine2_M", "Chest_M"],
+            "scale": 0.35,
+            "offset": 0,
+            "fade": 45
+          },
+          "smooth": {
+            "sigma": 1.2,
+            "radius": 3
+          },
+          "keys": [
+            {
+              "at": 0.0,
+              "pose": "from"
+            },
+            {
+              "at": 0.1086,
+              "pose": "from"
+            },
+            {
+              "at": 0.2256,
+              "pose": "to",
+              "turn": 2.9,
+              "shift": [0.345, 0.051],
+              "steps": 1,
+              "feet": {
+                "L": [-0.0, 0.103],
+                "R": [0.104, -0.152]
+              },
+              "toe": {
+                "L": 8,
+                "R": 14
+              },
+              "lift": {
+                "L": 0.0,
+                "R": 0.1
+              },
+              "lower": 0.03,
+              "arms": ["IdleDeployed", 1],
+              "arms_of": "AGL01_MemberC"
+            },
+            {
+              "at": 0.3677,
+              "pose": "to",
+              "turn": 0.9,
+              "shift": [0.167, 0.04],
+              "steps": 1,
+              "feet": {
+                "L": [0.001, -0.056],
+                "R": [0.096, 0.03]
+              },
+              "toe": {
+                "L": 10,
+                "R": 12
+              },
+              "lift": {
+                "L": 0.2,
+                "R": 0.0
+              },
+              "arms": ["IdleDeployed", 1],
+              "arms_of": "AGL01_MemberC"
+            },
+            {
+              "at": 0.468,
+              "pose": "to",
+              "shift": [0.068, 0.05],
+              "steps": 1,
+              "feet": {
+                "L": [0.005, 0.043],
+                "R": [0.053, -0.065]
+              },
+              "toe": {
+                "L": 10,
+                "R": 10
+              },
+              "lift": {
+                "L": 0.0,
+                "R": 0.08
+              },
+              "arms": ["IdleDeployed", 1],
+              "arms_of": "AGL01_MemberC"
+            },
+            {
+              "at": 0.5515,
+              "pose": "to",
+              "steps": 1,
+              "feet": {
+                "L": [-0.0, 0.0],
+                "R": [-0.0, 0.0]
+              },
+              "lift": {
+                "L": 0.05,
+                "R": 0.0
+              },
+              "arms": ["IdleDeployed", 1],
+              "arms_of": "AGL01_MemberC"
+            },
+            {
+              "at": 0.7103,
+              "pose": "to",
+              "lift": {
+                "L": 0.0,
+                "R": 0.0
+              }
+            }
+          ]
+        },
+        "AGL01_MemberB": {
+          "coat": true,
+          "crouch": 0.0,
+          "lift": 0.04,
+          "anatomy": true,
+          "easing": "gentle",
+          "dynamics": {
+            "weight": 1.0,
+            "spine": {
+              "f": 3.6,
+              "zeta": 0.84,
+              "share": 0.45,
+              "max_deg": 7.0
+            },
+            "coat": {
+              "f": 2.8,
+              "zeta": 0.62
+            },
+            "head_lead": 0.75
+          },
+          "breathe": {
+            "bones": ["Spine1_M", "Spine2_M", "Chest_M"],
+            "scale": 0.35,
+            "offset": 53,
+            "fade": 45
+          },
+          "smooth": {
+            "sigma": 1.2,
+            "radius": 3
+          },
+          "keys": [
+            {
+              "at": 0.0,
+              "pose": "from"
+            },
+            {
+              "at": 0.1588,
+              "pose": "from"
+            },
+            {
+              "at": 0.2841,
+              "pose": ["SetUp", 1],
+              "turn": -127.1,
+              "shift": [1.02, -0.72],
+              "of": "AGL01_MemberA",
+              "steps": 1,
+              "feet": {
+                "L": [-0.085, -0.047],
+                "R": [0.186, 0.041]
+              },
+              "toe": {
+                "L": 10,
+                "R": 10
+              },
+              "lift": {
+                "L": 0.0,
+                "R": 0.0
+              },
+              "arms": ["IdleDeployed", 1],
+              "arms_of": "AGL01_MemberC"
+            },
+            {
+              "at": 0.3928,
+              "pose": ["SetUp", 1],
+              "turn": -132.1,
+              "shift": [0.881, -0.568],
+              "of": "AGL01_MemberA",
+              "steps": 1,
+              "feet": {
+                "L": [0.133, -0.068],
+                "R": [-0.015, 0.068]
+              },
+              "toe": {
+                "L": 8,
+                "R": 10
+              },
+              "lift": {
+                "L": 0.08,
+                "R": 0.0
+              },
+              "arms": ["IdleDeployed", 1],
+              "arms_of": "AGL01_MemberC"
+            },
+            {
+              "at": 0.5181,
+              "pose": ["SetUp", 1],
+              "turn": -117.1,
+              "shift": [0.799, -0.288],
+              "of": "AGL01_MemberA",
+              "steps": 1,
+              "feet": {
+                "L": [-0.075, 0.102],
+                "R": [0.211, -0.092]
+              },
+              "toe": {
+                "L": 8,
+                "R": 10
+              },
+              "lift": {
+                "L": 0.0,
+                "R": 0.28
+              },
+              "arc": {
+                "R": [-0.08, -0.18]
+              },
+              "lower": 0.04,
+              "arms": ["IdleDeployed", 1],
+              "arms_of": "AGL01_MemberC"
+            },
+            {
+              "at": 0.6351,
+              "pose": ["SetUp", 1],
+              "turn": -47.1,
+              "shift": [0.817, -0.034],
+              "of": "AGL01_MemberA",
+              "steps": 1,
+              "feet": {
+                "L": [0.066, -0.03],
+                "R": [0.051, 0.004]
+              },
+              "toe": {
+                "L": 8,
+                "R": 10
+              },
+              "lift": {
+                "L": 0.27,
+                "R": 0.0
+              },
+              "arc": {
+                "L": [0.0, 0.14]
+              },
+              "arms": ["IdleDeployed", 1],
+              "arms_of": "AGL01_MemberC"
+            },
+            {
+              "at": 0.7187,
+              "pose": ["SetUp", 1],
+              "turn": -12.2,
+              "shift": [0.746, 0.094],
+              "of": "AGL01_MemberA",
+              "steps": 1,
+              "feet": {
+                "L": [0.199, 0.028],
+                "R": [-0.046, -0.04]
+              },
+              "toe": {
+                "L": 8,
+                "R": 8
+              },
+              "lift": {
+                "L": 0.0,
+                "R": 0.06
+              },
+              "arms": ["IdleDeployed", 1],
+              "arms_of": "AGL01_MemberC"
+            },
+            {
+              "at": 0.8607,
+              "pose": "to",
+              "lift": {
+                "L": 0.0,
+                "R": 0.0
+              }
+            }
+          ],
+          "walks": []
+        },
+        "AGL01_MemberC": {
+          "coat": true,
+          "crouch": 0.0,
+          "lift": 0.04,
+          "anatomy": true,
+          "easing": "gentle",
+          "dynamics": {
+            "weight": 1.0,
+            "spine": {
+              "f": 3.6,
+              "zeta": 0.84,
+              "share": 0.45,
+              "max_deg": 7.0
+            },
+            "coat": {
+              "f": 2.8,
+              "zeta": 0.62
+            },
+            "head_lead": 0.75
+          },
+          "breathe": {
+            "bones": ["Spine1_M", "Spine2_M", "Chest_M"],
+            "scale": 0.35,
+            "offset": 107,
+            "fade": 45
+          },
+          "smooth": {
+            "sigma": 1.2,
+            "radius": 3
+          },
+          "keys": [
+            {
+              "at": 0.0,
+              "pose": "from"
+            },
+            {
+              "at": 0.0568,
+              "pose": "from",
+              "turn": -105.1,
+              "shift": [0.014, 0.222],
+              "steps": 1,
+              "feet": {
+                "L": [-0.066, 0.036],
+                "R": [0.172, 0.15]
+              },
+              "toe": {
+                "L": 8,
+                "R": 12
+              },
+              "lift": {
+                "L": 0.0,
+                "R": 0.07
+              },
+              "arms": ["SetUp", 1],
+              "arms_of": "AGL01_MemberC",
+              "arms_mix": 0.45,
+              "arms_frame": "hips"
+            },
+            {
+              "at": 0.107,
+              "pose": "from",
+              "turn": -213.0,
+              "shift": [-0.101, 0.278],
+              "steps": 1,
+              "feet": {
+                "L": [0.008, 0.014],
+                "R": [-0.049, 0.073]
+              },
+              "toe": {
+                "L": 8,
+                "R": 10
+              },
+              "lift": {
+                "L": 0.09,
+                "R": 0.0
+              },
+              "arc": {
+                "L": [-0.14, 0.22]
+              },
+              "arms": ["SetUp", 1],
+              "arms_of": "AGL01_MemberC",
+              "arms_mix": 1.0,
+              "arms_frame": "hips"
+            },
+            {
+              "at": 0.6251,
+              "pose": "to"
+            }
+          ],
+          "walks": [
+            {
+              "from": 0.107,
+              "to": 0.6251,
+              "clip": {
+                "start": "c_LindSSR01_slg_RunStart",
+                "start_frame": 11,
+                "loop": "c_LindSSR01_slg_Run",
+                "stop": "c_LindSSR01_slg_RunStop",
+                "cycles": 2,
+                "torso_amp": 0.38,
+                "leg_amp": 0.68,
+                "ground_pin": 0.072,
+                "lower_knees": 0.1,
+                "keep_arms": false,
+                "arms_level": true,
+                "lock_left_hand": true,
+                "grip_clip": "c_LindSSR01_slg_Idle",
+                "grip_frame": 1,
+                "blend_in": 0.025,
+                "blend_out": 0.06,
+                "step_path": {
+                  "smooth_momentum": true,
+                  "bank_deg": 6.0,
+                  "corners": [
+                    {
+                      "point": [-1.06, 1.28],
+                      "u": [20, 42],
+                      "foot": "L"
+                    },
+                    {
+                      "point": [0.93, 1.0],
+                      "u": [65, 87],
+                      "foot": "L"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "props": {
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "window": [0.0201, 0.107]
+        },
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "window": [0.493, 0.5432]
+        }
+      }
+    },
+    {
+      "name": "RifleAim",
+      "loop": true,
+      "length": 161,
+      "idle_hair": true,
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_AGL01_MemberA_slg_Idel"
+        },
+        "AGL01_MemberB": {
+          "clip": "c_AGL01_MemberB_slg_Idel"
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_Fire",
+          "range": [20, 21],
+          "place": "native",
+          "breathe": {
+            "bones": ["Spine1_M", "Spine2_M", "Chest_M", "Neck_M", "Head_M"],
+            "scale": 0.6
+          }
+        }
+      },
+      "props": {
+        "AGL01_WL": "idle",
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.1145, 0.0001, -0.0144],
+            "rot": [98.116, -2.228, 0.662]
+          },
+          "hide": {
+            "Binocle": 1
+          }
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "ClukaySR01_WL",
+            "carrier_ref": "AGL01_MemberC",
+            "frame": 79
+          }
+        }
+      }
+    },
+    {
+      "name": "RifleFire",
+      "loop": false,
+      "idle_hair": true,
+      "length_from": "AGL01_MemberC",
+      "crew": {
+        "AGL01_MemberA": {
+          "clip": "c_AGL01_MemberA_slg_Idel"
+        },
+        "AGL01_MemberB": {
+          "clip": "c_AGL01_MemberB_slg_Idel"
+        },
+        "AGL01_MemberC": {
+          "clip": "c_LindSSR01_slg_Fire",
+          "range": [20, 86],
+          "place": "native"
+        }
+      },
+      "props": {
+        "AGL01_WL": "idle",
+        "porcelain_Binocle": {
+          "carrier": "AGL01_MemberA",
+          "bone": "Wrist_L",
+          "ride": {
+            "at": [-0.1145, 0.0001, -0.0144],
+            "rot": [98.116, -2.228, 0.662]
+          },
+          "hide": {
+            "Binocle": 1
+          }
+        },
+        "porcelain_ClukaySR01_WL": {
+          "carrier": "AGL01_MemberC",
+          "bone": "Wrist_R",
+          "match": {
+            "prop_ref": "ClukaySR01_WL",
+            "carrier_ref": "AGL01_MemberC",
+            "frame": 79
+          }
+        }
+      }
+    }
+  ]
+}
