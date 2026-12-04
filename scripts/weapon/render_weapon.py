@@ -45,6 +45,7 @@ Run as:
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -91,16 +92,40 @@ def keep_lod0(objects: list[bpy.types.Object]) -> list[bpy.types.Object]:
 
 
 def force_diffuse(objects: list[bpy.types.Object], texture: Path) -> None:
-    mat = bpy.data.materials.new("diffuse")
-    mat.use_nodes = True
-    tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
-    tex.image = bpy.data.images.load(str(texture))
-    bsdf = mat.node_tree.nodes["Principled BSDF"]
-    mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    """Replace materials with flat/studio diffuse textures. A single file replaces every material
+    with that texture. A directory matches each material's name stem (stripped of _uber, uber, or
+    Blender's .NNN suffix) to <dir>/<stem>_d.png for multi-material GFL2 weapons."""
+
+    def make_mat(name: str, img_path: Path) -> bpy.types.Material:
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(str(img_path))
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        return mat
+
+    if not texture.is_dir():
+        mat = make_mat("diffuse", texture)
+        for obj in objects:
+            if obj.type == "MESH":
+                obj.data.materials.clear()
+                obj.data.materials.append(mat)
+        return
+
+    cache: dict[str, bpy.types.Material] = {}
     for obj in objects:
-        if obj.type == "MESH":
-            obj.data.materials.clear()
-            obj.data.materials.append(mat)
+        if obj.type != "MESH":
+            continue
+        for i, existing in enumerate(list(obj.data.materials)):
+            raw = re.sub(r"\.\d+$", "", existing.name if existing else "")
+            stem = re.sub(r"_?uber$", "", raw, flags=re.IGNORECASE)
+            img = texture / f"{stem}_d.png"
+            if not img.exists():
+                raise SystemExit(f"Diffuse texture not found for material {raw!r}: {img}")
+            if stem not in cache:
+                cache[stem] = make_mat(f"diffuse_{stem}", img)
+            obj.data.materials[i] = cache[stem]
 
 
 def hide_groups(meshes: list, groups: set) -> None:

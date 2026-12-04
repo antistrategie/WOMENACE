@@ -1,5 +1,6 @@
 using Il2CppMenace.Strategy;
 using Il2CppMenace.Tactical;
+using Il2CppMenace.Tactical.Skills;
 
 namespace WOMENACE.Code;
 
@@ -16,14 +17,21 @@ public static class SupportTeams
     public sealed class Team
     {
         public Team(string code, string name, params Member[] crew)
+            : this(code, name, null, crew) { }
+
+        public Team(string code, string name, RifleMember rifle, params Member[] crew)
         {
             Code = code;
             Name = name;
+            Rifle = rifle;
             Crew = crew;
         }
 
         public string Code { get; }
         public string Name { get; }
+        // Optional rifle member for a team whose crew includes a rifle carrier, or null.
+        public RifleMember Rifle { get; }
+        public bool HasRifle => Rifle != null;
         // The crew standing in the team's one element, leader first.
         public Member[] Crew { get; }
         public int CrewCount => Crew.Length;
@@ -57,6 +65,23 @@ public static class SupportTeams
 
         public string Node { get; }
         public string Name { get; }
+    }
+
+    // A team's rifle member: her rig node, rifle prop node, innate skill id and muzzle node.
+    public sealed class RifleMember
+    {
+        public RifleMember(string memberNode, string propNode, string skillId, string muzzleName = "muzzle2")
+        {
+            MemberNode = memberNode;
+            PropNode = propNode;
+            SkillId = skillId;
+            MuzzleName = muzzleName;
+        }
+
+        public string MemberNode { get; }
+        public string PropNode { get; }
+        public string SkillId { get; }
+        public string MuzzleName { get; }
     }
 
     // An item any team may take.
@@ -105,6 +130,8 @@ public static class SupportTeams
             BySquadId[team.SquadId] = team;
             ByLockedItemId[team.WeaponId] = team;
             ByLockedItemId[team.ArmorId] = team;
+            if (team.HasRifle)
+                ByRifleSkillId[team.Rifle.SkillId] = team;
         }
     }
 
@@ -114,11 +141,13 @@ public static class SupportTeams
     // templates are rebuilt.
     private static readonly Dictionary<IntPtr, Team> SquadByTemplate = new();
     private static readonly Dictionary<IntPtr, Team> LockedByTemplate = new();
+    private static readonly Dictionary<IntPtr, Team> RifleBySkillTemplate = new();
 
     public static void ClearCache()
     {
         SquadByTemplate.Clear();
         LockedByTemplate.Clear();
+        RifleBySkillTemplate.Clear();
     }
 
     // Set by SupportTeamSystem, so a failed lookup is reported.
@@ -146,6 +175,16 @@ public static class SupportTeams
     }
 
     public static bool IsTeam(BaseUnitLeader leader) => Of(leader) != null;
+
+    public static Team OfRifleSkill(Skill skill)
+    {
+        try
+        {
+            var template = skill?.GetTemplate();
+            return template == null ? null : Lookup(template.Pointer, () => template.GetID() ?? template.name, ByRifleSkillId, RifleBySkillTemplate);
+        }
+        catch (Exception ex) { return Failed("rifle skill lookup", ex); }
+    }
 
     // A team's own weapon or outfit in that team's own container, which no removal may take off
     // it. The same item anywhere else (another leader's container, should it ever get there) is

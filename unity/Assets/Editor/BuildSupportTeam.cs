@@ -93,6 +93,25 @@ namespace WOMENACE.Editor
             // Where Fire hands back to the held aim, and how long that blend takes.
             public float fire_exit = 0.9f;
             public float fire_blend = 0.15f;
+            // Optional secondary rifle layer for a team that has one member carrying a rifle.
+            public RifleSpec rifle;
+        }
+
+        [Serializable]
+        private class RifleSpec
+        {
+            // The crew rig node and rifle prop node driven by the masked Rifle layer.
+            public string member;
+            public string prop;
+            // The marker build_team_states.py places at the rifle's muzzle tip (mounted as muzzle2).
+            public string muzzle_marker;
+            // The states.json state names for aiming and firing the rifle.
+            public string aim_state = "RifleAim";
+            public string fire_state = "RifleFire";
+
+            public bool Active => !string.IsNullOrEmpty(member);
+            public string AimState => string.IsNullOrEmpty(aim_state) ? "RifleAim" : aim_state;
+            public string FireState => string.IsNullOrEmpty(fire_state) ? "RifleFire" : fire_state;
         }
 
         [Serializable]
@@ -208,8 +227,16 @@ namespace WOMENACE.Editor
             var needed = ControllerStates.Concat(spec.line is { Length: > 0 }
                 ? spec.line.Skip(1).Select(l => l.state).Concat(team.States.states.Where(s => s.between is { Length: 2 }).Select(s => s.name))
                 : new[] { "Kneel" });
+            if (spec.rifle is { Active: true })
+                needed = needed.Concat(new[] { spec.rifle.AimState, spec.rifle.FireState });
             var absent = needed.Where(s => !takes.ContainsKey(s)).ToList();
             if (absent.Count > 0) { Debug.LogError(team.Log("states.json has no " + string.Join(", ", absent))); return false; }
+
+            if (spec.rifle is { Active: true })
+            {
+                KeepOnlyRifleCurves(team, takes[spec.rifle.AimState], spec.rifle);
+                KeepOnlyRifleCurves(team, takes[spec.rifle.FireState], spec.rifle);
+            }
 
             ForwardTravel(team, takes["Vault"]);
             // A stowed prop's renderer is switched off in the aim takes. Every state writes
@@ -236,7 +263,7 @@ namespace WOMENACE.Editor
                     Debug.Log(team.Log($"vault {b.propertyName} {curve.Evaluate(0f):0.000} -> {curve.Evaluate(takes["Vault"].length):0.000}"));
                 }
 
-            var ac = BuildController(team, idle, takes);
+            var ac = BuildController(team, idle, takes, bodyPaths);
             if (ac == null) return false;
 
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(team.Fbx));
@@ -269,6 +296,28 @@ namespace WOMENACE.Editor
             var muzzle = new GameObject("muzzle").transform;
             muzzle.SetParent(tip, false);
             Debug.Log(team.Log($"muzzle under {PathOf(inst.transform, tip)} at {muzzle.position}"));
+            if (spec.rifle is { Active: true } && !string.IsNullOrEmpty(spec.rifle.muzzle_marker))
+            {
+                var rifleTip = bones.FirstOrDefault(t => t.name == spec.rifle.muzzle_marker);
+                if (rifleTip == null)
+                {
+                    Debug.LogError(team.Log($"no {spec.rifle.muzzle_marker} marker in the FBX"));
+                    UnityEngine.Object.DestroyImmediate(inst);
+                    return false;
+                }
+                var muzzle2 = new GameObject("muzzle2").transform;
+                muzzle2.SetParent(rifleTip, false);
+                // MENACE spawns muzzle flashes along +Z. GFL2 rifle models lie along -X at rest,
+                // so orient muzzle2 along the barrel axis from the parent weapon bone to the tip.
+                // Known issue: muzzle2 inherits lossyScale=(100, 100, 100) from the Blender FBX
+                // root, and attached muzzle flashes currently render above the rifle member's head
+                // in game (likely requiring localScale = 1 / rifleTip.lossyScale as in
+                // BuildSummonPrefab).
+                var barrelDir = rifleTip.parent != null ? rifleTip.position - rifleTip.parent.position : Vector3.zero;
+                if (barrelDir.sqrMagnitude > 1e-6f)
+                    muzzle2.rotation = Quaternion.LookRotation(barrelDir.normalized, Vector3.up);
+                Debug.Log(team.Log($"muzzle2 under {PathOf(inst.transform, rifleTip)} at {muzzle2.position} fwd={muzzle2.forward}"));
+            }
             var damage = new GameObject("damage").transform;
             damage.SetParent(inst.transform, false);
             damage.localPosition = new Vector3(0f, spec.damage_height, 0f);
@@ -302,7 +351,7 @@ namespace WOMENACE.Editor
             return true;
         }
 
-        private static AnimatorController BuildController(Team team, AnimationClip idle, Dictionary<string, AnimationClip> takes)
+        private static AnimatorController BuildController(Team team, AnimationClip idle, Dictionary<string, AnimationClip> takes, HashSet<string> bodyPaths)
         {
             var ac = AnimatorController.CreateAnimatorControllerAtPath($"{team.AnimDir}/{team.Name}.controller");
             // Every parameter the construct driver writes, so no Set call misses.
@@ -393,7 +442,99 @@ namespace WOMENACE.Editor
             Any(hit, "Hit", idleS, 0.95f, also: atRest);
             Any(vaultS, "Vault", run, 0.95f);
             Any(death, "OnDeath", null, 0f);
+            if (team.Spec.rifle is { Active: true })
+                BuildRifleLayer(team, ac, takes, bodyPaths);
             return ac;
+        }
+
+        private static bool IsRiflePath(string path, RifleSpec rifle)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            bool Matches(string node) => !string.IsNullOrEmpty(node)
+                && (path == node || path.StartsWith(node + "/", StringComparison.Ordinal)
+                    || path.EndsWith("/" + node, StringComparison.Ordinal)
+                    || path.Contains("/" + node + "/", StringComparison.Ordinal));
+            return Matches(rifle.member) || Matches(rifle.prop);
+        }
+
+        // RifleAim and RifleFire are exported from the full crew scene, so strip every curve that
+        // does not belong to the rifle member or the rifle prop before putting them on Layer 1.
+        private static void KeepOnlyRifleCurves(Team team, AnimationClip clip, RifleSpec rifle)
+        {
+            var removed = 0;
+            foreach (var b in AnimationUtility.GetCurveBindings(clip))
+            {
+                if (IsRiflePath(b.path, rifle)) continue;
+                AnimationUtility.SetEditorCurve(clip, b, null);
+                removed++;
+            }
+            EditorUtility.SetDirty(clip);
+            Debug.Log(team.Log($"{clip.name}: kept {AnimationUtility.GetCurveBindings(clip).Length} rifle curves (dropped {removed})"));
+        }
+
+        // Avatar-masked override layer driving only the rifle member and her rifle prop so she can
+        // aim and fire independently while Layer 0 holds the rest of the crew in any stance.
+        private static void BuildRifleLayer(Team team, AnimatorController ac, Dictionary<string, AnimationClip> takes, HashSet<string> bodyPaths)
+        {
+            var rifle = team.Spec.rifle;
+            ac.AddParameter("RifleAiming", AnimatorControllerParameterType.Bool);
+            ac.AddParameter("RifleFire", AnimatorControllerParameterType.Trigger);
+
+            var mask = new AvatarMask { name = $"{team.Name}_rifle_mask" };
+            var ordered = bodyPaths.Where(p => p.Length > 0).OrderBy(p => p, StringComparer.Ordinal).ToList();
+            mask.transformCount = ordered.Count;
+            var activeCount = 0;
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                var active = IsRiflePath(ordered[i], rifle);
+                mask.SetTransformPath(i, ordered[i]);
+                mask.SetTransformActive(i, active);
+                if (active) activeCount++;
+            }
+            var maskPath = $"{team.AnimDir}/{mask.name}.mask";
+            AssetDatabase.DeleteAsset(maskPath);
+            AssetDatabase.CreateAsset(mask, maskPath);
+            Debug.Log(team.Log($"rifle mask: {activeCount}/{ordered.Count} transform paths active"));
+
+            var layerSm = new AnimatorStateMachine { name = "Rifle", hideFlags = HideFlags.HideInHierarchy };
+            AssetDatabase.AddObjectToAsset(layerSm, ac);
+            var layer = new AnimatorControllerLayer
+            {
+                name = "Rifle",
+                stateMachine = layerSm,
+                avatarMask = mask,
+                blendingMode = AnimatorLayerBlendingMode.Override,
+                defaultWeight = 0f,
+            };
+            ac.AddLayer(layer);
+
+            var none = layerSm.AddState("None");
+            none.writeDefaultValues = false;
+            layerSm.defaultState = none;
+
+            var aim = layerSm.AddState("RifleAim");
+            aim.motion = takes[rifle.AimState];
+            aim.writeDefaultValues = false;
+
+            var fire = layerSm.AddState("RifleFire");
+            fire.motion = takes[rifle.FireState];
+            fire.writeDefaultValues = false;
+
+            void Go(AnimatorState a, AnimatorState b, AnimatorConditionMode mode, string param, float duration, bool atEnd = false, float exit = 0.95f)
+            {
+                var t = a.AddTransition(b);
+                t.hasExitTime = atEnd;
+                if (atEnd) t.exitTime = exit;
+                t.duration = duration;
+                t.AddCondition(mode, 0f, param);
+            }
+
+            Go(none, aim, AnimatorConditionMode.If, "RifleAiming", 0.08f);
+            Go(aim, none, AnimatorConditionMode.IfNot, "RifleAiming", 0.12f);
+            Go(aim, fire, AnimatorConditionMode.If, "RifleFire", 0.04f);
+            Go(none, fire, AnimatorConditionMode.If, "RifleFire", 0.04f);
+            Go(fire, aim, AnimatorConditionMode.If, "RifleAiming", 0.08f, atEnd: true, exit: 0.95f);
+            Go(fire, none, AnimatorConditionMode.IfNot, "RifleAiming", 0.12f, atEnd: true, exit: 0.95f);
         }
 
         // The deployed line: still states L0 (Idle) to Ln, each next pair joined by a bridge and
