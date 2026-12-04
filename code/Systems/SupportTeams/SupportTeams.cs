@@ -166,7 +166,7 @@ public static class SupportTeams
         try
         {
             var template = leader?.GetTemplate();
-            return template == null ? null : Lookup(template.Pointer, () => template.GetID() ?? template.name, BySquadId, SquadByTemplate);
+            return template == null ? null : Lookup(template, static t => t.GetID() ?? t.name, BySquadId, SquadByTemplate);
         }
         catch (Exception ex) { return Failed("leader lookup", ex); }
     }
@@ -175,7 +175,7 @@ public static class SupportTeams
     {
         try
         {
-            return template == null ? null : Lookup(template.Pointer, () => template.GetID() ?? template.name, BySquadId, SquadByTemplate);
+            return template == null ? null : Lookup(template, static t => t.GetID() ?? t.name, BySquadId, SquadByTemplate);
         }
         catch (Exception ex) { return Failed("entity lookup", ex); }
     }
@@ -187,7 +187,7 @@ public static class SupportTeams
         try
         {
             var template = skill?.GetTemplate();
-            return template == null ? null : Lookup(template.Pointer, () => template.GetID() ?? template.name, ByRifleSkillId, RifleBySkillTemplate);
+            return template == null ? null : Lookup(template, static t => t.GetID() ?? t.name, ByRifleSkillId, RifleBySkillTemplate);
         }
         catch (Exception ex) { return Failed("rifle skill lookup", ex); }
     }
@@ -201,7 +201,7 @@ public static class SupportTeams
         try
         {
             var template = item?.GetTemplate();
-            var team = template == null ? null : Lookup(template.Pointer, () => template.GetID(), ByLockedItemId, LockedByTemplate);
+            var team = template == null ? null : Lookup(template, static t => t.GetID(), ByLockedItemId, LockedByTemplate);
             return team != null && OwnerTeam(container) == team;
         }
         catch (Exception ex)
@@ -222,12 +222,15 @@ public static class SupportTeams
         return owner.TryCast<Entity>() is { } entity ? Of(entity.GetTemplate()) : null;
     }
 
-    private static Team Lookup(IntPtr pointer, Func<string> id, Dictionary<string, Team> map, Dictionary<IntPtr, Team> cache)
+    // The id is read through a static lambda so a cached verdict costs no allocation, since every
+    // unit's skill and spawn point lookups ask.
+    private static Team Lookup<T>(T template, Func<T, string> id, Dictionary<string, Team> map, Dictionary<IntPtr, Team> cache)
+        where T : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase
     {
-        if (cache.TryGetValue(pointer, out var known))
+        if (cache.TryGetValue(template.Pointer, out var known))
             return known;
-        map.TryGetValue(id() ?? "", out var team);
-        cache[pointer] = team;
+        map.TryGetValue(id(template) ?? "", out var team);
+        cache[template.Pointer] = team;
         return team;
     }
 

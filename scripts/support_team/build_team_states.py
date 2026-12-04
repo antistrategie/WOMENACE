@@ -25,8 +25,7 @@ so on). Every option:
 
     team             the asset name, which prefixes every output and the props' armatures
     out_dir          where the FBXs go
-    review           a .blend written at the end with every state back to back, for checking.
-                     "review_states" (a list of names) limits it to those states
+    review           a .blend written at the end with every state back to back, for checking
     preview          true renders side and front PNGs of each state into <out_dir>/preview
     members          the crew's exports, one FBX each
     props            the props' exports, whose armatures are named <team>_<file stem>
@@ -101,8 +100,9 @@ A state:
                      clip's own motion and facing, moved to start on her formation spot (a take
                      from another scene). "anchor": the whole take carried by the state's
                      anchor. "native": as the clip has it
-        nudge        with "anchor", [x, y] metres in the team's frame added to the carry, for a
-                     member who touches no anchored prop
+        nudge        [x, y] metres in the team's frame: with "anchor", added to the carry, for a
+                     member who touches no anchored prop, and with "formation" or "shift", her
+                     spot moved that far
         upper        {clip, frame, from, of}: the bones under "from" (one bone or a list,
                      Spine1_M by default) hold that clip's pose at that frame for the whole
                      take, "of" taking the clip from another member. A list of holds is applied
@@ -221,16 +221,14 @@ each option moves her. The states it reads are built in the same run, and naming
                      For a pose no clip has: "feet" {<side>: [forward, left]} moves a foot in
                      metres along her facing, "heel" {<side>: degrees} raises a heel about its
                      toes, "toe" {<side>: degrees} turns a foot out from her facing, "elbows"
-                     {<side>: degrees} bends an elbow that much more, and
-                     "lower" drops her hips by metres over planted feet. "lift"
-                     (metres, or {<side>: metres}) sets how high the steps that bring her to the key
-                     lift a foot, and
-                     "arc" {<side>: [forward, left]} bows that foot's way out by metres at
-                     mid-step, round the planted foot. "arms" (a
-                     pose as "pose") takes her arms and hands alone from another pose ("arms_of"
-                     a crewmate's), turned
-                     from her chest as that pose has them, or from her hips with "arms_frame":
-                     "hips"
+                     {<side>: degrees} bends an elbow that much more, and "lower" drops her hips
+                     by metres over planted feet. "lift" (metres, or {<side>: metres}) sets how
+                     high the steps that bring her to the key lift a foot, and "arc" {<side>:
+                     [forward, left]} bows that foot's way out by metres at mid-step, round the
+                     planted foot. "arms" (a pose as "pose") takes her arms and hands alone from
+                     another pose ("arms_of" a crewmate's), turned from her chest as that pose
+                     has them, or from her hips with "arms_frame": "hips", and "arms_mix" (1)
+                     takes them only that share of the way there
         move         [<start>, <end>]: short for keys from the one end to the other
         stride, steps, still, overlap   key-to-key steps: as many as strides of "stride"
                      metres (0.5) cover, or "steps" per foot, a foot with less than "still"
@@ -246,8 +244,33 @@ each option moves her. The states it reads are built in the same run, and naming
                      (0.6) for the first and last steps' time in the air, "turn" (0.25 metres a
                      radian), "vary" (0.1), "stride" (0.42), "lift" (0.06), "track" (0.04),
                      "width" (metres between her feet mid-walk), "level" (metres her hips may
-                     rise above the keys' own height), "roll" ([25, 15] degrees
-                     toe-off and heel strike) and "pivot" (20 degrees)
+                     rise above the keys' own height), "roll" ([25, 15] degrees toe-off and heel
+                     strike) and "pivot" (20 degrees). Off unless given: "stride_speed" (an
+                     exponent) lengthens her steps with her speed, short setting off and
+                     stopping, "sway" (metres) carries her hips over the foot bearing her weight,
+                     and "toe_out" (degrees) points her feet along her heading, turned out that
+                     far, rather than as the start key points them
+            clip            a run played from her clips instead of stepped: "start", "loop"
+                            ("cycles" times) and "stop" in turn (a lone "loop" without the
+                            others), "start" from its frame "start_frame". "step_path" (needed)
+                            {corners: [{point, u, foot}], smooth_momentum, bank_deg} takes her
+                            on straight legs from the start key through each corner's world
+                            [x, y] "point" to the end key, turning only within the corner's "u"
+                            [first, last] frames of the clips, at the clips' own root speed
+                            ("smooth_momentum") or else the planted foot's, scaled on each leg
+                            to its length, and leaning "bank_deg" degrees into a turn. Without
+                            smooth_momentum she turns about the corner's planted "foot" ("L").
+                            "blend_in" (0.08) and "blend_out" (0.10) blend from the start key's
+                            pose and into the end key's. "keep_arms" (true) holds her arms as
+                            the "arms" end has them ("to", or else "from"). "torso_amp" and
+                            "leg_amp" (1) keep that share of the clips' own spine and leg turns,
+                            whole again over "stop", and "arms_level" (without keep_arms) keeps
+                            the clips' arms at their angle to a level body as her spine stands.
+                            "lower_knees" takes back a share of each thigh's forward swing, and
+                            "ground_pin" (metres) keeps her lower ankle no lower than that until
+                            "stop". "lock_left_hand" (without keep_arms) holds her left hand on
+                            her right as the end key has it, or as "grip_clip" has it at
+                            "grip_frame" (its first) easing back over "stop"
         bend         {degrees, hip, window}: her spine bent forward from the waist, with optional
                      "hip" (degrees) anterior pelvic tilt applied before leg IK so the pelvis hinges
                      forward cleanly into a deep lunge or crouch
@@ -256,7 +279,8 @@ each option moves her. The states it reads are built in the same run, and naming
                      vertical only with "level"
         twist        {degrees, window, side | toward}: her spine turned about the vertical,
                      "side" 1 or -1, or towards a [<prop>, <bone>] of the second state, the side
-                     chosen once as the turn begins
+                     chosen once as the turn begins. A list of them turns her in each window in
+                     turn
         hands        {prop, bone, until, release, sides, slide, wrap, fingers}: her hands kept
                      on a prop's bone as the first state holds it, letting go over [until,
                      release] or per side ("sides"), sliding along the part over the "slide"
@@ -277,8 +301,7 @@ each option moves her. The states it reads are built in the same run, and naming
                      ([out, up, ahead] from her shoulder) takes the hand through that point as
                      the grab rises, or through each point of a list of them in turn.
                      "wrist_limit" (degrees, 45) is how far a hand on a grip given outright may
-                     bend off its forearm, and "shrug" (degrees) lets the shoulder blade turn
-                     that far to add to a reach. "slide_to" (another grip given outright on the
+                     bend off its forearm. "slide_to" (another grip given outright on the
                      same part) lets go by sliding the hand along the part to that grip, for a
                      regrip the next grab takes over, not back towards the pose's own hand,
                      lifted off the part by "slide_lift" (metres) half-way to pass another hand.
@@ -290,26 +313,50 @@ each option moves her. The states it reads are built in the same run, and naming
                      she is bent over. "route" (metres) takes each hand on its way about the
                      shoulder, that far out of her body, instead of mixing the arms joint by
                      joint
+        anatomy      true moves her limbs as joints move: elbows and knees fold about their own
+                     hinges within their limits, the shoulder blade follows a raised arm, the
+                     forearm's twist bone carries a hand's roll and the wrist and ankle bend
+                     within their ranges, a moving hand swings round her shoulder, and a stepping
+                     knee hinges over the way its foot points. Her hands then take no
+                     "keep_turn" or "wrist_limit", which the build refuses
+        easing       her ease between keys and over windows: cubic by default, "quintic" (no
+                     jump in acceleration at either end) or "gentle" (between the two)
+        dynamics     {weight, spine, coat, head_lead, head_lead_frames}, each faded out at the
+                     take's ends: "weight" (a share) shifts her hips over the standing foot as
+                     she steps between keys, "spine" (true or {f, zeta, share, max_deg}: 3.6 Hz,
+                     0.82, 0.55, 10 degrees) lets her chest lag her pelvis's turns as a damped
+                     spring, "coat" (true or {f, zeta}: 2.8 Hz, 0.62) lets the coat's bones lag
+                     as springs, and "head_lead" (a share) turns her head ahead into the facing
+                     she will have "head_lead_frames" (7) frames on
+        smooth       true or {sigma, radius} (1.2 and 3 frames): her spine, neck, head, coat and
+                     arms smoothed over time once the take is solved, the spine and each arm
+                     only while no hand holds a prop, and nothing at the take's ends
+        breathe      {bones, scale, fade, offset}: her native idle laid over the take as a
+                     state's "breathe" lays it, by "scale" (0.6), faded in and out over "fade"
+                     frames (20) at the ends, and run "offset" frames on. "bones" are her spine,
+                     chest, neck and head unless given
         A window of bend, look, twist or grab is two shares (rising and settling again) or
         four (rising, holding and falling). Every other window is a start and an end share,
         eased from the one end to the other.
-    props            per prop, {window, bones, <rule>}: the object goes from end to end over
-                     "window", and "bones" gives a bone (and those under it) its own rule. A
-                     rule:
+    props            per prop, {window, bones, easing, <rule>}: the object goes from end to end
+                     over "window", and "bones" gives a bone (and those under it) its own rule.
+                     "easing" is as a member's. A rule:
         carrier, bone  rides her bone (Chest_M by default), its hold changing over "window"
         path         [[<share of the take>, <share of the way>], ...] in place of "window"
         lands        with a carrier, goes from her hold to where the second state has it
         clear        {of, by, fade}: a landing part pushed out flat from her torso until its
                      long axis keeps "by" metres from her spine, faded in over "fade"
         phases       [{until, ...}]: rules in turn, each until its "until". "place" "from" or
-                     "to" holds an end's placement, "hide" shrinks it away, "stay" leaves it
-                     where the phase before put it (with "ground" lowered onto the ground over
-                     the phase's first "drop" share, 0.05, a part set down), "ride" ({at, rot})
+                     "to" holds an end's placement, "hide" shrinks it away, "ride" ({at, rot})
                      on a "carrier" phase puts it on her bone at a placement of its own, blended
                      in over "blend" (0.05, a rifle slung on her back), "opens" goes from
                      the phase before to the second state's placement, a "carrier" ("bone")
                      holds it as it was when the phase began, and with "upright" ("lift"
                      metres) it goes whole on her bone, stood as the second state stands it
+        spline       with "phases", true takes each run of "ride" phases on one carrier and bone
+                     along one Cardinal spline ("tension", 0.45) through their placements, the
+                     first held through its phase and each later one reached after its "blend"
+                     share and held to its "until", rather than blended from the one to the next
         hide_between true shows it only on the first and last frames
         With no carrier or phases it goes straight from the one placement to the other.
 
@@ -1130,8 +1177,9 @@ def turn_about(pb, q, pivot):
 
 # Opt-in per member ("anatomy": true): arms and legs move as the joints do, within the ranges a
 # body has (degrees, from common clinical tables: AAOS-style ROM tables, wrist and forearm norms,
-# scapulohumeral rhythm). Off, every path below is skipped and the builder behaves as before.
-ANAT = {"on": False, "quintic": False}
+# scapulohumeral rhythm). Off, every anatomical path below is skipped. "easing" holds the ease
+# that the member or prop being built asks for (see ease).
+ANAT = {"on": False, "easing": None}
 # The hinge each elbow and knee folds about, in its own bone's space (measured on the GFL2 doll
 # rig between its standing, two-handed and kneeling poses), with its fold limit.
 HINGE = {"Elbow": (Vector((0.0, 0.0, 1.0)), 145.0), "Knee": (Vector((0.0, 0.0, -1.0)), 140.0)}
@@ -1139,6 +1187,27 @@ HINGE = {"Elbow": (Vector((0.0, 0.0, 1.0)), 145.0), "Knee": (Vector((0.0, 0.0, -
 TWIST_SHARE = 0.6
 WRIST = {"flex": 75.0, "ext": 70.0, "thumb": 22.0, "little": 32.0, "turn": 85.0}
 ANKLE = {"up": 20.0, "down": 50.0, "roll": 35.0, "toes": 68.0}
+
+
+def wrap_angle(v):
+    """An angle (radians) brought within half a turn either way."""
+    return (v + math.pi) % (2.0 * math.pi) - math.pi
+
+
+def twist_angle(q, axis):
+    """How far the turn <q> goes about the unit <axis> (its twist, the rest of it being swing),
+    in radians, not yet wrapped."""
+    return 2.0 * math.atan2(Vector((q.x, q.y, q.z)).dot(axis), q.w)
+
+
+def rest_knuckles(arm, side):
+    """A hand at rest (armature space): the way from the wrist to the middle knuckle, and the way
+    across the knuckles towards the index finger, square to it."""
+    bones = arm.data.bones
+    w, mid, idx = (bones[f"{n}_{side}"].head_local for n in ("Wrist", "MiddleFinger1", "IndexFinger1"))
+    fingers = (mid - w).normalized()
+    across = (idx - mid) - fingers * fingers.dot(idx - mid)
+    return fingers, across.normalized()
 
 
 def body_axes(arm):
@@ -1179,8 +1248,8 @@ def rhythm_turn(arm, side, aim):
     aim = aim.normalized()
     upward = max(0.0, min(30.0, (math.degrees(aim.angle(-up)) - 30.0) / 2.0))
     forth = max(-12.0, min(12.0, 15.0 * aim.dot(ahead)))
-    # Turning the lever about (lever x up) by a positive angle lifts it; about (lever x ahead), it
-    # carries it forward.
+    # Turning the lever about (lever x up) by a positive angle lifts it, and about (lever x ahead)
+    # it carries it forward.
     lift_axis = lever.cross(up).normalized()
     forth_axis = lever.cross(ahead)
     q = Quaternion(lift_axis, math.radians(upward))
@@ -1275,9 +1344,6 @@ def anat_reach(arm, side, target, pole, limb, hand=None, weight=1.0, memo=None, 
     def fold_deg(joint_at, end_at):
         return math.degrees((joint_at - s).angle(end_at - joint_at)) if (end_at - joint_at).length > 1e-6 else 0.0
 
-    def wrap(r):
-        return (r + math.pi) % (2.0 * math.pi) - math.pi
-
     hinge0 = carried_hinge()
     # The pose's own offset of its hinge from its bending plane, kept as it is where the pose is
     # bent (from 25 degrees on arms, 35 on legs). A limb nearly straight hardly says which plane it
@@ -1293,7 +1359,7 @@ def anat_reach(arm, side, target, pole, limb, hand=None, weight=1.0, memo=None, 
         return offset * (1.0 - (1.0 - trust) * change)
 
     def roll_needed(joint_at):
-        return wrap(plane_roll(e - s, joint_at, goal, hinge0) - offset_for(joint_at))
+        return wrap_angle(plane_roll(e - s, joint_at, goal, hinge0) - offset_for(joint_at))
 
     side_b = line.cross(bend).normalized()
     joint = s + line * x + bend * radius
@@ -1367,8 +1433,7 @@ def anat_reach(arm, side, target, pole, limb, hand=None, weight=1.0, memo=None, 
 
         def hip_turn_deg():
             q_ht = (rp_0.inverted() @ from_rest(arm, carrier.name)).to_quaternion()
-            d_ht = math.degrees(2.0 * math.atan2(Vector((q_ht.x, q_ht.y, q_ht.z)).dot(ax_h), q_ht.w))
-            return (d_ht + 180.0) % 360.0 - 180.0
+            return (math.degrees(twist_angle(q_ht, ax_h)) + 180.0) % 360.0 - 180.0
 
         ht_start = hip_turn_deg()
         turn_about(sh, (e - s).rotation_difference(joint - s), s)
@@ -1403,7 +1468,7 @@ def anat_reach(arm, side, target, pole, limb, hand=None, weight=1.0, memo=None, 
         turn_about(sh, (w - sh.head).rotation_difference(goal - sh.head), sh.head.copy())
 
 
-def anat_hand(wrist, own, turn, weight):
+def anat_hand(wrist, turn, weight):
     """Turn a hand towards the armature-space <turn> as a forearm and wrist can: the hand's roll
     about the forearm (pronation, at most WRIST["turn"] off the pose) mostly carried by the
     forearm's twist bone, the rest of the turn bent at the wrist within its flexion and its
@@ -1416,10 +1481,7 @@ def anat_hand(wrist, own, turn, weight):
     goal = turn.copy()
     now = wrist.matrix.to_quaternion()
     goal.make_compatible(now)
-    delta = goal @ now.inverted()
-    rollv = Vector((delta.x, delta.y, delta.z)).dot(fore)
-    roll = 2.0 * math.atan2(rollv, delta.w)
-    roll = (roll + math.pi) % (2.0 * math.pi) - math.pi
+    roll = wrap_angle(twist_angle(goal @ now.inverted(), fore))
     lim = math.radians(WRIST["turn"])
     roll = max(-lim, min(lim, roll)) * weight
     if part is not None:
@@ -1433,10 +1495,7 @@ def anat_hand(wrist, own, turn, weight):
     # towards the thumb or the little finger, each against the forearm. Keep a 0.5 degree inner
     # buffer so clamped poses stay strictly inside the range after rounding.
     bones = arm.data.bones
-    w0, m0, i0 = (bones[f"{n}_{side}"].head_local for n in ("Wrist", "MiddleFinger1", "IndexFinger1"))
-    fing = (m0 - w0).normalized()
-    across = (i0 - m0) - fing * fing.dot(i0 - m0)
-    across.normalize()
+    _, across = rest_knuckles(arm, side)
     palm = rest_palm(arm, side)
     fr = (el.matrix.to_3x3().normalized() @ bones[el.name].matrix_local.to_3x3().inverted()).normalized()
     if part is not None:
@@ -1469,8 +1528,7 @@ def grip_strain(arm, side, s, goal, offset, hand, weight):
     (square to the bending plane, off it by the pose's own <offset>), and neutral is the rig's rest
     (arms out, palms down, thumbs forward)."""
     bones = arm.data.bones
-    w0, m0, i0 = (bones[f"{n}_{side}"].head_local for n in ("Wrist", "MiddleFinger1", "IndexFinger1"))
-    e0 = bones[f"Elbow_{side}"].head_local
+    w0, e0 = bones[f"Wrist_{side}"].head_local, bones[f"Elbow_{side}"].head_local
 
     def signed(a, b, about):
         a = a - about * a.dot(about)
@@ -1480,9 +1538,7 @@ def grip_strain(arm, side, s, goal, offset, hand, weight):
     fo0 = (w0 - e0).normalized()
     palm0 = rest_palm(arm, side)
     neutral = signed(bones[f"Elbow_{side}"].matrix_local.to_3x3() @ HINGE["Elbow"][0], palm0, fo0)
-    fing0 = (m0 - w0).normalized()
-    across0 = (i0 - m0) - fing0 * fing0.dot(i0 - m0)
-    across0.normalize()
+    fing0, across0 = rest_knuckles(arm, side)
     to_hand = hand.to_matrix() @ bones[f"Wrist_{side}"].matrix_local.to_3x3().inverted()
     palm, fing, across = (to_hand @ palm0).normalized(), (to_hand @ fing0).normalized(), (to_hand @ across0).normalized()
     up, _, ahead = body_axes(arm)
@@ -1508,7 +1564,7 @@ def grip_strain(arm, side, s, goal, offset, hand, weight):
         if nrm.length < 1e-6:
             return 0.0
         hinge = Quaternion(u, -offset) @ nrm.normalized()
-        turn = (signed(hinge, palm, fo) - neutral + math.pi) % (2.0 * math.pi) - math.pi
+        turn = wrap_angle(signed(hinge, palm, fo) - neutral)
         p_f = palm - fo * palm.dot(fo)
         a_f = across - fo * across.dot(fo)
         flex = math.atan2(fing.dot(p_f.normalized()), fing.dot(fo)) if p_f.length > 1e-6 else 0.0
@@ -1529,13 +1585,9 @@ def grip_strain(arm, side, s, goal, offset, hand, weight):
 def wrist_bend(arm, side):
     """A hand's flexion (+ towards the palm) and sideways bend (+ towards the thumb) against its
     forearm (as the forearm's twist bone carries it), in degrees."""
-    bones = arm.data.bones
     el, wr = arm.pose.bones[f"Elbow_{side}"], arm.pose.bones[f"Wrist_{side}"]
     part = arm.pose.bones.get(f"ElbowPart1_{side}") or el
-    w0, m0, i0 = (bones[f"{n}_{side}"].head_local for n in ("Wrist", "MiddleFinger1", "IndexFinger1"))
-    fing = (m0 - w0).normalized()
-    across = (i0 - m0) - fing * fing.dot(i0 - m0)
-    across.normalize()
+    _, across = rest_knuckles(arm, side)
     fr = from_rest(arm, part.name)
     fore = (wr.head - el.head).normalized()
     hand = (arm.pose.bones[f"MiddleFinger1_{side}"].head - wr.head).normalized()
@@ -1596,8 +1648,7 @@ def foot_limits(arm, side, allow_toes=True):
 
     def ankle_roll_deg():
         q_ar = (from_rest(arm, kn.name).inverted() @ from_rest(arm, an.name)).to_quaternion()
-        d_ar = math.degrees(2.0 * math.atan2(Vector((q_ar.x, q_ar.y, q_ar.z)).dot(ax_r), q_ar.w))
-        return (d_ar + 180.0) % 360.0 - 180.0
+        return (math.degrees(twist_angle(q_ar, ax_r)) + 180.0) % 360.0 - 180.0
 
     ar = ankle_roll_deg()
     lim_r = ANKLE["roll"] - 1.0
@@ -1706,31 +1757,11 @@ def reach(arm, side, target, pole=None, hinge=False, limb=("Shoulder", "Elbow", 
 
 
 def bend_elbow(arm, side, degrees):
-    """Bend an elbow <degrees> further about its own hinge, the elbow bone's local z: the axis the
-    rig's poses fold it about (measured on Porcelain's crew between their standing and two-handed
-    poses), so the bend is exact and never folds the arm backwards."""
+    """Bend an elbow <degrees> further about its own hinge (HINGE), the axis the rig's poses fold
+    it about, so the bend is exact and never folds the arm backwards."""
     el = arm.pose.bones[f"Elbow_{side}"]
-    el.matrix_basis = el.matrix_basis @ Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(degrees)).to_matrix().to_4x4()
+    el.matrix_basis = el.matrix_basis @ Quaternion(HINGE["Elbow"][0], math.radians(degrees)).to_matrix().to_4x4()
     bpy.context.view_layer.update()
-
-
-def shrug(arm, side, target, limit):
-    """Turn the shoulder blade (up to <limit> degrees) to carry the shoulder towards <target> when
-    the arm alone would have to straighten to reach it, as a real shoulder girdle adds to reach."""
-    sc, sh, el, wr = (arm.pose.bones[f"{n}_{side}"] for n in ("Scapula", "Shoulder", "Elbow", "Wrist"))
-    length = (el.head - sh.head).length + (wr.head - el.head).length
-    short = (target - sh.head).length - 0.9 * length
-    if short <= 0.0:
-        return
-    lever = sh.head - sc.head
-    to = target - sc.head
-    if lever.length < 1e-6 or to.length < 1e-6:
-        return
-    axis = lever.cross(to)
-    if axis.length < 1e-9:
-        return
-    angle = min(math.radians(limit), lever.angle(to), short / lever.length)
-    turn_about(sc, Quaternion(axis.normalized(), angle), sc.head.copy())
 
 
 def frame_of(a, b):
@@ -1776,8 +1807,7 @@ def forearm_twist(arm, side, turn):
     frame = el.matrix.to_3x3().normalized()
     d = (rest.inverted() @ frame.inverted() @ turn.to_matrix()).to_quaternion()
     axis = (frame.inverted() @ (wr.head - el.head)).normalized()
-    deg = math.degrees(2.0 * math.atan2(Vector((d.x, d.y, d.z)).dot(axis), d.w))
-    return (deg + 180.0) % 360.0 - 180.0
+    return (math.degrees(twist_angle(d, axis)) + 180.0) % 360.0 - 180.0
 
 
 def within_twist(arm, side, turn, limit):
@@ -1870,21 +1900,34 @@ def hold(arm, prop_obj, grips, length, on_bone=None):
 def lower_knees(arm, share, length):
     """Take back a share of each thigh's forward swing from rest, frame by frame, so the knees
     rise less. The donor's run lifts the thighs higher than the coat's skirt can follow."""
-    bones = arm.data.bones
-    forward = Vector((0, 0, 1))  # the rig faces +Z in armature space
     for f in range(1, length + 1):
         scene.frame_set(f)
-        pelvis = arm.pose.bones["Root_M"].matrix.to_quaternion()
-        rest_pelvis = bones["Root_M"].matrix_local.to_quaternion()
-        for side in ("L", "R"):
-            hip, knee = arm.pose.bones[f"Hip_{side}"], arm.pose.bones[f"Knee_{side}"]
-            now = knee.head - hip.head
-            rest = pelvis @ rest_pelvis.inverted() @ (bones[f"Knee_{side}"].head_local - bones[f"Hip_{side}"].head_local)
-            if (now.normalized() - rest.normalized()).dot(pelvis @ rest_pelvis.inverted() @ forward) <= 0:
-                continue
-            swing = rest.rotation_difference(now)
-            turn_about(hip, Quaternion().slerp(swing, share).inverted(), hip.head.copy())
+        for hip in take_back_thighs(arm, share):
             key_pose(hip, f)
+
+
+def take_back_thighs(arm, share, ramp=None):
+    """Take back <share> of each thigh's forward swing from rest in the pose as it stands, and
+    return the hips turned. With <ramp> the share grows from nothing until the thigh's line has
+    come that far forward of rest (in lengths of the line), so a thigh just ahead of rest is
+    barely turned."""
+    bones = arm.data.bones
+    pelvis = arm.pose.bones["Root_M"].matrix.to_quaternion()
+    rest_pelvis = bones["Root_M"].matrix_local.to_quaternion()
+    forward = pelvis @ rest_pelvis.inverted() @ Vector((0.0, 0.0, 1.0))  # the rig faces +Z at rest
+    turned = []
+    for side in ("L", "R"):
+        hip, knee = arm.pose.bones[f"Hip_{side}"], arm.pose.bones[f"Knee_{side}"]
+        now = knee.head - hip.head
+        rest = pelvis @ rest_pelvis.inverted() @ (bones[f"Knee_{side}"].head_local - bones[f"Hip_{side}"].head_local)
+        ahead = (now.normalized() - rest.normalized()).dot(forward)
+        if ahead <= 0:
+            continue
+        swing = rest.rotation_difference(now)
+        weight = share if ramp is None else share * min(1.0, ahead / ramp)
+        turn_about(hip, Quaternion().slerp(swing, weight).inverted(), hip.head.copy())
+        turned.append(hip)
+    return turned
 
 
 def anchor_root(arm, turn):
@@ -2057,6 +2100,15 @@ def place(arm, mname, mode, in_place, part=None, anchor=None):
 baked = {}
 
 
+def rotation_curves(action, bone):
+    """A bone's four rotation_quaternion curves in <action>, or None unless it has all four."""
+    found = [None] * 4
+    for fc in fcurves(action):
+        if fc.data_path == f'pose.bones["{bone}"].rotation_quaternion':
+            found[fc.array_index] = fc
+    return found if all(found) else None
+
+
 def breathe(arm, member, how):
     """Lay the member's own idle over a held pose: each named bone turns from the held pose as
     it turns from the idle's first frame, by <scale>. A set-up crew holds its places and only
@@ -2065,15 +2117,9 @@ def breathe(arm, member, how):
     f0, f1 = idle.frame_range
     span = max(1, int(f1 - f0))
     scale = float(how.get("scale", 1.0))
-    def curves(action, bone):
-        found = [None] * 4
-        for fc in fcurves(action):
-            if fc.data_path == f'pose.bones["{bone}"].rotation_quaternion':
-                found[fc.array_index] = fc
-        return found if all(found) else None
     posed = arm.animation_data.action
     for bone in how["bones"]:
-        own, still = curves(idle, bone), curves(posed, bone)
+        own, still = rotation_curves(idle, bone), rotation_curves(posed, bone)
         if own is None or still is None:
             continue
         first = Quaternion([fc.evaluate(f0) for fc in own]).inverted()
@@ -2265,9 +2311,7 @@ def keep(name, length):
             act.use_fake_user = True
         held[o.name] = act
     baked[name] = (length, held)
-    # "review_states" (optional) names the states the review file plays: a transition built on
-    # its own needs its states built first, but its review need not show them.
-    if spec.get("review") and name in spec.get("review_states", [name]):
+    if spec.get("review"):
         review.append((name, length, held))
 
 
@@ -2295,8 +2339,9 @@ def export(name, length):
 
 def ease(t, window):
     """How far through <window> (a start and an end, shares of the take) <t> is, eased in and
-    out: 0 before it, 1 after it. Supports "gentle" (calmer blend of cubic and quintic),
-    "quintic" (C2 minimum-jerk), and "soft" (asymmetric slow-out), else standard cubic."""
+    out: 0 before it, 1 after it. The ease is cubic unless ANAT["easing"] (the member's or the
+    prop's "easing") asks for "quintic" (minimum jerk, with no jump in acceleration at either end)
+    or "gentle" (a blend of the two, a little over half cubic)."""
     a, b = window
     if t <= a:
         return 0.0
@@ -2308,10 +2353,7 @@ def ease(t, window):
         c = s * s * (3.0 - 2.0 * s)
         q = s * s * s * (s * (s * 6.0 - 15.0) + 10.0)
         return 0.55 * c + 0.45 * q
-    if mode == "soft":
-        u = 1.0 - (1.0 - s) ** 1.18
-        return u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
-    if mode == "quintic" or ANAT.get("quintic"):
+    if mode == "quintic":
         return s * s * s * (s * (s * 6.0 - 15.0) + 10.0)
     return s * s * (3.0 - 2.0 * s)
 
@@ -2565,16 +2607,12 @@ def build_transition(state):
     planted foot pivots on its ball once her body has turned more than "pivot" degrees (20) from
     the way it was set down facing, so turns need no steps of their own. A foot leaves the
     ground at least 4 frames from any crewmate's walk lift (its swing takes a little more or
-    less of the step), so the crew never step off together. Two options change a walk only
-    where they are set: "via" ([[x, y], ...], world metres) takes her hips through those points
-    on one smooth curve, facing along it, at one speed that rises and falls over the whole
-    route, and "stride_speed" (an exponent, 0.45 for a walk) spaces her footfalls so a step's
-    length grows with her speed as that power, short steps setting off and stopping, long ones
-    at cruise. "give" (metres) keeps her hips that far below the straight standing leg, so its
-    knee stays a little bent, "sway" (metres) carries her hips across over the foot bearing her
-    weight, "arm_swing" (degrees) swings her arms against her legs, and "toe_out" (degrees)
-    points the feet she walks on along her heading, turned out that far, instead of at the start
-    pose's own angle.
+    less of the step), so the crew never step off together. Some options change a walk only
+    where they are set: "stride_speed" (an exponent, 0.45 for a walk) spaces her footfalls so a
+    step's length grows with her speed as that power, short steps setting off and stopping, long
+    ones at cruise, "sway" (metres) carries her hips across over the foot bearing her weight, and
+    "toe_out" (degrees) points the feet she walks on along her heading, turned out that far,
+    instead of at the start pose's own angle.
 
     "bend" turns her spine "degrees" forward from the waist over its "window" (the gunner
     bending to set the barrel down). "look" turns her neck and head towards where the second
@@ -2605,8 +2643,7 @@ def build_transition(state):
     where the second state has it. With no carrier it goes straight from the one placement to
     the other. "phases" runs rules in turn, each until its "until" (the last for the rest of the
     take): "place" "from" or "to" holds it at either end's placement, "hide" shrinks it away,
-    "stay" leaves it where the phase before put it and "ground" then lowers it onto the ground
-    (the loader setting the drum down to free her hands for the tripod), a "carrier" with "ride"
+    a "carrier" with "ride"
     ({at, rot}) puts it on her bone at a placement of its own, blended in over "blend" (a rifle
     slung on her back), and "clear" ({"of": <member>, "by": <metres>}) pushes a landing part out
     flat from her torso until its long axis keeps that far from her spine, faded in over "fade"
@@ -2628,10 +2665,15 @@ def build_transition(state):
             raise SystemExit(f"{name}: build {needed} before it in the same run")
     a, b = sample(first, True), sample(second, False)
     extra = {}
-    for part in state.get("crew", {}).values():
+    for mname, part in state.get("crew", {}).items():
         grabs_ = part.get("grab") or []
         sources = [(key.get("pose", "from"), key.get("arms")) for key in part.get("keys", [])]
         sources += [(g.get("fingers"),) for g in (grabs_ if isinstance(grabs_, list) else [grabs_])]
+        if part.get("anatomy") and ("keep_turn" in (part.get("hands") or {}) or any(
+                k in g for g in (grabs_ if isinstance(grabs_, list) else [grabs_]) for k in ("keep_turn", "wrist_limit"))):
+            # An anatomical hand turns within the forearm's and wrist's own ranges (anat_hand),
+            # which keeps no way round from frame to frame and reads no wrist limit.
+            raise SystemExit(f"{name}: {mname} has anatomy, whose hands take no keep_turn or wrist_limit")
         for found in sources:
             for src in found:
                 if isinstance(src, list) and tuple(src) not in extra:
@@ -2853,7 +2895,6 @@ def build_transition(state):
     for mname, arm in members.items():
         part = state.get("crew", {}).get(mname, {})
         ANAT["on"] = bool(part.get("anatomy"))
-        ANAT["quintic"] = bool(part.get("quintic"))
         ANAT["easing"] = part.get("easing")
         keys = part.get("keys") or [{"at": part.get("move", (0.0, 1.0))[0], "pose": "from"},
                                     {"at": part.get("move", (0.0, 1.0))[1], "pose": "to"}]
@@ -2898,9 +2939,6 @@ def build_transition(state):
         def flat(v):
             return v - up * v.dot(up)
 
-        def wrap_angle(v):
-            return (v + math.pi) % (2.0 * math.pi) - math.pi
-
         walk_body, walk_feet, walk_info = {}, {}, {}
         clip_walks = set()
         for w in walks:
@@ -2943,21 +2981,14 @@ def build_transition(state):
             accel, settle = float(w.get("accel", 0.3)), float(w.get("settle", 0.6))
             into, outof = float(w.get("turn_in", 0.35)), float(w.get("turn_out", 0.35))
             done = float(w.get("turn_end", 1.0))
-            route = None
-            if w.get("via"):
-                # Opt-in: her hips pass through the "via" points (world metres) on one smooth
-                # curve, at one speed that rises and falls over the whole of it, facing along the
-                # curve, so a route round the crew turns while she walks instead of stopping at
-                # each corner.
-                route = curve_route([p0] + [flat(arm.matrix_world.inverted() @ Vector((v[0], v[1], 0.0))) for v in w["via"]] + [p1],
-                                    angle_of if faces_way else (lambda v, th0=th0: th0))
-                turn_in, turn_out = wrap_angle(route["theta"][0] - th0), wrap_angle(th1 - route["theta"][-1])
 
             if w.get("clip"):
-                # Opt-in clip-driven run along the walk's path: stitches donor start/loop/stop
-                # clips using their own root-motion travel profile along the curve so acceleration,
+                # Opt-in clip-driven run along the walk's step_path: stitches donor start/loop/stop
+                # clips using their own root-motion travel profile along the path so acceleration,
                 # bounce, and foot contact follow the native GFL2 run rather than procedural stepping.
                 cspec = w["clip"]
+                if not cspec.get("step_path"):
+                    raise SystemExit(f"{name}: {mname}'s clip walk {w0}-{w1} needs a step_path")
                 seq_names = []
                 if cspec.get("start"):
                     seq_names.append(cspec["start"])
@@ -2970,7 +3001,7 @@ def build_transition(state):
                 saved_ad = arm.animation_data
                 saved_act = saved_ad.action if saved_ad else None
                 saved_slot = saved_ad.action_slot if saved_ad else None
-                clip_frames, s_cum, clip_lats = [], [], []
+                clip_frames, s_cum = [], []
                 clip_fwd_dir = None
                 cum_base = 0.0
                 start_trim = int(cspec["start_frame"]) if cspec.get("start_frame") is not None else None
@@ -2999,14 +3030,12 @@ def build_transition(state):
                     seg_dir = seg_vec.normalized() if seg_vec.length > 1e-5 else (clip_fwd_dir or facing_of(arm, up))
                     if clip_fwd_dir is None:
                         clip_fwd_dir = seg_dir.copy()
-                    seg_left = up.cross(seg_dir).normalized()
                     seg_dist = max(0.0, seg_vec.dot(seg_dir))
                     for cf in range(cf0 + (1 if si > 0 else 0), cf1 + 1):
                         scene.frame_set(cf)
                         hips_pb = arm.pose.bones["Root_M"]
                         dh = flat(hips_pb.head) - h_start
                         prog = max(0.0, dh.dot(seg_dir))
-                        lat_v = dh.dot(seg_left)
                         # Zero horizontal travel on Root_M and reset donor root to identity so
                         # root never teleports at cycle boundaries and holds the path cleanly.
                         hips_mat = hips_pb.matrix.copy()
@@ -3016,7 +3045,6 @@ def build_transition(state):
                         bpy.context.view_layer.update()
                         clip_frames.append({pb.name: pb.matrix_basis.copy() for pb in arm.pose.bones})
                         s_cum.append(cum_base + prog)
-                        clip_lats.append(lat_v)
                     cum_base += seg_dist
                 if saved_ad is not None:
                     saved_ad.action = saved_act
@@ -3041,7 +3069,7 @@ def build_transition(state):
                 leg_amp = float(cspec.get("leg_amp", 1.0))
                 ground_pin = cspec.get("ground_pin")
                 # Upright reference pose (start key b0) used when scaling a sprint clip down to
-                # an upright tactical jog. Taper back toward 1.0 across any trailing stop clip so
+                # an upright tactical jog. Taper back towards 1.0 across any trailing stop clip so
                 # the braking finish lands naturally on b1.
                 stop_start_idx = len(clip_frames) - 1
                 if cspec.get("stop") and len(seq_names) > 1:
@@ -3052,27 +3080,17 @@ def build_transition(state):
                 torso_bones = {"Spine1_M", "Spine2_M", "Chest_M", "Neck_M", "Head_M"}
                 leg_bones = {f"{n}_{sd}" for sd in ("L", "R")
                              for n in ("Hip", "HipPart1", "Knee", "KneePart1", "Ankle", "Toes")}
-                # Solve start/end keys with their own feet IK so blend_in/blend_out start and end
-                # on the exact bone matrices of the adjacent procedural segments (0.000 m seam).
+                # A start key that moves her feet ("feet" or "toe") has its legs solved onto them
+                # by leg IK, as the stretch before the walk solves them, so blend_in starts on that
+                # stretch's own last pose. A start key's "heel" or "lower" is not solved here, and
+                # blend_out ends on the end key's bases as they stand.
                 for pb in arm.pose.bones:
                     pb.matrix_basis = b0[pb.name].copy()
                 bpy.context.view_layer.update()
                 if keys[ends_k[0]].get("feet") or keys[ends_k[0]].get("toe"):
                     for sd in ("L", "R"):
-                        rest_b = arm.data.bones
-                        toes_way = start[sd].to_3x3() @ (
-                            rest_b[f"Ankle_{sd}"].matrix_local.to_3x3().inverted()
-                            @ (rest_b[f"Toes_{sd}"].head_local - rest_b[f"Ankle_{sd}"].head_local)
-                        )
-                        toes_way = toes_way.normalized()
-                        flat_way = toes_way - up * toes_way.dot(up)
-                        hips_way = facing_of(arm, up)
-                        w_len = max(0.0, min(1.0, (flat_way.length - 0.45) / 0.30))
-                        w_dir = (max(0.0, min(1.0, (flat_way.normalized().dot(hips_way) + 0.2) / 0.4))
-                                 if flat_way.length > 1e-4 else 0.0)
-                        toes_w = w_len * w_dir
-                        pole = knee_aim(arm, sd, start[sd].translation, metres, {},
-                                        flat_way if toes_w > 1e-4 else None,
+                        toes_way, toes_w = toes_lead(arm, sd, start[sd], up)
+                        pole = knee_aim(arm, sd, start[sd].translation, metres, {}, toes_way,
                                         pose=1.0, toes_weight=toes_w)
                         reach(arm, sd, start[sd].translation, pole=pole, limb=("Hip", "Knee", "Ankle"))
                         ank_b = arm.pose.bones[f"Ankle_{sd}"]
@@ -3117,12 +3135,16 @@ def build_transition(state):
                                 if g_prev[0] is not None and g_prev[1] is not None:
                                     g_ad.action_slot = g_prev[1]
                 c_len = len(clip_frames) - 1
-                path_len = route["length"] if route is not None else way.length
-                path_ang0 = route["theta"][0] if route is not None else angle_of(way)
-                path_ang1 = route["theta"][-1] if route is not None else angle_of(way)
 
                 # Helper: apply scaled clip pose (before root placement) at integer or fractional u.
-                def _apply_clip_local(u_val, idx_i, frac_i, f_a_m, f_b_m):
+                # The walk's settings are bound as defaults, since it is called from the frame loop
+                # after this loop has moved on to her next walk.
+                def _apply_clip_local(u_val, frac_i, f_a_m, f_b_m, cspec=cspec, c_len=c_len,
+                                      stop_start_idx=stop_start_idx, torso_amp=torso_amp, leg_amp=leg_amp,
+                                      arms_level=arms_level, keep_names=keep_names, arm_src=arm_src,
+                                      torso_bones=torso_bones, leg_bones=leg_bones, lk_share=lk_share, b1=b1,
+                                      wl_in_wr=wl_in_wr, wl_in_wr_run=wl_in_wr_run,
+                                      l_finger_bases=l_finger_bases, l_finger_run=l_finger_run):
                     stop_k_i = ease(u_val, (stop_start_idx, c_len)) if stop_start_idx < c_len else 0.0
                     t_amp_i = torso_amp + (1.0 - torso_amp) * stop_k_i
                     l_amp_i = leg_amp + (1.0 - leg_amp) * stop_k_i
@@ -3173,23 +3195,11 @@ def build_transition(state):
                                                               sc_pb.matrix.to_scale())
                         bpy.context.view_layer.update()
                     if lk_share > 0.0:
-                        bones_d = arm.data.bones
-                        pelvis_q = arm.pose.bones["Root_M"].matrix.to_quaternion()
-                        rest_pel_q = bones_d["Root_M"].matrix_local.to_quaternion()
-                        fwd_r = pelvis_q @ rest_pel_q.inverted() @ Vector((0.0, 0.0, 1.0))
-                        for sd in ("L", "R"):
-                            hip_b, knee_b = arm.pose.bones[f"Hip_{sd}"], arm.pose.bones[f"Knee_{sd}"]
-                            now_v = knee_b.head - hip_b.head
-                            rest_v = pelvis_q @ rest_pel_q.inverted() @ (bones_d[f"Knee_{sd}"].head_local - bones_d[f"Hip_{sd}"].head_local)
-                            fwd_dot = (now_v.normalized() - rest_v.normalized()).dot(fwd_r)
-                            if fwd_dot > 0.0:
-                                sw = rest_v.rotation_difference(now_v)
-                                w_lk = lk_share * min(1.0, fwd_dot / 0.15)
-                                turn_about(hip_b, Quaternion().slerp(sw, w_lk).inverted(), hip_b.head.copy())
+                        take_back_thighs(arm, lk_share, ramp=0.15)
                     if wl_in_wr is not None:
-                        # Place the left elbow naturally below and outside the rifle barrel (avoiding
-                        # both Run's high chicken-wing elbow and f202 chest clipping) so the forearm
-                        # approaches the handguard from underneath and the palm wraps cleanly onto it.
+                        # Place the left elbow below and outside the rifle barrel and clear of her
+                        # chest, so the forearm comes to the handguard from underneath and the palm
+                        # wraps onto it, rather than the elbow riding high or the forearm cutting in.
                         cur_wl_off = mix(wl_in_wr_run, wl_in_wr, stop_k_i) if wl_in_wr_run is not None else wl_in_wr
                         want_wl = arm.pose.bones["Wrist_R"].matrix @ cur_wl_off
                         sh_l = arm.pose.bones["Shoulder_L"].head
@@ -3217,9 +3227,7 @@ def build_transition(state):
                         goal_q.make_compatible(now_q)
                         if part_pb is not None:
                             fore = (wl_pb.head - el_pb.head).normalized()
-                            dq_w = goal_q @ now_q.inverted()
-                            roll_w = 2.0 * math.atan2(Vector((dq_w.x, dq_w.y, dq_w.z)).dot(fore), dq_w.w)
-                            roll_w = (roll_w + math.pi) % (2.0 * math.pi) - math.pi
+                            roll_w = wrap_angle(twist_angle(goal_q @ now_q.inverted(), fore))
                             turn_about(part_pb, Quaternion(fore, roll_w * 0.7), part_pb.head.copy())
                         wl_pb.matrix = Matrix.LocRotScale(wl_pb.matrix.translation, goal_q, wl_pb.matrix.to_scale())
                         for fn, fbm in l_finger_bases.items():
@@ -3228,155 +3236,137 @@ def build_transition(state):
                         bpy.context.view_layer.update()
                     return stop_k_i
 
-                # Opt-in step_path: piecewise-straight, stance-foot-locked locomotion where every
-                # direction change happens inside a planted-foot cut window pivoted around that foot.
-                step_pos, step_th = None, None
-                if cspec.get("step_path"):
-                    sp = cspec["step_path"]
-                    corners = sp.get("corners", [])
-                    # Sample scaled ankle positions in clip-local space at every integer clip frame.
-                    al_loc, ar_loc, al_z_m, ar_z_m = [], [], [], []
-                    for ci in range(c_len + 1):
-                        _apply_clip_local(float(ci), ci, 0.0, clip_frames[ci], clip_frames[min(ci + 1, c_len)])
-                        rh_i = flat(arm.pose.bones["Root_M"].head)
-                        al_h = arm.pose.bones["Ankle_L"].head
-                        ar_h = arm.pose.bones["Ankle_R"].head
-                        al_loc.append(flat(al_h) - rh_i)
-                        ar_loc.append(flat(ar_h) - rh_i)
-                        al_z_m.append((arm.matrix_world @ al_h).z)
-                        ar_z_m.append((arm.matrix_world @ ar_h).z)
-                    # Integrate physical foot-locked forward travel from whichever ankle is planted.
-                    ds_phys = [0.0]
-                    v_coast = 0.0
-                    for ci in range(1, c_len + 1):
-                        lz = 0.5 * (al_z_m[ci - 1] + al_z_m[ci])
-                        rz = 0.5 * (ar_z_m[ci - 1] + ar_z_m[ci])
-                        wL = 1.0 / (1.0 + math.exp(max(-20.0, min(20.0, (lz - rz) / 0.012))))
-                        wR = 1.0 - wL
-                        dL = -(al_loc[ci] - al_loc[ci - 1]).dot(clip_fwd_dir)
-                        dR = -(ar_loc[ci] - ar_loc[ci - 1]).dot(clip_fwd_dir)
-                        ds_f = wL * dL + wR * dR
-                        ds_nat = max(0.0, s_cum[ci] - s_cum[ci - 1])
-                        if ci > c_len - 18:
-                            # Final settle of RunStop: both feet grounded as hips ease into SetUp.
-                            k_end = ease(ci, (c_len - 18, c_len))
-                            ds_v = max(0.0, ds_f) * (1.0 - k_end) + ds_nat * k_end
+                # The run goes along its step_path: straight legs from the walk's start through each
+                # corner's "point" to its end, turning only within each corner's "u" window of clip
+                # frames, at the planted foot's speed or with smooth_momentum the clip's own, scaled
+                # on each leg to the leg's length.
+                sp = cspec["step_path"]
+                corners = sp.get("corners", [])
+                # Sample scaled ankle positions in clip-local space at every integer clip frame.
+                al_loc, ar_loc, al_z_m, ar_z_m = [], [], [], []
+                for ci in range(c_len + 1):
+                    _apply_clip_local(float(ci), 0.0, clip_frames[ci], clip_frames[min(ci + 1, c_len)])
+                    rh_i = flat(arm.pose.bones["Root_M"].head)
+                    al_h = arm.pose.bones["Ankle_L"].head
+                    ar_h = arm.pose.bones["Ankle_R"].head
+                    al_loc.append(flat(al_h) - rh_i)
+                    ar_loc.append(flat(ar_h) - rh_i)
+                    al_z_m.append((arm.matrix_world @ al_h).z)
+                    ar_z_m.append((arm.matrix_world @ ar_h).z)
+                # Integrate physical foot-locked forward travel from whichever ankle is planted.
+                ds_phys = [0.0]
+                v_coast = 0.0
+                for ci in range(1, c_len + 1):
+                    lz = 0.5 * (al_z_m[ci - 1] + al_z_m[ci])
+                    rz = 0.5 * (ar_z_m[ci - 1] + ar_z_m[ci])
+                    wL = 1.0 / (1.0 + math.exp(max(-20.0, min(20.0, (lz - rz) / 0.012))))
+                    wR = 1.0 - wL
+                    dL = -(al_loc[ci] - al_loc[ci - 1]).dot(clip_fwd_dir)
+                    dR = -(ar_loc[ci] - ar_loc[ci - 1]).dot(clip_fwd_dir)
+                    ds_f = wL * dL + wR * dR
+                    ds_nat = max(0.0, s_cum[ci] - s_cum[ci - 1])
+                    if ci > c_len - 18:
+                        # Final settle of RunStop: both feet grounded as hips ease into SetUp.
+                        k_end = ease(ci, (c_len - 18, c_len))
+                        ds_v = max(0.0, ds_f) * (1.0 - k_end) + ds_nat * k_end
+                    else:
+                        if ds_f < 0.0:
+                            ds_v = v_coast * 0.85 if min(lz, rz) > 0.13 else 0.0
                         else:
-                            if ds_f < 0.0:
-                                ds_v = v_coast * 0.85 if min(lz, rz) > 0.13 else 0.0
-                            else:
-                                ds_v = ds_f
-                                v_coast = ds_f
-                        ds_phys.append(ds_v)
-                    # Light 3-tap smoothing removes stance-handoff micro-jitter without blurring stops.
-                    ds_sm = [0.0]
-                    for ci in range(1, c_len + 1):
-                        a_v = ds_phys[ci - 1] if ci > 1 else ds_phys[ci]
-                        b_v = ds_phys[ci]
-                        c_v = ds_phys[ci + 1] if ci < c_len else ds_phys[ci]
-                        ds_sm.append(0.25 * a_v + 0.5 * b_v + 0.25 * c_v)
-                    ds_phys = ds_sm
-                    # Build polyline waypoints and segment headings in armature flat space.
-                    wps = [p0] + [flat(arm.matrix_world.inverted() @ Vector((c["point"][0], c["point"][1], 0.0)))
-                                  for c in corners] + [p1]
-                    seg_ths = [angle_of(wps[k + 1] - wps[k]) for k in range(len(wps) - 1)]
-                    u_mids = [0] + [int(round(0.5 * (c["u"][0] + c["u"][1]))) for c in corners] + [c_len]
-                    # Piecewise-constant heading that turns strictly inside each planted-foot cut window.
-                    step_th = []
-                    for ci in range(c_len + 1):
-                        th_i = seg_ths[0]
-                        for ck, cdef in enumerate(corners):
-                            u0_c, u1_c = float(cdef["u"][0]), float(cdef["u"][1])
-                            th_i += wrap_angle(seg_ths[ck + 1] - seg_ths[ck]) * ease(ci, (u0_c, u1_c))
-                        step_th.append(th_i)
-                    # Per-segment velocity integration: smooth_momentum uses the clip's own smooth
-                    # root-motion momentum curve scaled per segment to match physical stride ~1:1
-                    # (no mid-stride stalling or backward corner whiplash).
-                    smooth_mom = bool(sp.get("smooth_momentum", False))
-                    ds_drive = [0.0] + [max(0.0, s_cum[ci] - s_cum[ci - 1]) for ci in range(1, c_len + 1)] if smooth_mom else ds_phys
-                    seg_scales = []
-                    phys_ratios = []
-                    for k in range(len(wps) - 1):
-                        ia, ib = u_mids[k], u_mids[k + 1]
-                        l_drive = sum(ds_drive[ia + 1:ib + 1])
-                        l_phys = sum(ds_phys[ia + 1:ib + 1])
-                        l_want = (wps[k + 1] - wps[k]).length
-                        seg_scales.append(l_want / max(1e-6, l_drive))
-                        phys_ratios.append(l_want / max(1e-6, l_phys))
-                    print(f"{name}: {mname} step_path segment ratios {[round(s_r, 2) for s_r in phys_ratios]}")
-                    # Integrate hip positions forward along heading (with optional planted-foot pivot
-                    # when smooth_momentum is False).
-                    step_pos = [p0.copy()]
-                    s_acc = [0.0]
-                    for ci in range(1, c_len + 1):
-                        seg_k = 0
-                        while seg_k < len(seg_scales) - 1 and ci > u_mids[seg_k + 1]:
-                            seg_k += 1
-                        th_prev, th_cur = step_th[ci - 1], step_th[ci]
-                        dth = wrap_angle(th_cur - th_prev)
-                        dir_i = e1 * math.cos(th_cur) + e2 * math.sin(th_cur)
-                        fwd_step = dir_i * (ds_drive[ci] * seg_scales[seg_k])
-                        piv_shift = Vector((0.0, 0.0, 0.0))
-                        if not smooth_mom and abs(dth) > 1e-6:
-                            piv_foot = "L"
-                            for cdef in corners:
-                                if cdef["u"][0] <= ci <= cdef["u"][1]:
-                                    piv_foot = cdef.get("foot", "L")
-                                    break
-                            r_loc = al_loc[ci - 1] if piv_foot == "L" else ar_loc[ci - 1]
-                            r_prev = Quaternion(up, wrap_angle(th_prev - clip_fwd_ang)) @ r_loc
-                            piv_shift = r_prev - (Quaternion(up, dth) @ r_prev)
-                        step_pos.append(step_pos[-1] + piv_shift + fwd_step)
-                        s_acc.append(s_acc[-1] + fwd_step.length)
-                    # Distribute tiny closure residual smoothly along travel so
-                    # step_pos[0] == p0 and step_pos[c_len] == p1 with 0.000 m endpoint error.
-                    resid = p1 - step_pos[-1]
-                    tot_acc = max(1e-6, s_acc[-1])
-                    for ci in range(c_len + 1):
-                        step_pos[ci] = step_pos[ci] + resid * (s_acc[ci] / tot_acc)
-                bank_deg = float(cspec.get("step_path", {}).get("bank_deg", 0.0)) if cspec.get("step_path") else 0.0
+                            ds_v = ds_f
+                            v_coast = ds_f
+                    ds_phys.append(ds_v)
+                # Light 3-tap smoothing removes stance-handoff micro-jitter without blurring stops.
+                ds_sm = [0.0]
+                for ci in range(1, c_len + 1):
+                    a_v = ds_phys[ci - 1] if ci > 1 else ds_phys[ci]
+                    b_v = ds_phys[ci]
+                    c_v = ds_phys[ci + 1] if ci < c_len else ds_phys[ci]
+                    ds_sm.append(0.25 * a_v + 0.5 * b_v + 0.25 * c_v)
+                ds_phys = ds_sm
+                # Build polyline waypoints and segment headings in armature flat space.
+                wps = [p0] + [flat(arm.matrix_world.inverted() @ Vector((c["point"][0], c["point"][1], 0.0)))
+                              for c in corners] + [p1]
+                seg_ths = [angle_of(wps[k + 1] - wps[k]) for k in range(len(wps) - 1)]
+                u_mids = [0] + [int(round(0.5 * (c["u"][0] + c["u"][1]))) for c in corners] + [c_len]
+                # A heading that holds along each leg and turns only within each corner's window.
+                step_th = []
+                for ci in range(c_len + 1):
+                    th_i = seg_ths[0]
+                    for ck, cdef in enumerate(corners):
+                        u0_c, u1_c = float(cdef["u"][0]), float(cdef["u"][1])
+                        th_i += wrap_angle(seg_ths[ck + 1] - seg_ths[ck]) * ease(ci, (u0_c, u1_c))
+                    step_th.append(th_i)
+                # Per-segment velocity integration: smooth_momentum uses the clip's own smooth
+                # root-motion momentum curve scaled per segment to match physical stride ~1:1
+                # (no mid-stride stalling or backward corner whiplash).
+                smooth_mom = bool(sp.get("smooth_momentum", False))
+                ds_drive = [0.0] + [max(0.0, s_cum[ci] - s_cum[ci - 1]) for ci in range(1, c_len + 1)] if smooth_mom else ds_phys
+                seg_scales = []
+                phys_ratios = []
+                for k in range(len(wps) - 1):
+                    ia, ib = u_mids[k], u_mids[k + 1]
+                    l_drive = sum(ds_drive[ia + 1:ib + 1])
+                    l_phys = sum(ds_phys[ia + 1:ib + 1])
+                    l_want = (wps[k + 1] - wps[k]).length
+                    seg_scales.append(l_want / max(1e-6, l_drive))
+                    phys_ratios.append(l_want / max(1e-6, l_phys))
+                print(f"{name}: {mname} step_path segment ratios {[round(s_r, 2) for s_r in phys_ratios]}")
+                # Integrate hip positions forward along the heading. Without smooth_momentum her
+                # hips also swing round the corner's planted "foot" as she turns, so it stays put.
+                step_pos = [p0.copy()]
+                s_acc = [0.0]
+                for ci in range(1, c_len + 1):
+                    seg_k = 0
+                    while seg_k < len(seg_scales) - 1 and ci > u_mids[seg_k + 1]:
+                        seg_k += 1
+                    th_prev, th_cur = step_th[ci - 1], step_th[ci]
+                    dth = wrap_angle(th_cur - th_prev)
+                    dir_i = e1 * math.cos(th_cur) + e2 * math.sin(th_cur)
+                    fwd_step = dir_i * (ds_drive[ci] * seg_scales[seg_k])
+                    piv_shift = Vector((0.0, 0.0, 0.0))
+                    if not smooth_mom and abs(dth) > 1e-6:
+                        piv_foot = "L"
+                        for cdef in corners:
+                            if cdef["u"][0] <= ci <= cdef["u"][1]:
+                                piv_foot = cdef.get("foot", "L")
+                                break
+                        r_loc = al_loc[ci - 1] if piv_foot == "L" else ar_loc[ci - 1]
+                        r_prev = Quaternion(up, wrap_angle(th_prev - clip_fwd_ang)) @ r_loc
+                        piv_shift = r_prev - (Quaternion(up, dth) @ r_prev)
+                    step_pos.append(step_pos[-1] + piv_shift + fwd_step)
+                    s_acc.append(s_acc[-1] + fwd_step.length)
+                # Distribute tiny closure residual smoothly along travel so
+                # step_pos[0] == p0 and step_pos[c_len] == p1 with 0.000 m endpoint error.
+                resid = p1 - step_pos[-1]
+                tot_acc = max(1e-6, s_acc[-1])
+                for ci in range(c_len + 1):
+                    step_pos[ci] = step_pos[ci] + resid * (s_acc[ci] / tot_acc)
+                bank_deg = float(sp.get("bank_deg", 0.0))
 
-                def clip_body(t, w0=w0, w1=w1, b0=b0, b0_start=b0_start, b1=b1, clip_frames=clip_frames, s_cum=s_cum,
-                              clip_lats=clip_lats, s_total=s_total, c_len=c_len, route=route, p0=p0,
-                              way=way, path_len=path_len, clip_fwd_ang=clip_fwd_ang, keep_names=keep_names,
-                              arm_src=arm_src, lk_share=lk_share, b_in=b_in, b_out=b_out, angle_of=angle_of,
-                              e1=e1, e2=e2, path_ang0=path_ang0, path_ang1=path_ang1,
-                              torso_amp=torso_amp, leg_amp=leg_amp, ground_pin=ground_pin,
-                              stop_start_idx=stop_start_idx, torso_bones=torso_bones, leg_bones=leg_bones,
-                              _apply_clip_local=_apply_clip_local, step_pos=step_pos, step_th=step_th,
-                              bank_deg=bank_deg):
+                def clip_body(t, w0=w0, w1=w1, b0_start=b0_start, b1=b1, clip_frames=clip_frames, c_len=c_len,
+                              clip_fwd_ang=clip_fwd_ang, b_in=b_in, b_out=b_out, e1=e1, e2=e2,
+                              ground_pin=ground_pin, _apply_clip_local=_apply_clip_local, step_pos=step_pos,
+                              step_th=step_th, bank_deg=bank_deg):
                     x = max(0.0, min(1.0, (t - w0) / (w1 - w0)))
                     u = x * c_len
                     idx = min(c_len - 1, int(u))
                     frac_u = u - idx
                     f_a, f_b = clip_frames[idx], clip_frames[idx + 1]
-                    stop_k = _apply_clip_local(u, idx, frac_u, f_a, f_b)
+                    stop_k = _apply_clip_local(u, frac_u, f_a, f_b)
+                    want = step_pos[idx].lerp(step_pos[idx + 1], frac_u)
+                    th_c = step_th[idx] + wrap_angle(step_th[idx + 1] - step_th[idx]) * frac_u
                     bank_rad = 0.0
-                    if step_pos is not None:
-                        want = step_pos[idx].lerp(step_pos[idx + 1], frac_u)
-                        th_c = step_th[idx] + wrap_angle(step_th[idx + 1] - step_th[idx]) * frac_u
-                        lat_now = 0.0
-                        if bank_deg > 0.0:
-                            dth_u = wrap_angle(step_th[idx + 1] - step_th[idx])
-                            # Lean gently into turns (negative dth = right turn -> roll right).
-                            bank_rad = max(-1.0, min(1.0, dth_u / 0.10)) * math.radians(bank_deg)
-                    else:
-                        prog = (s_cum[idx] * (1.0 - frac_u) + s_cum[idx + 1] * frac_u) / s_total
-                        lat_now = clip_lats[idx] * (1.0 - frac_u) + clip_lats[idx + 1] * frac_u
-                        dist = prog * path_len
-                        if route is not None:
-                            want = route_point(route, dist)
-                            th_c = route_angle(route, dist)
-                        else:
-                            want = p0 + way * prog
-                            th_c = path_ang0
-                    # Place root so hips track the path (+ native sway when not step_path), rotated to heading.
+                    if bank_deg > 0.0:
+                        dth_u = wrap_angle(step_th[idx + 1] - step_th[idx])
+                        # Lean gently into turns (negative dth = right turn -> roll right).
+                        bank_rad = max(-1.0, min(1.0, dth_u / 0.10)) * math.radians(bank_deg)
+                    # Place root so hips track the path, rotated to heading.
                     cur_dir = e1 * math.cos(th_c) + e2 * math.sin(th_c)
-                    cur_left = up.cross(cur_dir).normalized()
                     hips_now = flat(arm.pose.bones["Root_M"].head)
                     turn = wrap_angle(th_c - clip_fwd_ang)
                     root_pb = arm.pose.bones["root"]
-                    root_pb.matrix = (Matrix.Translation(want + cur_left * lat_now - hips_now)
+                    root_pb.matrix = (Matrix.Translation(want - hips_now)
                                       @ Matrix.Translation(hips_now)
                                       @ Quaternion(up, turn).to_matrix().to_4x4()
                                       @ Matrix.Translation(-hips_now) @ root_pb.matrix)
@@ -3403,10 +3393,9 @@ def build_transition(state):
                         for pb in arm.pose.bones:
                             pb.matrix_basis = mix(b0_start[pb.name], pb.matrix_basis, k_b)
                         bpy.context.view_layer.update()
-                        if step_pos is not None:
-                            h_err = want - flat(arm.pose.bones["Root_M"].head)
-                            root_pb.matrix = Matrix.Translation(h_err) @ root_pb.matrix
-                            bpy.context.view_layer.update()
+                        h_err = want - flat(arm.pose.bones["Root_M"].head)
+                        root_pb.matrix = Matrix.Translation(h_err) @ root_pb.matrix
+                        bpy.context.view_layer.update()
                     elif b_out > 0.0 and x > 1.0 - b_out:
                         k_b = ease(x, (1.0 - b_out, 1.0))
                         for pb in arm.pose.bones:
@@ -3416,22 +3405,15 @@ def build_transition(state):
                 walk_body[id(w)] = clip_body
                 clip_walks.add(id(w))
                 print(f"{name}: {mname} clip-runs {w0:.2f}-{w1:.2f} via {seq_names} "
-                      f"(native {s_total * metres:.2f}m -> path {path_len * metres:.2f}m)")
+                      f"(native {s_total * metres:.2f}m -> path {way.length * metres:.2f}m)")
                 continue
 
-            def heading(x, th0=th0, turn_in=turn_in, turn_out=turn_out, into=into, outof=outof, done=done, e1=e1, e2=e2,
-                        route=route, accel=accel):
-                if route is None:
-                    th = th0 + turn_in * ease(x, (0.0, into)) + turn_out * ease(x, (done - outof, done))
-                else:
-                    th = (route_angle(route, glide(x, accel) * route["length"])
-                          - turn_in * (1.0 - ease(x, (0.0, into))) + turn_out * ease(x, (done - outof, done)))
+            def heading(x, th0=th0, turn_in=turn_in, turn_out=turn_out, into=into, outof=outof, done=done, e1=e1, e2=e2):
+                th = th0 + turn_in * ease(x, (0.0, into)) + turn_out * ease(x, (done - outof, done))
                 return e1 * math.cos(th) + e2 * math.sin(th), th
 
-            def path_at(t, w0=w0, w1=w1, p0=p0, way=way, accel=accel, route=route):
+            def path_at(t, w0=w0, w1=w1, p0=p0, way=way, accel=accel):
                 x = (t - w0) / (w1 - w0)
-                if route is not None:
-                    return route_point(route, glide(x, accel) * route["length"]), heading(x)[0]
                 return p0 + way * glide(x, accel), heading(x)[0]
 
             settle_at = [settle]
@@ -3557,9 +3539,7 @@ def build_transition(state):
                 team_lifts.append(lam)
                 my_lifts.append(lam)
                 if k >= n - 2:
-                    # A curved route turns on its own as well, so its end feet face its
-                    # heading at the end, or they pivot by the curve's turn while planted.
-                    land, rolls, faces = end[sd], False, th0 + turn_in + turn_out if route is None else heading(1.0)[1]
+                    land, rolls, faces = end[sd], False, th0 + turn_in + turn_out
                 else:
                     # A foot lands beside where her hips will be half a step on, turned as far as
                     # she will have turned by then.
@@ -3569,11 +3549,7 @@ def build_transition(state):
                     hm, fm = path_at(min(w1, nxt - 0.5 * swing * (nxt - taus[k])))
                     # Never past where her hips stop: a step into a stop that lands beyond it
                     # leaves her body behind both feet.
-                    if route is not None:
-                        gone = glide((min(w1, nxt - 0.5 * swing * (nxt - taus[k])) - w0) / (w1 - w0), accel) * route["length"]
-                        if gone > route["length"] - 0.15 / metres:
-                            hm = route_point(route, route["length"] - 0.15 / metres)
-                    elif way.length > 1e-6:
+                    if way.length > 1e-6:
                         unit = way.normalized()
                         stop = way.length - 0.15 / metres
                         gone = (hm - p0).dot(unit)
@@ -3684,15 +3660,10 @@ def build_transition(state):
             idle_act = action_for(arm, spec["formation_clip"][mname])
             bf0, bf1 = idle_act.frame_range
             bspan = max(1, int(bf1 - bf0))
-            bfcs = {}
-            for fc in fcurves(idle_act):
-                if fc.data_path.startswith('pose.bones["') and fc.data_path.endswith('"].rotation_quaternion'):
-                    bn = fc.data_path[len('pose.bones["'):-len('"].rotation_quaternion')]
-                    bfcs.setdefault(bn, [None] * 4)[fc.array_index] = fc
             b_off = int(breathe_cfg.get("offset", 0))
             for bn in breathe_cfg.get("bones", ("Spine1_M", "Spine2_M", "Chest_M", "Neck_M", "Head_M")):
-                fcs = bfcs.get(bn)
-                if fcs and all(fcs):
+                fcs = rotation_curves(idle_act, bn)
+                if fcs:
                     q_first = Quaternion([fc.evaluate(bf0) for fc in fcs]).normalized().inverted()
                     breathe_deltas[bn] = [
                         (q_first @ Quaternion([fc.evaluate(bf0 + (f_ - 1 + b_off) % bspan) for fc in fcs]).normalized()).normalized()
@@ -3700,7 +3671,7 @@ def build_transition(state):
                     ]
         spine_spring = [None, Vector((0.0, 0.0, 0.0))]
         coat_springs = {}
-        dt_frame = 1.0 / 60.0
+        dt_frame = 1.0 / scene.render.fps
         def end_fade(fr, margin=14.0):
             return max(0.0, min(1.0, (fr - 1) / margin, (length - fr) / margin))
         twist_sign = None
@@ -3769,31 +3740,21 @@ def build_transition(state):
                     turn_about(hips, Quaternion(up, yaw), hips.head.copy())
                     spine = arm.pose.bones["Spine1_M"]
                     turn_about(spine, Quaternion(up, -yaw), spine.head.copy())
-                # Opt-in counter-motion, so the walk is not wooden. "sway" (metres) carries her
-                # hips across over whichever foot bears her weight, and "arm_swing" (degrees)
-                # swings each arm against its leg, the arm back as its own foot goes forward.
-                weight = fade * (1.0 - shape_at(t))
-                left_way = up.cross(facing_of(arm, up)).normalized()
+                # Opt-in "sway" (metres): her hips carried across over whichever foot bears her
+                # weight, so the walk is not wooden.
                 if walking.get("sway"):
+                    weight = fade * (1.0 - shape_at(t))
+                    left_way = up.cross(facing_of(arm, up)).normalized()
                     across = side_sign["L"] * (swinging("L", t) - swinging("R", t))
                     hips = arm.pose.bones["Root_M"]
                     hips.matrix = Matrix.Translation(left_way * (float(walking["sway"]) / metres) * across * weight) @ hips.matrix
                     bpy.context.view_layer.update()
-                if walking.get("arm_swing"):
-                    lead_l = max(-1.0, min(1.0, apart * metres / 0.4))
-                    for sd, sgn in (("L", 1.0), ("R", -1.0)):
-                        shoulder = arm.pose.bones[f"Shoulder_{sd}"]
-                        turn_about(shoulder, Quaternion(left_way, sgn * lead_l * math.radians(float(walking["arm_swing"])) * weight),
-                                   shoulder.head.copy())
                 # Each foot counts as far as it is grounded: easing out early in its swing and back
                 # in before it lands, so the height never jumps as a foot lifts or lands.
                 room = min(math.sqrt(max(leg[sd] ** 2 - flat(arm.pose.bones[f"Hip_{sd}"].head - foot_at(sd, t).translation).length ** 2, 0.0))
                            - (arm.pose.bones[f"Hip_{sd}"].head - foot_at(sd, t).translation).dot(up)
                            + (1.0 - swinging(sd, t)) * 0.15 / metres for sd in ("L", "R"))
                 rise = room * fade * (1.0 - shape_at(t)) if room > 0.0 else room * fade
-                # Opt-in "give" (metres): her hips that much below the straight standing leg, so
-                # the standing knee keeps a little bend instead of locking.
-                rise -= float(walking.get("give", 0.0)) / metres * fade * (1.0 - shape_at(t))
                 if walking.get("level") is not None:
                     # Opt-in "level" (metres): her hips rise no more than that above the keys' own
                     # height, so a stance with a knee bent walks off with its knees still a little
@@ -3938,18 +3899,8 @@ def build_transition(state):
                     target += (facing_now * float(bow[0]) + up.cross(facing_now).normalized() * float(bow[1])) / metres * raised
                 toes_way, toes_w = None, 1.0
                 if ANAT["on"]:
-                    # The knee hinges over the way the foot points, faded out smoothly when a foot
-                    # tilts steeply rather than cutting off in one frame.
-                    rest_b = arm.data.bones
-                    toes_way = mix(p0, p1, g).to_3x3() @ (rest_b[f"Ankle_{side}"].matrix_local.to_3x3().inverted()
-                                                          @ (rest_b[f"Toes_{side}"].head_local - rest_b[f"Ankle_{side}"].head_local))
-                    toes_way = toes_way.normalized()
-                    flat_way = toes_way - up * toes_way.dot(up)
-                    hips_way = facing_of(arm, up)
-                    w_len = max(0.0, min(1.0, (flat_way.length - 0.45) / 0.30))
-                    w_dir = max(0.0, min(1.0, (flat_way.normalized().dot(hips_way) + 0.2) / 0.4)) if flat_way.length > 1e-4 else 0.0
-                    toes_w = w_len * w_dir
-                    toes_way = flat_way if toes_w > 1e-4 else None
+                    # The knee hinges over the way the foot points.
+                    toes_way, toes_w = toes_lead(arm, side, mix(p0, p1, g), up)
                 pole = knee_aim(arm, side, target, metres, knees.setdefault(side, {}), toes_way,
                                 pose=(max(0.0, 1.0 - raised) if ANAT["on"] else 1.0), toes_weight=toes_w)
                 reach(arm, side, target, pole=pole, limb=("Hip", "Knee", "Ankle"))
@@ -4088,7 +4039,8 @@ def build_transition(state):
                          @ mix(poses[ia][1]["Root_M"], poses[ia + 1][1]["Root_M"], sa)).to_3x3()
                 f_ah = flat(rm_ah @ rm_rest_inv @ Vector((0, 0, 1)))
                 if f_now.length > 1e-4 and f_ah.length > 1e-4:
-                    f_now.normalize(); f_ah.normalize()
+                    f_now.normalize()
+                    f_ah.normalize()
                     dyaw = math.atan2(f_now.cross(f_ah).dot(up), f_now.dot(f_ah))
                     dyaw = max(-math.radians(16.0), min(math.radians(16.0), dyaw))
                     dyaw *= float(dyn["head_lead"]) * (1.0 - look_w) * end_fade(f, 16.0)
@@ -4220,7 +4172,6 @@ def build_transition(state):
     # The props, by world placement bone by bone, so each part of a prop can go its own way.
     for pname, obj in props.items():
         how = state.get("props", {}).get(pname, {})
-        ANAT["quintic"] = bool(how.get("quintic"))
         ANAT["easing"] = how.get("easing")
         saved_inverse = obj.matrix_parent_inverse.copy()
         obj.matrix_parent_inverse = Matrix.Identity(4)
@@ -4292,17 +4243,6 @@ def build_transition(state):
                             return w1, False
                         if ph.get("place") == "from" or ph.get("hide"):
                             return w0, bool(ph.get("hide"))
-                        if ph.get("stay"):
-                            # Left where the phase before put it, and with "ground" lowered onto
-                            # the ground over the phase's first "drop" share: a part set down.
-                            if (pb.name, k) not in phase:
-                                phase[pb.name, k] = last[pb.name]
-                            held = phase[pb.name, k]
-                            if not ph.get("ground"):
-                                return held, False
-                            begun = phases[k - 1].get("until", 0.0) if k > 0 else 0.0
-                            low = min((held @ p).z for p in bone_points(obj, pb.name))
-                            return Matrix.Translation((0.0, 0.0, -low * ease(t, (begun, begun + float(ph.get("drop", 0.05)))))) @ held, False
                         if ph.get("opens") and k > 0:
                             # From where the phase before would hold it to where the second state
                             # has it, over this phase: the bipod's legs swing open as it is set down.
@@ -4352,7 +4292,6 @@ def build_transition(state):
                 parent = pb.bone.parent
                 key_basis(pb, basis_of(pb, poses[pb.name], poses[parent.name] if parent else None), f, hidden)
         obj.matrix_parent_inverse = saved_inverse
-        ANAT["quintic"] = False
         ANAT["easing"] = None
         print(f"{name}: {pname} placed bone by bone, own rules for {sorted(how.get('bones', {}))}")
 
@@ -4364,7 +4303,6 @@ def build_transition(state):
         mpart = state.get("crew", {}).get(mname, {})
         grabs = mpart.get("grab")
         ANAT["on"] = bool(mpart.get("anatomy"))
-        ANAT["quintic"] = bool(mpart.get("quintic"))
         ANAT["easing"] = mpart.get("easing")
         if not grabs:
             continue
@@ -4454,10 +4392,6 @@ def build_transition(state):
                             held = 1.0
                         own = wrist.rotation_quaternion.copy()
                         target = reach_path(arm, side, now.translation, goal.translation, held, grab, t)
-                        if grab.get("shrug"):
-                            # Opt-in "shrug" (degrees): the shoulder blade adds to her reach, as
-                            # far as the grab has come.
-                            shrug(arm, side, target, float(grab["shrug"]) * held)
                         aim = rest @ Vector(local["pole"]) if "pole" in local else pole
                         # The elbow's aim comes and goes with the grab, swung round the arm.
                         el_memo = palms.setdefault(side + "_elbow", {})
@@ -4486,8 +4420,6 @@ def build_transition(state):
                     goal, aim = wrap_hand(arm, side, to_arm @ local, (to_arm.to_3x3() @ axis).normalized(), radius, pole, palms.setdefault(side, {}))
                     own = wrist.rotation_quaternion.copy()
                     target = reach_path(arm, side, now.translation, goal.translation, k, grab, t)
-                    if grab.get("shrug"):
-                        shrug(arm, side, target, float(grab["shrug"]) * k)
                     # The elbow's aim comes and goes with the grab, swung round the arm. With
                     # "elbow_out" the upper arm rolls so the forearm folds the way the elbow folds.
                     reach(arm, side, target, pole=swing_pole(arm, side, target, aim, k, palms[side]),
@@ -4530,8 +4462,6 @@ def build_transition(state):
                     for n, bm in base_arm.items():
                         arm.pose.bones[n].matrix_basis = bm.copy()
                     bpy.context.view_layer.update()
-                    if grab.get("shrug"):
-                        shrug(arm, side, target, float(grab["shrug"]) * held)
                     sh_h = arm.pose.bones[f"Shoulder_{side}"].head.copy()
                     chest = from_rest(arm, "Chest_M")
                     pole_sm = sh_h + (chest @ dirs[idx]) * 0.25
@@ -4547,7 +4477,6 @@ def build_transition(state):
                         side_memos[side] = (active_frames[-1], dict(palms[side + "_elbow"]))
             print(f"{name}: {mname} takes hold of {grab['prop']} at {sorted((sd, h['bone'] if isinstance(h, dict) else h) for sd, h in grab['hands'].items())}, worst miss {worst:.3f} m")
     ANAT["on"] = False
-    ANAT["quintic"] = False
     ANAT["easing"] = None
 
     # Opt-in post-solve zero-phase Gaussian quaternion SLERP smoothing on safe channels and free
@@ -4632,58 +4561,6 @@ def glide(x, accel):
     return 1.0 - top * (1.0 - x) ** 2 / (2.0 * accel)
 
 
-def curve_route(points, angle_of):
-    """A Catmull-Rom curve through <points> (flat vectors), sampled 48 times a span, with its
-    running length and the way it heads at each sample (<angle_of> a vector, unwrapped so a
-    curve turning past half a turn keeps counting)."""
-    pts = []
-    for j in range(len(points) - 1):
-        a, b = points[j], points[j + 1]
-        m0 = (b - points[j - 1]) * 0.5 if j > 0 else b - a
-        m1 = (points[j + 2] - a) * 0.5 if j + 2 < len(points) else b - a
-        for q in range(48):
-            u = q / 48
-            pts.append(a * (2 * u ** 3 - 3 * u ** 2 + 1) + m0 * (u ** 3 - 2 * u ** 2 + u)
-                       + b * (-2 * u ** 3 + 3 * u ** 2) + m1 * (u ** 3 - u ** 2))
-    pts.append(points[-1].copy())
-    arc, theta = [0.0], []
-    for j in range(1, len(pts)):
-        arc.append(arc[-1] + (pts[j] - pts[j - 1]).length)
-    for j in range(len(pts)):
-        d = pts[min(j + 1, len(pts) - 1)] - pts[max(j - 1, 0)]
-        th = angle_of(d) if d.length > 1e-9 else (theta[-1] if theta else 0.0)
-        if theta:
-            th = theta[-1] + (th - theta[-1] + math.pi) % (2.0 * math.pi) - math.pi
-        theta.append(th)
-    return {"points": pts, "arc": arc, "theta": theta, "length": arc[-1]}
-
-
-def _route_index(route, s):
-    arc = route["arc"]
-    s = max(0.0, min(arc[-1], s))
-    lo, hi = 0, len(arc) - 1
-    while hi - lo > 1:
-        mid = (lo + hi) // 2
-        if arc[mid] <= s:
-            lo = mid
-        else:
-            hi = mid
-    span = arc[hi] - arc[lo]
-    return lo, hi, (s - arc[lo]) / span if span > 1e-12 else 0.0
-
-
-def route_point(route, s):
-    """Where on <route> its running length reaches <s>."""
-    lo, hi, u = _route_index(route, s)
-    return route["points"][lo].lerp(route["points"][hi], u)
-
-
-def route_angle(route, s):
-    """The way <route> heads where its running length reaches <s>."""
-    lo, hi, u = _route_index(route, s)
-    return route["theta"][lo] + (route["theta"][hi] - route["theta"][lo]) * u
-
-
 def window_weight(window, t):
     """A weight over a window of shares: two rise and settle again, four rise over the first two,
     hold, and fall over the last two."""
@@ -4717,25 +4594,6 @@ def part_axis(obj, bone):
     return axis, min(along), max(along), base, radius
 
 
-_bone_points = {}
-
-
-def bone_points(obj, bone):
-    """Every tenth vertex weighted to a prop's bone, in the bone's own frame at rest."""
-    if (obj.name, bone) not in _bone_points:
-        to_bone = obj.data.bones[bone].matrix_local.inverted()
-        pts = []
-        for mesh in (o for o in obj.children_recursive if o.type == "MESH"):
-            group = mesh.vertex_groups.get(bone)
-            if group is None:
-                continue
-            rel = obj.matrix_world.inverted() @ mesh.matrix_world
-            pts += [to_bone @ (rel @ v.co) for v in mesh.data.vertices
-                    if v.groups and max(v.groups, key=lambda g: g.weight).group == group.index][::10]
-        _bone_points[obj.name, bone] = pts
-    return _bone_points[obj.name, bone]
-
-
 def swing_pole(arm, side, target, aim, weight, memo):
     """The point an arm's elbow bends towards: its bend direction swung about the line from
     shoulder to hand, <weight> of the way from where the pose's elbow is to the side of <aim>.
@@ -4762,7 +4620,7 @@ def swing_pole(arm, side, target, aim, weight, memo):
         # Opt-in: the swing carried on from the frame before, so an aim near opposite the pose's
         # elbow cannot flip it to the other side as the angle crosses the threshold above.
         if "last" in memo:
-            angle = memo["last"] + (angle - memo["last"] + math.pi) % (2.0 * math.pi) - math.pi
+            angle = memo["last"] + wrap_angle(angle - memo["last"])
         memo["last"] = angle
     d = Quaternion(line, angle * weight) @ a
     return shoulder + line * (elbow - shoulder).dot(line) + d * 0.3
@@ -4807,12 +4665,13 @@ def settle_hand(wrist, own, turn, weight, memo=None, limit=45.0):
     """Turn a wrist <weight> of the way from its own basis (<own>, the pose's hand on its forearm)
     to the armature-space <turn>, blended on the forearm: the pose's hand and a grip can face
     near opposite ways in armature space, where a blend there flips its way round mid-way. The
-    hand bends at most 45 degrees off its forearm. With <memo> (a dict kept from frame to frame,
-    which a spec asks for with "keep_turn") a turn of more than a quarter keeps going round the
-    way it went the frame before: the shortest way flips over where the hand and the grip come
-    half a turn apart. <limit> (degrees) is how far the hand may bend."""
+    hand bends at most <limit> degrees off its forearm. With <memo> (a dict kept from frame to
+    frame, which a spec asks for with "keep_turn") a turn of more than a quarter keeps going round
+    the way it went the frame before: the shortest way flips over where the hand and the grip come
+    half a turn apart. With anatomy the hand turns as anat_hand turns it, which takes neither
+    <memo> nor <limit>, so build_transition refuses "keep_turn" and "wrist_limit" there."""
     if ANAT["on"]:
-        anat_hand(wrist, own, turn, weight)
+        anat_hand(wrist, turn, weight)
         return
     wrist.matrix = Matrix.LocRotScale(wrist.matrix.translation, turn, wrist.matrix.to_scale())
     bpy.context.view_layer.update()
@@ -4894,7 +4753,7 @@ def clear_of_body(arm, p, margin):
 def hand_way(arm, side, start, goal, k):
     """Where a hand is <k> of the way from <start> to <goal>. With anatomy it swings round the
     shoulder (its way from the shoulder turning, its distance from it changing), as an arm moves,
-    not straight through her. Without, straight, as earlier teams were built."""
+    not straight through her. Without, straight."""
     if ANAT["on"]:
         sh = arm.pose.bones[f"Shoulder_{side}"].head
         v0, v1 = start - sh, goal - sh
@@ -5025,7 +4884,7 @@ def knee_aim(arm, side, target, metres, memo=None, toes=None, pose=1.0, toes_wei
     clear = pose * max(0.0, min(1.0, across.dot(ahead) * metres / 0.05))
     way = ((across.normalized() * clear + ahead * (1.0 - clear)) if across.length > 1e-6 else ahead).normalized()
     if memo is not None:
-        # Cap knee-plane swing per frame (12 deg under anatomy, 45 deg legacy) so a leg crossing
+        # Cap knee-plane swing per frame (12 degrees with anatomy, 45 without) so a leg crossing
         # vertical mid-step cannot snap sideways in one frame.
         before = memo.get("way")
         lim = math.radians(12.0 if ANAT["on"] else 45.0)
@@ -5035,6 +4894,24 @@ def knee_aim(arm, side, target, metres, memo=None, toes=None, pose=1.0, toes_wei
             way = Quaternion(axis, lim) @ before
         memo["way"] = way.copy()
     return hip + line * (knee - hip).dot(line) + way * 0.3 / metres
+
+
+def toes_lead(arm, side, ankle, up):
+    """The way a foot placed at <ankle> (armature space) points, flat across the ground, and how
+    far its knee hinges over that way rather than over her hips' facing (knee_aim's <toes> and
+    <toes_weight>): not at all for a foot tilted steeply, whose flat way is short, or pointing well
+    off her hips' facing, faded in between rather than cut off in one frame. The way is None where
+    the weight is nil."""
+    rest_b = arm.data.bones
+    toes_way = ankle.to_3x3() @ (rest_b[f"Ankle_{side}"].matrix_local.to_3x3().inverted()
+                                 @ (rest_b[f"Toes_{side}"].head_local - rest_b[f"Ankle_{side}"].head_local))
+    toes_way = toes_way.normalized()
+    flat_way = toes_way - up * toes_way.dot(up)
+    hips_way = facing_of(arm, up)
+    w_len = max(0.0, min(1.0, (flat_way.length - 0.45) / 0.30))
+    w_dir = max(0.0, min(1.0, (flat_way.normalized().dot(hips_way) + 0.2) / 0.4)) if flat_way.length > 1e-4 else 0.0
+    weight = w_len * w_dir
+    return (flat_way if weight > 1e-4 else None), weight
 
 
 def is_arm_bone(name):

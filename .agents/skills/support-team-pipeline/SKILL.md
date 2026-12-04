@@ -297,8 +297,36 @@ every parameter the driver of vanilla's `animator.construct_soldier` (the templa
   face SDF, the eye shaders). The crew's own ramps are not extracted, so they borrow the nearest.
   Every material is built before any is assigned: building one imports its textures, which can
   reimport the body FBX and undo assignments already made.
-- The muzzle sits on `muzzle_marker`, a marker `build_team_states.py` places at the weapon's tip.
-  Without it the bake fails.
+- The muzzle sits on `muzzle_marker`, a marker `build_team_states.py` places at the weapon's tip,
+  its scale cancelling the marker's, since a skill attaches its muzzle flash to it. Without the
+  marker the bake fails.
+
+### A rifle member
+
+One member can carry a rifle that aims and fires on an innate skill of its own while the rest of
+the crew hold whatever stance they are in.
+
+- `states.json` puts a marker (`markers`) at the rifle prop's muzzle tip and builds two states
+  from the whole crew: a looping aim and a fire that plays once. The bake keeps only the curves
+  under the member's and the rifle prop's nodes, so the rest of the crew in them does not matter.
+- `rifle` in `bake.json` names the `member` and the `prop` (their nodes), the `muzzle_marker`,
+  and the two states (`aim_state` and `fire_state`, `RifleAim` and `RifleFire` unless given). The
+  bake plays them on a second layer, `Rifle`, an override masked to those two nodes at weight 0:
+  `None`, `RifleAim` while the `RifleAiming` bool is set, and `RifleFire` on the `RifleFire`
+  trigger, back to aim or to `None` at its end.
+- The bake hangs `muzzle2` under the rifle's marker as it does the muzzle, pointed along the
+  barrel from the marker's parent bone to the tip, since the game spawns muzzle flashes along its
+  +Z. Without the marker the bake fails.
+- The skill is granted on `player_squad.<team>`, not on the weapon. No weapon item backs it, so
+  its ranges and ballistics are on the skill. Its `AnimationType` is `None`, its aim slot is
+  overridden to `None` and its `MuzzleType` is `Muzzle2`: the squad aims with `EntireModel`,
+  which would turn the whole team, weapon and all, to the rifle's target.
+- The team's entry in `SupportTeams.All` takes a `RifleMember` (her node, the prop's node and the
+  skill). `SupportTeamRifleSystem` takes the skill's aiming off the base layer onto `Rifle`,
+  turns the member and her rifle to the target, and sends the skill's muzzle and spawn points to
+  a stand-in for `muzzle2` under the prefab root, which the Animator never moves. It stands her
+  where the crew's current stance has her, so where the rifle takes put her on the ground is not
+  kept.
 
 ## 5. Sprites
 

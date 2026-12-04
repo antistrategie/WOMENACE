@@ -1,59 +1,65 @@
-using AccessTools = HarmonyLib.AccessTools;
-using HarmonyMethod = HarmonyLib.HarmonyMethod;
-using HarmonyPatcher = HarmonyLib.Harmony;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.Injection;
 using Il2CppInterop.Runtime.InteropTypes;
+using Il2CppMenace.States;
 using Il2CppMenace.Tactical;
 using Il2CppMenace.Tactical.Skills;
 using Jiangyu.Sdk;
 using UnityEngine;
+using NQuaternion = System.Numerics.Quaternion;
+using NVector3 = System.Numerics.Vector3;
 
 namespace WOMENACE.Code;
 
-// Drives a support team's opt-in innate rifle ability (configured via SupportTeams.Team.Rifle).
+// Drives a support team's innate rifle skill (SupportTeams.Team.Rifle).
 //
 // A support team is a single MENACE Element holding the whole crew and heavy weapon under one
 // Animator with AimWithVisualSlot set to EntireModel. Letting vanilla aim or animate the rifle
 // skill would spin the entire team (including a deployed tripod weapon) and trigger Layer 0's
-// heavy-weapon AimIn/Fire clips. Instead, for teams whose registry entry carries a RifleMember:
-// - Element.SetAiming and both Element.AimAt overloads are intercepted for the team's rifle skill,
-//   leaving Layer 0 and the team root untouched while borrowing the target world direction.
+// heavy-weapon AimIn/Fire clips. Instead:
+// - The rifle skill overrides its aim slot to None, so vanilla's Element.AimAt turns nothing.
+//   Element.SetAiming is intercepted for it, so Layer 0 never raises the heavy weapon.
 // - Layer 1 ("Rifle", avatar-masked to the rifle member and her rifle prop) plays RifleAim and
-//   RifleFire while Layer 0 continues holding whichever stance (Idle, IdleDeployed, SetUp) the crew
+//   RifleFire while Layer 0 keeps holding whichever stance (Idle, IdleDeployed, SetUp) the crew
 //   is in.
-// - In LateUpdate (after the Animator poses Layer 0 and Layer 1), only the rifle member and her
-//   rifle prop are anchored to her stance's standing XZ position and rotated about that vertical
-//   axis to face the target. Transforms stay aimed across Update and coroutines (never reverted
-//   early), and constant-curve nodes are restored right inside LateUpdate before re-applying.
-// - Skill.GetMuzzle, Element.GetSpawnpoint, and Element.GetSpawnpoints route muzzle flashes and
-//   projectiles to the rifle prop's muzzle2 transform instead of the heavy weapon's cached m_Muzzle.
+// - While the skill is selected the rifle member turns to the tile under the cursor, which
+//   TacticalState tracks for the skill's own aim, and when it is used she turns to the target
+//   tile. In LateUpdate (after the Animator poses both layers) she and her rifle prop are
+//   anchored to her stance's standing XZ position and rotated about that vertical axis.
+// - Element.GetSpawnpoint and GetSpawnpoints send the skill's muzzle and spawn points to a
+//   stand-in for the rifle prop's muzzle2. The flash's parts simulate in world space, and Unity
+//   updates particles after the Animator and before LateUpdate, so a flash on muzzle2 itself
+//   would emit where the Animator leaves the rifle, still facing the team's way. The stand-in
+//   sits under the prefab root, where the Animator never moves it, and LateUpdate puts it on
+//   muzzle2 once the turn is applied.
 public sealed class SupportTeamRifleSystem : JiangyuSystem
 {
     private const string RifleLayerName = "Rifle";
-    private const string AimingParam = "RifleAiming";
-    private const string FireParam = "RifleFire";
-    private const string AimStateName = "RifleAim";
-    private const string FireStateName = "RifleFire";
-    private const string SpeedParam = "Speed";
     private const string RootBoneName = "Root_M";
+    private const string StandInName = "wmgfl_rifle_muzzle";
+
+    private static readonly int AimingParam = Animator.StringToHash("RifleAiming");
+    private static readonly int FireParam = Animator.StringToHash("RifleFire");
+    private static readonly int AimState = Animator.StringToHash("RifleAim");
+    private static readonly int FireState = Animator.StringToHash("RifleFire");
+    private static readonly int SpeedParam = Animator.StringToHash("Speed");
 
     private const float BlendInRate = 3.5f;
     private const float BlendOutRate = 2.8f;
     private const float TurnSmoothTime = 0.16f;
     private const float MaxTurnSpeedDeg = 240f;
     private const float BurstTailSeconds = 0.35f;
+    private const float FireHoldSeconds = 0.7f;
+    private const float DegToRad = MathF.PI / 180f;
 
     internal static SupportTeamRifleSystem Instance { get; private set; }
 
-    private HarmonyPatcher _harmony;
     private readonly Dictionary<IntPtr, RiflePose> _poses = new();
     private readonly List<IntPtr> _done = new();
 
-    private Element _swapElement;
-    private GameObject _swapSaved;
-    private RiflePose _swapPose;
-    private bool _swapActive;
+    // The pose whose muzzle Skill.GetMuzzle is resolving, so the spawn point lookups made inside
+    // that call answer with this pose's muzzle without asking which skill is active.
+    private RiflePose _resolving;
 
     private static bool _driverRegistered;
     private GameObject _driver;
@@ -64,17 +70,21 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         public Element Element;
         public SupportTeams.Team Team;
         public Animator Animator;
+        public GameObject Body;
         public int RifleLayer;
         public Transform PrefabRoot;
         public Transform Member;
         public Transform RootM;
         public Transform Prop;
+
+        // muzzle2 on the rifle's tip and the stand-in the skill fires from, set together.
+        public Transform Tip;
         public Transform Muzzle;
 
         // Standing XZ position in PrefabRoot local space, captured while Layer 1 weight is zero
         // so RifleAim/RifleFire stay planted on whichever stance (Idle, IdleDeployed, SetUp) the
         // rifle member was standing in.
-        public Vector3 AnchorLocalXZ;
+        public NVector3 AnchorLocalXZ;
 
         public bool Aiming;
         public bool Firing;
@@ -83,26 +93,47 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         public float NextFireAt;
         public float FireInterval;
         public bool HasTarget;
-        public Vector3 TargetWorld;
+        public NVector3 TargetWorld;
 
         public float Weight;
         public float CurrentYaw;
         public float YawVelocity;
 
         // Saved pre-offset and post-offset local transforms for Member and Prop. Unity's runtime
-        // Animator skips constant curves (Member's armature object is static across all states).
-        // Checking whether the Animator overwrote each transform at the top of LateUpdate restores
-        // untouched constant curves without ever reverting Member, Prop, or muzzle2 during Update
-        // when delayed burst shots and muzzle flashes spawn.
+        // Animator skips constant curves (Member's armature object is static across all states),
+        // so a transform it did not write this frame still holds last frame's turn. Checking
+        // whether the Animator overwrote each transform at the top of LateUpdate restores those
+        // before the turn is applied again, and Member and Prop stay turned across Update.
         public bool Applied;
         public Vector3 PreMemberPos;
         public Quaternion PreMemberRot;
-        public Vector3 AppliedMemberPos;
-        public Quaternion AppliedMemberRot;
+        public NVector3 AppliedMemberPos;
+        public NQuaternion AppliedMemberRot;
         public Vector3 PrePropPos;
         public Quaternion PrePropRot;
-        public Vector3 AppliedPropPos;
-        public Quaternion AppliedPropRot;
+        public NVector3 AppliedPropPos;
+        public NQuaternion AppliedPropRot;
+    }
+
+    // A transform's world frame read once, so points and vectors move in and out of its space in
+    // System.Numerics rather than through a native call each.
+    private readonly struct Frame
+    {
+        private readonly NVector3 _position;
+        private readonly NQuaternion _rotation;
+        private readonly NVector3 _scale;
+
+        public Frame(Transform t)
+        {
+            _position = N(t.position);
+            _rotation = N(t.rotation);
+            _scale = N(t.lossyScale);
+        }
+
+        public NVector3 Forward => NVector3.Transform(NVector3.UnitZ, _rotation);
+        public NVector3 ToLocal(NVector3 world) => NVector3.Transform(world - _position, NQuaternion.Conjugate(_rotation)) / _scale;
+        public NVector3 ToWorld(NVector3 local) => _position + ToWorldVector(local);
+        public NVector3 ToWorldVector(NVector3 local) => NVector3.Transform(local * _scale, _rotation);
     }
 
     public override void OnInit()
@@ -116,66 +147,32 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "GetMuzzle", 7, OnMuzzleExit);
         Context.Patches.Postfix("Il2CppMenace.Tactical.Element", "GetSpawnpoint", 3, OnGetSpawnpoint);
         Context.Patches.Postfix("Il2CppMenace.Tactical.Element", "GetSpawnpoints", 4, OnGetSpawnpoints);
-
-        // Element.AimAt has two 3-parameter overloads (Tile and Vector3), so patch both by exact
-        // parameter types through Harmony.
-        _harmony = new HarmonyPatcher("WOMENACE.SupportTeamRifleSystem");
-        var aimTile = AccessTools.DeclaredMethod(typeof(Element), nameof(Element.AimAt),
-                new[] { typeof(Tile), typeof(AimParams), typeof(Skill) })
-            ?? throw new MissingMethodException(typeof(Element).FullName, nameof(Element.AimAt));
-        var aimPos = AccessTools.DeclaredMethod(typeof(Element), nameof(Element.AimAt),
-                new[] { typeof(Vector3), typeof(AimParams), typeof(Skill) })
-            ?? throw new MissingMethodException(typeof(Element).FullName, nameof(Element.AimAt));
-        _harmony.Patch(aimTile, prefix: new HarmonyMethod(typeof(SupportTeamRifleSystem), nameof(OnAimAtTile)));
-        _harmony.Patch(aimPos, prefix: new HarmonyMethod(typeof(SupportTeamRifleSystem), nameof(OnAimAtPosition)));
     }
 
     public override void OnSceneLoaded(int buildIndex, string sceneName) => ClearAll();
 
     public override void OnUnload()
     {
-        try { _harmony?.UnpatchSelf(); }
-        finally
+        ClearAll();
+        if (_driver != null)
         {
-            _harmony = null;
-            RestoreSwap();
-            ClearAll();
-            if (_driver != null)
-            {
-                UnityEngine.Object.Destroy(_driver);
-                _driver = null;
-            }
-            if (Instance == this)
-                Instance = null;
+            UnityEngine.Object.Destroy(_driver);
+            _driver = null;
         }
+        if (Instance == this)
+            Instance = null;
     }
 
     private void ClearAll()
     {
-        RestoreSwap();
+        _resolving = null;
         foreach (var pose in _poses.Values)
         {
-            ForceRevert(pose);
+            Revert(pose, onlyUnchanged: false);
             ResetLayer(pose);
         }
         _poses.Clear();
         _done.Clear();
-    }
-
-    private void RestoreSwap()
-    {
-        if (!_swapActive)
-            return;
-        _swapActive = false;
-        try
-        {
-            if (_swapElement != null)
-                _swapElement.m_Muzzle = _swapSaved;
-        }
-        catch { }
-        _swapElement = null;
-        _swapSaved = null;
-        _swapPose = null;
     }
 
     private static void ResetLayer(RiflePose pose)
@@ -185,20 +182,17 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
             if (pose.Animator == null)
                 return;
             pose.Animator.SetBool(AimingParam, false);
-            if (pose.RifleLayer >= 0)
-                pose.Animator.SetLayerWeight(pose.RifleLayer, 0f);
+            pose.Animator.SetLayerWeight(pose.RifleLayer, 0f);
         }
         catch { }
     }
 
-    private bool EnsureDriver()
+    private void EnsureDriver()
     {
-        if (_driverFailed)
-            return false;
+        if (_driverFailed || _driver != null)
+            return;
         try
         {
-            if (_driver != null)
-                return true;
             if (!_driverRegistered)
             {
                 ClassInjector.RegisterTypeInIl2Cpp<SupportTeamRifleDriver>();
@@ -207,33 +201,31 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
             _driver = new GameObject("WOMENACE.SupportTeamRifle");
             UnityEngine.Object.DontDestroyOnLoad(_driver);
             _driver.AddComponent(Il2CppType.Of<SupportTeamRifleDriver>());
-            return true;
         }
         catch (Exception ex)
         {
             _driverFailed = true;
             Context.Log.Warn($"support team rifle: LateUpdate driver failed: {ex.Message}");
-            return false;
         }
     }
 
-    private static SupportTeams.Team MatchRifleSkill(Element element, Skill skill)
-    {
-        if (element == null || skill == null)
-            return null;
-        var team = SupportTeams.OfRifleSkill(skill);
-        if (team == null || !team.HasRifle)
-            return null;
-        var entityTeam = SupportTeams.Of(element.GetEntity()?.GetTemplate());
-        return entityTeam == team ? team : null;
-    }
+    private static T Arg<T>(PatchInfo info, int index) where T : Il2CppObjectBase
+        => (info.Args is { } args && args.Count > index ? args[index] as Il2CppObjectBase : null)?.TryCast<T>();
 
-    private static Element TeamElement(Actor actor, SupportTeams.Team team)
+    // A combat entity keeps its EntityTemplate, which names the team.
+    private static bool IsTeamElement(Element element, SupportTeams.Team team)
+        => element != null && SupportTeams.Of(element.GetEntity()?.GetTemplate()) == team;
+
+    // The team element a Skill.OnUse or OnAfterUse call is about, when the skill is a team's
+    // rifle skill and the acting actor is that team.
+    private static Element RifleUser(PatchInfo info, out Skill skill, out SupportTeams.Team team)
     {
-        if (actor == null || team == null)
+        skill = info.Instance as Skill;
+        team = SupportTeams.OfRifleSkill(skill);
+        if (team == null)
             return null;
-        var entityTeam = SupportTeams.Of(actor.GetTemplate());
-        return entityTeam == team ? actor.GetFirstElementOrNull() : null;
+        var actor = Arg<Actor>(info, 0);
+        return actor != null && SupportTeams.Of(actor.GetTemplate()) == team ? actor.GetFirstElementOrNull() : null;
     }
 
     // Intercept Element.SetAiming(bool _isAiming, Skill _skill): for a team's rifle skill, route
@@ -245,19 +237,21 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         {
             if (info.Instance is not Element element || info.Args is not { Count: > 1 } || info.Args[0] is not bool aiming)
                 return;
-            var skill = (info.Args[1] as Il2CppObjectBase)?.TryCast<Skill>();
-            var team = MatchRifleSkill(element, skill);
-            if (aiming && team != null)
+            if (aiming)
             {
-                var pose = GetOrCreatePose(element, team);
-                if (pose != null)
+                var team = SupportTeams.OfRifleSkill(Arg<Skill>(info, 1));
+                if (team != null && IsTeamElement(element, team))
                 {
-                    pose.Aiming = true;
-                    pose.Animator.SetBool(AimingParam, true);
-                    EnsureDriver();
+                    var pose = GetOrCreatePose(element, team);
+                    if (pose != null)
+                    {
+                        pose.Aiming = true;
+                        pose.Animator.SetBool(AimingParam, true);
+                        EnsureDriver();
+                    }
+                    info.Skip = true;
+                    return;
                 }
-                info.Skip = true;
-                return;
             }
 
             if (_poses.TryGetValue(element.Pointer, out var active))
@@ -270,61 +264,14 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         catch (Exception ex) { Context.Log.Warn($"support team rifle: SetAiming prefix failed: {ex.Message}"); }
     }
 
-    private static bool OnAimAtTile(Element __instance, Tile __0, AimParams __1, Skill __2, ref float __result)
-    {
-        if (Instance == null || __0 == null)
-            return true;
-        return Instance.HandleAimAt(__instance, __0.GetPos(), __2, ref __result);
-    }
-
-    private static bool OnAimAtPosition(Element __instance, Vector3 __0, AimParams __1, Skill __2, ref float __result)
-    {
-        if (Instance == null)
-            return true;
-        return Instance.HandleAimAt(__instance, __0, __2, ref __result);
-    }
-
-    // Borrow the target aim direction for the rifle member alone and skip EntireModel rotation so
-    // the rest of the crew and heavy weapon stay facing their current direction.
-    private bool HandleAimAt(Element element, Vector3 targetWorld, Skill skill, ref float result)
-    {
-        try
-        {
-            var team = MatchRifleSkill(element, skill);
-            if (team == null)
-                return true;
-            var pose = GetOrCreatePose(element, team);
-            if (pose == null)
-                return true;
-            pose.HasTarget = true;
-            pose.TargetWorld = targetWorld;
-            pose.Aiming = true;
-            pose.Animator.SetBool(AimingParam, true);
-            EnsureDriver();
-            result = 0.12f;
-            return false;
-        }
-        catch (Exception ex)
-        {
-            Context.Log.Warn($"support team rifle: AimAt prefix failed: {ex.Message}");
-            return true;
-        }
-    }
-
     // MENACE plans the entire burst and samples the muzzle inside Skill.OnUse. Bring the rifle
-    // member and rifle prop onto the aimed pose right before planning runs so muzzle2 sits on the
-    // shouldered barrel tip pointed at the target tile.
+    // member and rifle prop onto the aimed pose right before planning runs so the muzzle sits on
+    // the shouldered barrel tip pointed at the target tile.
     private void OnSkillUseStart(PatchInfo info)
     {
         try
         {
-            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var team = SupportTeams.OfRifleSkill(skill);
-            if (team == null)
-                return;
-            var actor = (info.Args is { Count: > 0 } ? info.Args[0] as Il2CppObjectBase : null)?.TryCast<Actor>();
-            var tile = (info.Args is { Count: > 1 } ? info.Args[1] as Il2CppObjectBase : null)?.TryCast<Tile>();
-            var element = TeamElement(actor, team);
+            var element = RifleUser(info, out _, out var team);
             if (element == null)
                 return;
             var pose = GetOrCreatePose(element, team);
@@ -332,26 +279,27 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
                 return;
             EnsureDriver();
 
+            var tile = Arg<Tile>(info, 1);
             if (tile != null)
             {
                 pose.HasTarget = true;
-                pose.TargetWorld = tile.GetPos();
+                pose.TargetWorld = N(tile.GetPos());
             }
-            RevertIfUnchanged(pose);
+            Revert(pose, onlyUnchanged: true);
             pose.Aiming = true;
             pose.Weight = 1f;
             pose.Animator.SetBool(AimingParam, true);
             pose.Animator.SetLayerWeight(pose.RifleLayer, 1f);
             // Force Layer 1 onto RifleAim immediately so a fast click never samples muzzle2
             // while Layer 1 is still transitioning out of None with the rifle lowered.
-            pose.Animator.Play(AimStateName, pose.RifleLayer, 0f);
+            pose.Animator.Play(AimState, pose.RifleLayer, 0f);
             if (pose.HasTarget)
             {
-                pose.CurrentYaw = DesiredRelativeYaw(pose);
+                pose.CurrentYaw = DesiredRelativeYaw(pose, new Frame(pose.PrefabRoot));
                 pose.YawVelocity = 0f;
             }
             pose.Animator.Update(0f);
-            ApplyPose(pose);
+            ApplyPose(pose, new Frame(pose.PrefabRoot));
         }
         catch (Exception ex) { Context.Log.Warn($"support team rifle: OnUse prefix failed: {ex.Message}"); }
     }
@@ -360,12 +308,7 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
     {
         try
         {
-            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var team = SupportTeams.OfRifleSkill(skill);
-            if (team == null)
-                return;
-            var actor = (info.Args is { Count: > 0 } ? info.Args[0] as Il2CppObjectBase : null)?.TryCast<Actor>();
-            var element = TeamElement(actor, team);
+            var element = RifleUser(info, out var skill, out _);
             if (element == null || !_poses.TryGetValue(element.Pointer, out var pose))
                 return;
 
@@ -376,14 +319,14 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
             }
 
             var template = skill.GetTemplate();
-            var reps = template != null ? Mathf.Max(1, template.Repetitions) : 1;
+            var reps = template != null ? Math.Max(1, (int)template.Repetitions) : 1;
             var delay = template != null ? template.RepetitionDelay : 0.1f;
             var startDelay = template != null ? template.DelayAfterAnimationTrigger : 0f;
-            var span = startDelay + Mathf.Max(0, reps - 1) * delay;
+            var span = startDelay + (reps - 1) * delay;
 
             pose.Firing = true;
             pose.FireUntil = Time.time + span;
-            pose.HoldUntil = pose.FireUntil + Mathf.Max(BurstTailSeconds, 0.7f);
+            pose.HoldUntil = pose.FireUntil + FireHoldSeconds;
             // Match single-shot sustained fire cadence when shots are spaced apart, or re-kick on
             // the fire clip's rhythm for rapid suppressive bursts.
             pose.FireInterval = delay >= 0.35f ? delay : 0.95f;
@@ -397,70 +340,53 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
     {
         try
         {
-            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var team = SupportTeams.OfRifleSkill(skill);
-            if (team == null)
-                return;
-            var actor = (info.Args is { Count: > 0 } ? info.Args[0] as Il2CppObjectBase : null)?.TryCast<Actor>();
-            var element = TeamElement(actor, team);
+            var element = RifleUser(info, out _, out _);
             if (element == null || !_poses.TryGetValue(element.Pointer, out var pose))
                 return;
 
             pose.Aiming = false;
-            pose.HoldUntil = Mathf.Max(pose.HoldUntil, Time.time + BurstTailSeconds);
+            pose.HoldUntil = Math.Max(pose.HoldUntil, Time.time + BurstTailSeconds);
         }
         catch (Exception ex) { Context.Log.Warn($"support team rifle: OnAfterUse postfix failed: {ex.Message}"); }
     }
 
-    // Route Skill.GetMuzzle to the rifle prop's muzzle2 transform instead of the heavy weapon's
-    // cached element.m_Muzzle, matching BaySkillSystem so MENACE populates Muzzle natively.
-    //
-    // Known issue: Skill.GetMuzzle resolves muzzle2 at the exact barrel tip world coordinates and
-    // forward vector, but the attached muzzle flash still renders above the rifle member's head
-    // in game. Runtime inspection confirmed muzzle2 inherits lossyScale=(100, 100, 100) from the
-    // Blender FBX root, so cancelling that parent scale on muzzle2 in BuildSupportTeam (as
-    // BuildSummonPrefab does) is the next thing to test.
+    // Skill.GetMuzzle finds the rifle's muzzle by name through Element.GetSpawnpoint, which
+    // OnGetSpawnpoint answers. Marking the pose for the length of the call answers it for this
+    // element whichever skill the actor has active.
     private void OnMuzzleEnter(PatchInfo info)
     {
+        _resolving = null;
         try
         {
-            RestoreSwap();
-            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var element = (info.Args is { Count: > 1 } ? info.Args[1] as Il2CppObjectBase : null)?.TryCast<Element>();
-            var team = MatchRifleSkill(element, skill);
+            var team = SupportTeams.OfRifleSkill(info.Instance as Skill);
             if (team == null)
                 return;
-            var pose = GetOrCreatePose(element, team);
-            if (pose?.Muzzle == null)
+            var element = Arg<Element>(info, 1);
+            if (!IsTeamElement(element, team))
                 return;
-            _swapElement = element;
-            _swapSaved = element.m_Muzzle;
-            _swapPose = pose;
-            _swapActive = true;
-            element.m_Muzzle = pose.Muzzle.gameObject;
+            var pose = GetOrCreatePose(element, team);
+            if (pose?.Muzzle != null)
+                _resolving = pose;
         }
-        catch
-        {
-            RestoreSwap();
-        }
+        catch { }
     }
 
-    private void OnMuzzleExit(PatchInfo info) => RestoreSwap();
+    private void OnMuzzleExit(PatchInfo info) => _resolving = null;
 
     private Transform ActiveRifleMuzzle(PatchInfo info)
     {
-        if (info.Args is not { Count: > 0 } args || args[0] is not string name
-            || !name.Contains("muzzle", StringComparison.OrdinalIgnoreCase))
+        if (!SpawnpointRouting.AsksForMuzzle(info) || info.Instance is not Element element)
             return null;
-        var element = (info.Instance as Il2CppObjectBase)?.TryCast<Element>();
-        if (element == null)
+        if (_resolving is { } resolving && resolving.Element.Pointer == element.Pointer)
+            return resolving.Muzzle;
+        // Every element's muzzle lookups come through here, so the element's team is read before
+        // the active skill.
+        var entity = element.GetEntity();
+        var team = SupportTeams.Of(entity?.GetTemplate());
+        if (team is not { HasRifle: true })
             return null;
-        if (_swapActive && _swapElement != null && _swapElement.Pointer == element.Pointer && _swapPose?.Muzzle != null)
-            return _swapPose.Muzzle;
-        var actor = (element.GetEntity() as Il2CppObjectBase)?.TryCast<Actor>();
-        var active = actor?.GetActiveSkill();
-        var team = MatchRifleSkill(element, active);
-        if (team == null)
+        var active = entity.TryCast<Actor>()?.GetActiveSkill();
+        if (SupportTeams.OfRifleSkill(active) != team)
             return null;
         return GetOrCreatePose(element, team)?.Muzzle;
     }
@@ -476,23 +402,14 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         catch { }
     }
 
+    // The rifle skill fires every shot from its one muzzle.
     private void OnGetSpawnpoints(PatchInfo info)
     {
         try
         {
             var muzzle = ActiveRifleMuzzle(info);
-            if (muzzle == null)
-                return;
-            var list = (info.Args is { Count: > 3 } args ? args[3] as Il2CppObjectBase : null)
-                ?.TryCast<Il2CppSystem.Collections.Generic.List<Spawnpoint>>();
-            if (list == null)
-                return;
-            for (var i = 0; i < list.Count; i++)
-            {
-                var point = list[i];
-                if (point != null)
-                    point.Transform = muzzle;
-            }
+            if (muzzle != null)
+                SpawnpointRouting.Retarget(info, muzzle);
         }
         catch { }
     }
@@ -514,36 +431,52 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         }
 
         var root = animator.transform;
-        var member = FindDescendant(root, team.Rifle.MemberNode);
-        var prop = FindDescendant(root, team.Rifle.PropNode);
-        var rootM = member != null ? FindDescendant(member, RootBoneName) : null;
-        var muzzle = prop != null ? FindDescendant(prop, team.Rifle.MuzzleName) : null;
+        var member = SceneQuery.FindNamed(root, team.Rifle.MemberNode);
+        var prop = SceneQuery.FindNamed(root, team.Rifle.PropNode);
+        var rootM = SceneQuery.FindNamed(member, RootBoneName);
+        var tip = SceneQuery.FindNamed(prop, team.Rifle.MuzzleName);
         if (member == null || prop == null || rootM == null)
         {
             Context.Log.Warn($"support team rifle: '{team.Name}' missing node(s) member={member != null} prop={prop != null} rootM={rootM != null}");
             return null;
         }
-        if (muzzle == null)
+        if (tip == null)
             Context.Log.Warn($"support team rifle: '{team.Name}' missing muzzle node '{team.Rifle.MuzzleName}' under '{team.Rifle.PropNode}'");
 
-        var localAnchor = root.InverseTransformPoint(rootM.position);
-        localAnchor.y = 0f;
+        var anchor = new Frame(root).ToLocal(N(rootM.position));
+        anchor.Y = 0f;
 
         var pose = new RiflePose
         {
             Element = element,
             Team = team,
             Animator = animator,
+            Body = animator.gameObject,
             RifleLayer = layer,
             PrefabRoot = root,
             Member = member,
             RootM = rootM,
             Prop = prop,
-            Muzzle = muzzle,
-            AnchorLocalXZ = localAnchor,
+            Tip = tip,
+            Muzzle = tip != null ? StandIn(root, tip) : null,
+            AnchorLocalXZ = anchor,
         };
         _poses[key] = pose;
         return pose;
+    }
+
+    // A pose is made afresh each time the rifle is raised, so the stand-in is found again rather
+    // than added a second time.
+    private static Transform StandIn(Transform root, Transform tip)
+    {
+        var muzzle = root.Find(StandInName);
+        if (muzzle == null)
+        {
+            muzzle = new GameObject(StandInName).transform;
+            muzzle.SetParent(root, false);
+        }
+        muzzle.SetPositionAndRotation(tip.position, tip.rotation);
+        return muzzle;
     }
 
     internal void TickAll()
@@ -553,21 +486,22 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
 
         _done.Clear();
         var dt = Time.deltaTime;
+        var now = Time.time;
         foreach (var (key, pose) in _poses)
         {
             try
             {
                 if (pose.Element == null || pose.Animator == null || pose.Member == null || pose.Prop == null
-                    || pose.RootM == null || !pose.Animator.gameObject.activeInHierarchy)
+                    || pose.RootM == null || !pose.Body.activeInHierarchy)
                 {
-                    ForceRevert(pose);
+                    Revert(pose, onlyUnchanged: false);
                     _done.Add(key);
                     continue;
                 }
 
                 // Restore any constant-curve root transform that the Animator skipped this frame
                 // before reading Root_M or deciding whether to tear down the pose.
-                RevertIfUnchanged(pose);
+                Revert(pose, onlyUnchanged: true);
 
                 // Abort immediately if the squad starts moving so running never drags an aimed pose.
                 if (pose.Animator.GetFloat(SpeedParam) > 0.1f)
@@ -579,40 +513,44 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
 
                 if (pose.Firing)
                 {
-                    if (Time.time >= pose.HoldUntil)
+                    if (now >= pose.HoldUntil)
                     {
                         pose.Firing = false;
                         if (!pose.Aiming)
                             pose.Animator.SetBool(AimingParam, false);
                     }
-                    else if (Time.time < pose.FireUntil && Time.time >= pose.NextFireAt)
+                    else if (now < pose.FireUntil && now >= pose.NextFireAt)
                     {
-                        pose.Animator.CrossFadeInFixedTime(FireStateName, 0.06f, pose.RifleLayer, 0f);
-                        pose.NextFireAt = Time.time + pose.FireInterval;
+                        pose.Animator.CrossFadeInFixedTime(FireState, 0.06f, pose.RifleLayer, 0f);
+                        pose.NextFireAt = now + pose.FireInterval;
                     }
                 }
 
+                if (pose.Aiming && !pose.Firing)
+                    FollowCursor(pose);
+
+                var root = new Frame(pose.PrefabRoot);
                 var active = pose.Aiming || pose.Firing;
                 var targetWeight = active ? 1f : 0f;
-                var targetYaw = active && pose.HasTarget ? DesiredRelativeYaw(pose) : 0f;
+                var targetYaw = active && pose.HasTarget ? DesiredRelativeYaw(pose, root) : 0f;
 
-                pose.Weight = Mathf.MoveTowards(pose.Weight, targetWeight, (active ? BlendInRate : BlendOutRate) * dt);
-                pose.CurrentYaw = Mathf.SmoothDampAngle(pose.CurrentYaw, targetYaw, ref pose.YawVelocity, TurnSmoothTime, MaxTurnSpeedDeg, dt);
+                pose.Weight = MoveTowards(pose.Weight, targetWeight, (active ? BlendInRate : BlendOutRate) * dt);
+                pose.CurrentYaw = SmoothDampAngle(pose.CurrentYaw, targetYaw, ref pose.YawVelocity, TurnSmoothTime, MaxTurnSpeedDeg, dt);
                 pose.Animator.SetLayerWeight(pose.RifleLayer, pose.Weight);
 
-                if (!active && pose.Weight <= 0.001f && Mathf.Abs(pose.CurrentYaw) <= 0.15f)
+                if (!active && pose.Weight <= 0.001f && MathF.Abs(pose.CurrentYaw) <= 0.15f)
                 {
                     ResetLayer(pose);
                     _done.Add(key);
                     continue;
                 }
 
-                ApplyPose(pose);
+                ApplyPose(pose, root);
             }
             catch (Exception ex)
             {
                 Context.Log.Warn($"support team rifle: LateUpdate tick failed: {ex.Message}");
-                ForceRevert(pose);
+                Revert(pose, onlyUnchanged: false);
                 ResetLayer(pose);
                 _done.Add(key);
             }
@@ -622,108 +560,142 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
             _poses.Remove(key);
     }
 
-    private static float DesiredRelativeYaw(RiflePose pose)
+    // The skill's own aim takes the tile TacticalState.HandleMouseInput puts under the cursor each
+    // frame, so reading it here follows the player's target.
+    private static void FollowCursor(RiflePose pose)
     {
-        var anchorWorld = pose.PrefabRoot.TransformPoint(pose.AnchorLocalXZ);
-        var toTarget = pose.TargetWorld - anchorWorld;
-        toTarget.y = 0f;
-        if (toTarget.sqrMagnitude < 1e-4f)
+        var state = TacticalState.Get();
+        if (state == null || SupportTeams.OfRifleSkill(state.GetSelectedSkill()) != pose.Team)
+            return;
+        var tile = state.GetCurrentTile();
+        if (tile == null)
+            return;
+        pose.HasTarget = true;
+        pose.TargetWorld = N(tile.GetPos());
+    }
+
+    private static float DesiredRelativeYaw(RiflePose pose, Frame root)
+    {
+        var toTarget = pose.TargetWorld - root.ToWorld(pose.AnchorLocalXZ);
+        toTarget.Y = 0f;
+        if (toTarget.LengthSquared() < 1e-4f)
             return 0f;
-        var fwd = pose.PrefabRoot.forward;
-        fwd.y = 0f;
-        if (fwd.sqrMagnitude < 1e-4f)
+        var fwd = root.Forward;
+        fwd.Y = 0f;
+        if (fwd.LengthSquared() < 1e-4f)
             return 0f;
-        var desired = Mathf.Atan2(toTarget.x, toTarget.z) * Mathf.Rad2Deg;
-        var baseYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
-        return Mathf.DeltaAngle(baseYaw, desired);
+        var desired = MathF.Atan2(toTarget.X, toTarget.Z) / DegToRad;
+        var baseYaw = MathF.Atan2(fwd.X, fwd.Z) / DegToRad;
+        return DeltaAngle(baseYaw, desired);
     }
 
     // Translates the rifle member and her rifle prop from the Animator's evaluated XZ back onto
-    // her stance's standing XZ anchor, then pivots both about that vertical axis by CurrentYaw.
-    private static void ApplyPose(RiflePose pose)
+    // her stance's standing XZ anchor, pivots both about that vertical axis by CurrentYaw, and
+    // puts the stand-in muzzle on the turned muzzle2.
+    private static void ApplyPose(RiflePose pose, Frame root)
     {
-        RevertIfUnchanged(pose);
-
         pose.PreMemberPos = pose.Member.localPosition;
         pose.PreMemberRot = pose.Member.localRotation;
         pose.PrePropPos = pose.Prop.localPosition;
         pose.PrePropRot = pose.Prop.localRotation;
 
-        var evalLocal = pose.PrefabRoot.InverseTransformPoint(pose.RootM.position);
-        evalLocal.y = 0f;
-        var shiftLocal = pose.AnchorLocalXZ - evalLocal;
-        var shiftWorld = pose.PrefabRoot.TransformVector(shiftLocal);
-        pose.Member.position += shiftWorld;
-        pose.Prop.position += shiftWorld;
+        var evalLocal = root.ToLocal(N(pose.RootM.position));
+        evalLocal.Y = 0f;
+        var shift = root.ToWorldVector(pose.AnchorLocalXZ - evalLocal);
+        var anchor = root.ToWorld(pose.AnchorLocalXZ);
+        var turned = MathF.Abs(pose.CurrentYaw) > 0.01f;
+        var turn = turned ? NQuaternion.CreateFromAxisAngle(NVector3.UnitY, pose.CurrentYaw * DegToRad) : NQuaternion.Identity;
+        Place(pose.Member, shift, anchor, turned, turn);
+        Place(pose.Prop, shift, anchor, turned, turn);
+        if (pose.Muzzle is not null)
+            pose.Muzzle.SetPositionAndRotation(pose.Tip.position, pose.Tip.rotation);
 
-        if (Mathf.Abs(pose.CurrentYaw) > 0.01f)
-        {
-            var anchorWorld = pose.PrefabRoot.TransformPoint(pose.AnchorLocalXZ);
-            pose.Member.RotateAround(anchorWorld, Vector3.up, pose.CurrentYaw);
-            pose.Prop.RotateAround(anchorWorld, Vector3.up, pose.CurrentYaw);
-        }
-
-        pose.AppliedMemberPos = pose.Member.localPosition;
-        pose.AppliedMemberRot = pose.Member.localRotation;
-        pose.AppliedPropPos = pose.Prop.localPosition;
-        pose.AppliedPropRot = pose.Prop.localRotation;
+        pose.AppliedMemberPos = N(pose.Member.localPosition);
+        pose.AppliedMemberRot = N(pose.Member.localRotation);
+        pose.AppliedPropPos = N(pose.Prop.localPosition);
+        pose.AppliedPropRot = N(pose.Prop.localRotation);
         pose.Applied = true;
     }
 
-    private static bool SameTransform(Transform t, Vector3 pos, Quaternion rot)
-        => (t.localPosition - pos).sqrMagnitude < 1e-8f && Mathf.Abs(Quaternion.Dot(t.localRotation, rot)) > 0.999999f;
+    // Moves a transform by a world shift, then turns it about a vertical axis through the anchor.
+    private static void Place(Transform t, NVector3 shift, NVector3 anchor, bool turned, NQuaternion turn)
+    {
+        var position = N(t.position) + shift;
+        var rotation = N(t.rotation);
+        if (turned)
+        {
+            position = anchor + NVector3.Transform(position - anchor, turn);
+            rotation = turn * rotation;
+        }
+        t.SetPositionAndRotation(U(position), U(rotation));
+    }
 
-    private static void RevertIfUnchanged(RiflePose pose)
+    private static bool SameTransform(Transform t, NVector3 pos, NQuaternion rot)
+        => (N(t.localPosition) - pos).LengthSquared() < 1e-8f && MathF.Abs(NQuaternion.Dot(N(t.localRotation), rot)) > 0.999999f;
+
+    // Puts Member and Prop back where the Animator left them. With onlyUnchanged, a transform the
+    // Animator has written since the turn was applied keeps what it wrote.
+    private static void Revert(RiflePose pose, bool onlyUnchanged)
     {
         if (!pose.Applied)
             return;
         pose.Applied = false;
         try
         {
-            if (pose.Member != null && SameTransform(pose.Member, pose.AppliedMemberPos, pose.AppliedMemberRot))
-            {
-                pose.Member.localPosition = pose.PreMemberPos;
-                pose.Member.localRotation = pose.PreMemberRot;
-            }
-            if (pose.Prop != null && SameTransform(pose.Prop, pose.AppliedPropPos, pose.AppliedPropRot))
-            {
-                pose.Prop.localPosition = pose.PrePropPos;
-                pose.Prop.localRotation = pose.PrePropRot;
-            }
+            if (pose.Member != null && (!onlyUnchanged || SameTransform(pose.Member, pose.AppliedMemberPos, pose.AppliedMemberRot)))
+                pose.Member.SetLocalPositionAndRotation(pose.PreMemberPos, pose.PreMemberRot);
+            if (pose.Prop != null && (!onlyUnchanged || SameTransform(pose.Prop, pose.AppliedPropPos, pose.AppliedPropRot)))
+                pose.Prop.SetLocalPositionAndRotation(pose.PrePropPos, pose.PrePropRot);
         }
         catch { }
     }
 
-    private static void ForceRevert(RiflePose pose)
+    private static float MoveTowards(float current, float target, float maxDelta)
+        => MathF.Abs(target - current) <= maxDelta ? target : current + MathF.Sign(target - current) * maxDelta;
+
+    private static float DeltaAngle(float current, float target)
     {
-        if (!pose.Applied)
-            return;
-        pose.Applied = false;
-        try
+        var delta = (target - current) % 360f;
+        if (delta > 180f)
+            delta -= 360f;
+        else if (delta < -180f)
+            delta += 360f;
+        return delta;
+    }
+
+    // Unity's Mathf.SmoothDampAngle: a critically damped spring towards the target angle, its
+    // speed capped, which never overshoots.
+    private static float SmoothDampAngle(float current, float target, ref float velocity, float smoothTime, float maxSpeed, float dt)
+    {
+        if (dt <= 0f)
+            return current;
+        target = current + DeltaAngle(current, target);
+        smoothTime = MathF.Max(0.0001f, smoothTime);
+        var omega = 2f / smoothTime;
+        var x = omega * dt;
+        var decay = 1f / (1f + x + 0.48f * x * x + 0.235f * x * x * x);
+        var maxChange = maxSpeed * smoothTime;
+        var change = Math.Clamp(current - target, -maxChange, maxChange);
+        var goal = target;
+        target = current - change;
+        var temp = (velocity + omega * change) * dt;
+        velocity = (velocity - omega * temp) * decay;
+        var output = target + (change + temp) * decay;
+        if (goal - current > 0f == output > goal)
         {
-            if (pose.Member != null)
-            {
-                pose.Member.localPosition = pose.PreMemberPos;
-                pose.Member.localRotation = pose.PreMemberRot;
-            }
-            if (pose.Prop != null)
-            {
-                pose.Prop.localPosition = pose.PrePropPos;
-                pose.Prop.localRotation = pose.PrePropRot;
-            }
+            output = goal;
+            velocity = 0f;
         }
-        catch { }
+        return output;
     }
 
-    private static Transform FindDescendant(Transform root, string name)
-    {
-        if (root == null || string.IsNullOrEmpty(name))
-            return null;
-        foreach (var t in root.GetComponentsInChildren<Transform>(true))
-            if (t.name == name)
-                return t;
-        return null;
-    }
+    private static NVector3 N(Vector3 v) => new(v.x, v.y, v.z);
+
+    private static NQuaternion N(Quaternion q) => new(q.x, q.y, q.z, q.w);
+
+    private static Vector3 U(NVector3 v) => new(v.X, v.Y, v.Z);
+
+    private static Quaternion U(NQuaternion q) => new(q.X, q.Y, q.Z, q.W);
 }
 
 public sealed class SupportTeamRifleDriver : MonoBehaviour

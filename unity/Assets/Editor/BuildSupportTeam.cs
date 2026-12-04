@@ -293,10 +293,11 @@ namespace WOMENACE.Editor
                 UnityEngine.Object.DestroyImmediate(inst);
                 return false;
             }
-            var muzzle = new GameObject("muzzle").transform;
-            muzzle.SetParent(tip, false);
+            var muzzle = MountMuzzle(tip, "muzzle");
             Debug.Log(team.Log($"muzzle under {PathOf(inst.transform, tip)} at {muzzle.position}"));
-            if (spec.rifle is { Active: true } && !string.IsNullOrEmpty(spec.rifle.muzzle_marker))
+            // The rifle skill fires from muzzle2, so a rifle without its marker fails the bake as
+            // the weapon's own muzzle does.
+            if (spec.rifle is { Active: true })
             {
                 var rifleTip = bones.FirstOrDefault(t => t.name == spec.rifle.muzzle_marker);
                 if (rifleTip == null)
@@ -305,14 +306,9 @@ namespace WOMENACE.Editor
                     UnityEngine.Object.DestroyImmediate(inst);
                     return false;
                 }
-                var muzzle2 = new GameObject("muzzle2").transform;
-                muzzle2.SetParent(rifleTip, false);
+                var muzzle2 = MountMuzzle(rifleTip, "muzzle2");
                 // MENACE spawns muzzle flashes along +Z. GFL2 rifle models lie along -X at rest,
                 // so orient muzzle2 along the barrel axis from the parent weapon bone to the tip.
-                // Known issue: muzzle2 inherits lossyScale=(100, 100, 100) from the Blender FBX
-                // root, and attached muzzle flashes currently render above the rifle member's head
-                // in game (likely requiring localScale = 1 / rifleTip.lossyScale as in
-                // BuildSummonPrefab).
                 var barrelDir = rifleTip.parent != null ? rifleTip.position - rifleTip.parent.position : Vector3.zero;
                 if (barrelDir.sqrMagnitude > 1e-6f)
                     muzzle2.rotation = Quaternion.LookRotation(barrelDir.normalized, Vector3.up);
@@ -750,6 +746,18 @@ namespace WOMENACE.Editor
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(clip, path);
             return clip;
+        }
+
+        // A marker carries the FBX root's scale of 100, and a skill attaches its muzzle flash to
+        // the muzzle. The flash's parts sit up to 0.75 m from its root, which that scale would
+        // carry tens of metres away, so the muzzle cancels the marker's scale.
+        private static Transform MountMuzzle(Transform marker, string name)
+        {
+            var muzzle = new GameObject(name).transform;
+            muzzle.SetParent(marker, false);
+            var scale = marker.lossyScale;
+            muzzle.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
+            return muzzle;
         }
 
         private static string PathOf(Transform root, Transform t)

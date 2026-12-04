@@ -11,8 +11,11 @@ Three shading modes:
   light with cavity shading, so a flat diffuse still shows the model's form.
 
 `--diffuse` replaces every material with one showing that texture, for a model
-whose own materials do not import (a GFL2 FBX export). `--lod0-only` drops
-every mesh whose name lacks `lod0`, which keeps a model's lower LODs out of
+whose own materials do not import (a GFL2 FBX export). Given a folder, it
+replaces each material with its own texture there, `<stem>_d.png`, the stem
+being the material's name without Blender's `.NNN` suffix or a closing `uber`
+or `_uber`, for a model with several materials. `--lod0-only` drops every mesh
+whose name lacks `lod0`, which keeps a model's lower LODs out of
 the render. `--axis` lays the model's longest dimension along X about its
 centre and looks at it from that axis in place of `--view`, for a model whose
 import orientation is not known in advance: `minus_y` and `plus_y` look from
@@ -38,7 +41,7 @@ Run as:
         (--glb <path.glb> | --fbx <path.fbx>) --out <path.png> \\
         [--width 912] [--height 318] [--padding 0.05] \\
         [--view side|front|back|top|three_quarter | --axis minus_y|plus_y|plus_z] \\
-        [--mode flat|shaded|studio] [--diffuse <texture.png>] [--lod0-only] \\
+        [--mode flat|shaded|studio] [--diffuse <texture.png | folder>] [--lod0-only] \\
         [--hide-groups <group,...>] [--fold <fold.json>]
 """
 
@@ -92,9 +95,11 @@ def keep_lod0(objects: list[bpy.types.Object]) -> list[bpy.types.Object]:
 
 
 def force_diffuse(objects: list[bpy.types.Object], texture: Path) -> None:
-    """Replace materials with flat/studio diffuse textures. A single file replaces every material
-    with that texture. A directory matches each material's name stem (stripped of _uber, uber, or
-    Blender's .NNN suffix) to <dir>/<stem>_d.png for multi-material GFL2 weapons."""
+    """Replace materials with plain diffuse textures. A single file replaces every material with
+    that texture. A folder replaces each material with <folder>/<stem>_d.png, its stem being its
+    name without Blender's .NNN suffix or a closing "_uber" or "uber", for a GFL2 weapon with
+    several materials. In a folder's case every mesh needs a material in each of its slots, since
+    a texture is found by the material's name."""
 
     def make_mat(name: str, img_path: Path) -> bpy.types.Material:
         mat = bpy.data.materials.new(name)
@@ -117,8 +122,12 @@ def force_diffuse(objects: list[bpy.types.Object], texture: Path) -> None:
     for obj in objects:
         if obj.type != "MESH":
             continue
+        if not obj.data.materials:
+            raise SystemExit(f"Mesh {obj.name!r} has no material to find a diffuse texture by in {texture}")
         for i, existing in enumerate(list(obj.data.materials)):
-            raw = re.sub(r"\.\d+$", "", existing.name if existing else "")
+            if existing is None:
+                raise SystemExit(f"Mesh {obj.name!r} has an empty material slot {i}, so no diffuse texture in {texture} can be found for it")
+            raw = re.sub(r"\.\d+$", "", existing.name)
             stem = re.sub(r"_?uber$", "", raw, flags=re.IGNORECASE)
             img = texture / f"{stem}_d.png"
             if not img.exists():
@@ -514,7 +523,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--mode", choices=["flat", "shaded", "studio"], default="flat",
                         help="flat = Workbench/no lighting, shaded = Eevee + three-point rig, "
                              "studio = Workbench with studio light and cavity.")
-    parser.add_argument("--diffuse", type=Path, help="Texture to show on every mesh in place of its materials.")
+    parser.add_argument("--diffuse", type=Path,
+                        help="Texture to show on every mesh in place of its materials, or a folder of "
+                             "<stem>_d.png textures, one for each material by its name.")
     parser.add_argument("--lod0-only", action="store_true", help="Drop meshes whose name lacks lod0.")
     parser.add_argument("--hide-groups", default="", help="Comma-separated vertex groups whose pieces are left out.")
     parser.add_argument("--fold", type=Path, help="Fold the weapon for carrying (a JSON of its fold block and split rules).")

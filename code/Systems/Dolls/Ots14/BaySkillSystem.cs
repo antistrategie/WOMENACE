@@ -1161,11 +1161,8 @@ public sealed class BaySkillSystem : JiangyuSystem
     // point on her element.
     private Transform BayMuzzleFor(PatchInfo info)
     {
-        if (info.Args is not { Count: > 0 } args || args[0] is not string name
-            || !name.Contains("muzzle", StringComparison.OrdinalIgnoreCase))
-            return null;
-        var element = (info.Instance as Il2CppObjectBase)?.TryCast<Element>();
-        if (element == null || !BayMountSystem.Mounts.TryGetValue(element.Pointer, out var set))
+        if (!SpawnpointRouting.AsksForMuzzle(info) || info.Instance is not Element element
+            || !BayMountSystem.Mounts.TryGetValue(element.Pointer, out var set))
             return null;
         var actor = (element.GetEntity() as Il2CppObjectBase)?.TryCast<Actor>();
         var active = actor?.GetActiveSkill();
@@ -1218,30 +1215,11 @@ public sealed class BaySkillSystem : JiangyuSystem
     {
         try
         {
+            // BayMuzzleFor narrows this to OTs-14 executing a bay-granted skill, where every
+            // shot does come from that one muzzle.
             var muzzle = BayMuzzleFor(info);
-            if (muzzle == null)
-                return;
-            // The out parameter is List<Spawnpoint>, NOT List<Transform>: the
-            // wrong cast returned null every time and left this whole override
-            // dead, so a bay skill resolving its origin through the plural
-            // path fired from her equipped rifle.
-            var list = (info.Args is { Count: > 3 } args ? args[3] as Il2CppObjectBase : null)
-                ?.TryCast<Il2CppSystem.Collections.Generic.List<Il2CppMenace.Tactical.Spawnpoint>>();
-            if (list == null)
-                return;
-            // Retarget what vanilla found rather than clearing and rebuilding.
-            // The list belongs to the caller and this is a postfix, so a Clear
-            // would discard spawn points collected before the call, and each
-            // entry's Angle and Distance stay meaningful once its Transform
-            // points at the arm. BayMuzzleFor already narrowed this to OTs-14
-            // executing a bay-granted skill, where every shot does come from
-            // that one muzzle.
-            for (var i = 0; i < list.Count; i++)
-            {
-                var point = list[i];
-                if (point != null)
-                    point.Transform = muzzle;
-            }
+            if (muzzle != null)
+                SpawnpointRouting.Retarget(info, muzzle);
         }
         catch
         {
