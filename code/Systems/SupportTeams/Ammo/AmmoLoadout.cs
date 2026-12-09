@@ -43,16 +43,16 @@ public static class AmmoLoadout
     public static readonly Box[] Boxes =
     {
         // Each team's four boxes: the first loads its base fire, the rest one fire skill each.
-        // Porcelain's and Limonad's are test boxes, which load test fire skills.
+        // Porcelain's are test boxes, which load test fire skills.
         new("porcelain", "accessory.porcelain_test_ammo_salvo", "active.porcelain_launch_frag_grenade_salvo", 5),
         new("porcelain", "accessory.porcelain_test_ammo_1", "active.porcelain_test_ammo_1", 4),
         new("porcelain", "accessory.porcelain_test_ammo_2", "active.porcelain_test_ammo_2", 3),
         new("porcelain", "accessory.porcelain_test_ammo_3", "active.porcelain_test_ammo_3", 2),
 
-        new("limonad", "accessory.limonad_test_ammo_base", "active.limonad_launch_rocket", 5),
-        new("limonad", "accessory.limonad_test_ammo_1", "active.limonad_test_ammo_1", 4),
-        new("limonad", "accessory.limonad_test_ammo_2", "active.limonad_test_ammo_2", 3),
-        new("limonad", "accessory.limonad_test_ammo_3", "active.limonad_test_ammo_3", 2),
+        new("limonad", "accessory.limonad_heat_rocket", "active.limonad_launch_rocket", 5),
+        new("limonad", "accessory.limonad_thermobaric_rocket", "active.limonad_thermobaric_rocket", 3),
+        new("limonad", "accessory.limonad_beehive_round", "active.limonad_beehive_round", 3),
+        new("limonad", "accessory.limonad_tandem_heat_rocket", "active.limonad_tandem_heat_rocket", 2),
 
         new("fabric", "accessory.fabric_he_round", "active.fabric_launch_mortar_frag", 5),
         new("fabric", "accessory.fabric_white_phosphorus_round", "active.fabric_white_phosphorus_round", 3),

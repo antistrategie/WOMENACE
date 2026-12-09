@@ -54,23 +54,23 @@ clone "SkillTemplate" from="passive.ammo_hollow_points" id="passive.limonad_stan
     }
 }
 
-// Test ammo boxes for Team Limonad's Load Out, four kinds that stand in for GFL2's special
-// ammo while the system is tried out. A box goes in the team's special-weapon slot, so its
-// SlotType is InfantrySpecial and it grants no skill of its own. The fire skill it loads and the
-// uses each copy adds are in AmmoLoadout.Boxes.
-
-clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_test_ammo_base" {
+// Team Limonad's Load Out boxes. A box goes in the team's special-weapon slot, so its SlotType is
+// InfantrySpecial and it grants no skill of its own. The fire skill it loads and the uses each copy
+// adds are in AmmoLoadout.Boxes. Each icon is GFL2's rockets in front of a case, the Basic, Standard
+// or Elite ammo by the box's tier, with the skill it loads in the lower left.
+// Box I loads the team's own fire, the HEAT Rocket (active.limonad_launch_rocket in limonad.kdl).
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_heat_rocket" {
     set "Title" {
-        set "m_DefaultTranslation" "Test Ammo Box (Base)"
+        set "m_DefaultTranslation" "HEAT Rocket Box"
     }
     set "ShortName" {
-        set "m_DefaultTranslation" "Test Base"
+        set "m_DefaultTranslation" "HEAT Rocket"
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            A test box of rockets for the team's own fire.
+            Basic 105 mm high-explosive anti-tank rockets. A shaped charge that punches through armour and strongpoints alike.
 
-            <style="Highlight">+5 Launch Rocket uses
+            <style="Highlight">+5 HEAT Rocket uses
 
             • Goes in Team Limonad's Load Out</style>
             """
@@ -79,132 +79,261 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limo
     set "SlotType" enum="ItemSlot" "InfantrySpecial"
     // A box is no ammo accessory, so it never displaces the one in the accessory slot.
     set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
-    set "Icon" asset="limonad/items/standard_rpg_ammo"
-    set "IconEquipment" asset="limonad/items/standard_rpg_ammo"
-    set "IconEquipmentDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    set "Icon" asset="limonad/items/heat_rocket"
+    set "IconEquipment" asset="limonad/items/heat_rocket"
+    set "IconEquipmentDisabled" asset="limonad/items/heat_rocket_disabled"
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
     append "OnlyEquipableBy" "wmgfl_team_limonad"
     clear "SkillsGranted"
 }
 
-clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_test_ammo_1" {
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_thermobaric_rocket" {
     set "Title" {
-        set "m_DefaultTranslation" "Test Ammo Box 1"
+        set "m_DefaultTranslation" "Thermobaric Rocket Box"
     }
     set "ShortName" {
-        set "m_DefaultTranslation" "Test Ammo 1"
+        set "m_DefaultTranslation" "Thermobaric"
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            A test box of special rockets.
+            Standard 105 mm thermobaric rockets. The warhead disperses a fuel cloud and ignites it, a blast and fireball that is deadliest in an enclosed room.
 
-            <style="Highlight">+4 Test Ammo 1 uses
+            <style="Highlight">+3 Thermobaric Rocket uses
 
             • Goes in Team Limonad's Load Out</style>
             """
         clear "m_Placeholders"
     }
     set "SlotType" enum="ItemSlot" "InfantrySpecial"
-    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
     set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
-    set "Icon" asset="limonad/items/standard_rpg_ammo"
-    set "IconEquipment" asset="limonad/items/standard_rpg_ammo"
-    set "IconEquipmentDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    set "Icon" asset="limonad/items/thermobaric_rocket"
+    set "IconEquipment" asset="limonad/items/thermobaric_rocket"
+    set "IconEquipmentDisabled" asset="limonad/items/thermobaric_rocket_disabled"
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
     append "OnlyEquipableBy" "wmgfl_team_limonad"
     clear "SkillsGranted"
 }
 
-clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_test_ammo_2" {
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_beehive_round" {
     set "Title" {
-        set "m_DefaultTranslation" "Test Ammo Box 2"
+        set "m_DefaultTranslation" "Beehive Round Box"
     }
     set "ShortName" {
-        set "m_DefaultTranslation" "Test Ammo 2"
+        set "m_DefaultTranslation" "Beehive Round"
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            A test box of special rockets.
+            Standard 105 mm anti-personnel canister rounds, packed with steel flechettes that leave the launcher in a widening cone. Devastating up close, spent at range.
 
-            <style="Highlight">+3 Test Ammo 2 uses
+            <style="Highlight">+3 Beehive Round uses
 
             • Goes in Team Limonad's Load Out</style>
             """
         clear "m_Placeholders"
     }
     set "SlotType" enum="ItemSlot" "InfantrySpecial"
-    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
     set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
-    set "Icon" asset="limonad/items/standard_rpg_ammo"
-    set "IconEquipment" asset="limonad/items/standard_rpg_ammo"
-    set "IconEquipmentDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    set "Icon" asset="limonad/items/beehive_round"
+    set "IconEquipment" asset="limonad/items/beehive_round"
+    set "IconEquipmentDisabled" asset="limonad/items/beehive_round_disabled"
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
     append "OnlyEquipableBy" "wmgfl_team_limonad"
     clear "SkillsGranted"
 }
 
-clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_test_ammo_3" {
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_tandem_heat_rocket" {
     set "Title" {
-        set "m_DefaultTranslation" "Test Ammo Box 3"
+        set "m_DefaultTranslation" "Tandem HEAT Rocket Box"
     }
     set "ShortName" {
-        set "m_DefaultTranslation" "Test Ammo 3"
+        set "m_DefaultTranslation" "Tandem HEAT"
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            A test box of special rockets.
+            Elite 105 mm tandem-charge rockets. A small precursor charge sets off reactive armour, and the main charge follows through the gap it leaves.
 
-            <style="Highlight">+2 Test Ammo 3 uses
+            <style="Highlight">+2 Tandem HEAT Rocket uses
 
             • Goes in Team Limonad's Load Out</style>
             """
         clear "m_Placeholders"
     }
     set "SlotType" enum="ItemSlot" "InfantrySpecial"
-    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
     set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
-    set "Icon" asset="limonad/items/standard_rpg_ammo"
-    set "IconEquipment" asset="limonad/items/standard_rpg_ammo"
-    set "IconEquipmentDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    set "Icon" asset="limonad/items/tandem_heat_rocket"
+    set "IconEquipment" asset="limonad/items/tandem_heat_rocket"
+    set "IconEquipmentDisabled" asset="limonad/items/tandem_heat_rocket_disabled"
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
     append "OnlyEquipableBy" "wmgfl_team_limonad"
     clear "SkillsGranted"
 }
 
-// The test fire skills a box loads: the team's rocket under another name, with no uses of
-// its own, so every use comes from the boxes loaded. Each is a fresh clone of the vanilla fire
-// with the team's skill icon (active.limonad_launch_rocket), and every ImpactOnSurface entry
-// stays as cloned.
-
-clone "SkillTemplate" from="active.launch_rocket" id="active.limonad_test_ammo_1" {
+// The fire skills boxes II to IV load. None has uses of its own, so every use comes from the
+// boxes loaded (AmmoSwapSystem). Every ImpactOnSurface entry stays as cloned, because the
+// preloader indexes all 14. The launcher adds its own damage, armour penetration and armour damage
+// to every hit its skills make (200, 200 and 330 on the L31), and each Attack handler's
+// multipliers scale that total into the round's own numbers.
+// An attack hits ElementsHit elements of a unit, picked at random between half that count and all
+// of it, and each element hit takes the hit's full damage. A hit whose penetration is below the
+// target's armour penetrates 3% less often for each point short.
+// Thermobaric Rocket: vanilla's disposable rocket flamethrower, fired from the launcher. Its 5-tile
+// plus burns (tile_effect.fire), sets a hit vehicle or building on fire and ignores the cover of a
+// building, forest or tower. A unit inside a building or tower is hit on 9 elements instead of 3
+// (LimonadRoundsSystem sets the ChangePropertyConditional handler's condition), and catches fire. A
+// rocket aimed at a building bursts inside it and lays no fire on the tiles around
+// (LimonadRoundsSystem skips the SpawnTileEffect).
+clone "SkillTemplate" from="active.shoot_rocket_flamethrower" id="active.limonad_thermobaric_rocket" {
     set "Title" {
-        set "m_DefaultTranslation" "Test Ammo 1"
+        set "m_DefaultTranslation" "Thermobaric Rocket"
     }
-    set "Icon" asset="weapon/limonad/SkillIcon"
-    set "IconDisabled" asset="weapon/limonad/SkillIconDisabled"
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a thermobaric rocket that sets the target area ablaze and sets hit vehicles and buildings on fire. Ignores the cover of buildings, forests and towers. A unit inside a building or tower is hit on up to 9 elements instead of 3 and is set <link=\"wmgfl_burn\">Burning</link>. A rocket aimed at a building bursts inside it and sets no ground around it ablaze."
+    }
+    set "Icon" asset="limonad/skills/thermobaric_rocket"
+    set "IconDisabled" asset="limonad/skills/thermobaric_rocket_disabled"
+    // The flamethrower is an accessory's skill. The round is the launcher's, and a rocket.
+    clear "Tags"
+    append "Tags" "anti_infantry"
+    append "Tags" "anti_structure"
+    append "Tags" "area_of_effect"
+    append "Tags" "incendiary"
+    append "Tags" "special_weapon"
+    append "Tags" "deploy"
+    append "Tags" "rocket"
+    set "ActionPointCost" 50
     set "Uses" 0
+    // The team's Fire clip and the launcher's own ranges, as the HEAT Rocket fires.
+    set "AnimationType" enum="AnimationType" "ShootSingle"
+    set "DelayAfterAnimationTrigger" 0.1
+    set "IsOverridingRanges" #false
+    // The skill's added effects reach a unit inside a building, so the Burning below does.
+    set "ApplyToEntityInsideStructure" #true
+    // Damage 50 and penetration 20, which armour stops, and armour damage 33. The flamethrower also
+    // hits half the target's elements on top of its 3, which the fixed count replaces.
+    set "EventHandlers" index=2 {
+        set "Damage" 0.0
+        set "DamageMult" 0.25
+        set "ArmorPenetration" 0.0
+        set "ArmorPenetrationMult" 0.1
+        set "DamageToArmorDurability" 0.0
+        set "DamageToArmorDurabilityMult" 0.1
+        set "ElementsHit" 3
+        set "ElementsHitPercentage" 0.0
+    }
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnUse"
+        set "SkillToAdd" "effect.wmgfl_burn"
+    }
+    // 3 elements become 9 against a unit inside a building or tower. ChangePropertyConditional adds
+    // to the attacker's own numbers for this skill and hands its condition the unit hit, where
+    // ChangePropertyTarget changes the defender's and hands its condition no target at all.
+    append "EventHandlers" type="ChangePropertyConditional" {
+        set "Event" enum="EventType" "OnThisSkillUsed"
+        append "Properties" {
+            set "PropertyType" enum="EntityPropertyType" "ElementsHit"
+            set "Amount" 6
+            set "AmountMult" 1.0
+        }
+        set "ShowInTooltipWhenActive" #true
+        set "DefaultText" "Enclosed blast"
+    }
 }
 
-clone "SkillTemplate" from="active.launch_rocket" id="active.limonad_test_ammo_2" {
+// Beehive Round: a canister of flechettes, fired as a shotgun blast. The clone keeps the shotgun's
+// tracers and multi-pellet impacts on every tile hit, and takes the launcher's own muzzle blast and
+// firing sound. Its AoE is a cone from the launcher, 6 tiles deep and 45 degrees either side of the aim
+// (LimonadRoundsSystem). Each unit in the cone is hit on up to 9 elements. Damage falls from 50 at
+// the first tile to 25 at the sixth and penetration from 100 to 40, both counting each tile away
+// from IdealRange. Point blank, that kills a full Alien Warrior squad (4 elements of 40 hitpoints
+// behind 90 armour, with cover not counted next to the launcher). At the sixth tile it still kills
+// the small bugs, whose elements have 20 hitpoints or fewer behind 20 armour or less.
+clone "SkillTemplate" from="active.fire_combat_shotgun_tier_1" id="active.limonad_beehive_round" {
     set "Title" {
-        set "m_DefaultTranslation" "Test Ammo 2"
+        set "m_DefaultTranslation" "Beehive Round"
     }
-    set "Icon" asset="weapon/limonad/SkillIcon"
-    set "IconDisabled" asset="weapon/limonad/SkillIconDisabled"
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a canister of flechettes that sprays a cone 6 tiles deep. Hits every unit in the cone on up to 9 elements, with heavy suppression. Damage and armour penetration fall off with each tile of distance."
+    }
+    set "Icon" asset="limonad/skills/beehive_round"
+    set "IconDisabled" asset="limonad/skills/beehive_round_disabled"
+    clear "Tags"
+    append "Tags" "anti_infantry"
+    append "Tags" "area_of_effect"
+    append "Tags" "deploy"
+    append "Tags" "special_weapon"
+    append "Tags" "shotgun"
+    set "ActionPointCost" 50
     set "Uses" 0
+    // The team's Fire clip, once, as the HEAT Rocket fires.
+    set "AnimationType" enum="AnimationType" "ShootSingle"
+    set "DelayAfterAnimationTrigger" 0.1
+    set "Repetitions" 1
+    set "MuzzleEffect" asset="muzzle_flash_rocket_launcher_earth_01"
+    // The launcher's report from active.launch_rocket, in place of the shotgun's.
+    clear "SoundsOnAttack"
+    append "SoundsOnAttackPerElement" {
+        set "bankId" 7
+        set "itemId" 1518590795
+    }
+    set "IsAlwaysHitting" #true
+    set "IsOverridingRanges" #true
+    set "MinRange" 1
+    set "IdealRange" 1
+    set "MaxRange" 6
+    set "Scatter" 0
+    set "ScatterChance" 0
+    set "IsImpactOnlyOnAOECenterTile" #false
+    set "IsDecalOnlyOnAOECenterTile" #false
+    // Damage 50 and penetration 100 at the first tile, less 5 damage and 12 penetration a tile, and
+    // armour damage 33. The shotgun's 10% of maximum hitpoints and its share of the target's
+    // elements are dropped, so the numbers above are the whole hit.
+    set "EventHandlers" index=0 {
+        set "ElementsHit" 9
+        set "ElementsHitPercentage" 0.0
+        set "DamagePctMaxHitpoints" 0.0
+        set "DamageMult" 0.25
+        set "DamageDropoff" -5.0
+        set "ArmorPenetrationMult" 0.5
+        set "ArmorPenetrationDropoff" -12.0
+        set "DamageToArmorDurabilityMult" 0.1
+        set "Suppression" 80.0
+        set "DismemberChance" 90
+    }
+    // The shotgun's accuracy bonus against flying units, which a round that always hits has no use for.
+    remove "EventHandlers" index=1
 }
 
-clone "SkillTemplate" from="active.launch_rocket" id="active.limonad_test_ammo_3" {
+// Tandem HEAT Rocket: the HEAT Rocket with 20% more damage, armour penetration and armour damage.
+// Vanilla's E.R.A. (passive.vehicle_era_armor) negates a hit only from a skill tagged rocket, so
+// the round carries no rocket tag and E.R.A. neither stops it nor spends a charge on it.
+clone "SkillTemplate" from="active.launch_rocket" id="active.limonad_tandem_heat_rocket" {
     set "Title" {
-        set "m_DefaultTranslation" "Test Ammo 3"
+        set "m_DefaultTranslation" "Tandem HEAT Rocket"
     }
-    set "Icon" asset="weapon/limonad/SkillIcon"
-    set "IconDisabled" asset="weapon/limonad/SkillIconDisabled"
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a tandem-charge rocket. Its precursor charge sets off reactive armour ahead of the main charge, so E.R.A. cannot stop it. Deals 20% more damage, armour penetration and armour damage than the HEAT Rocket."
+    }
+    set "Icon" asset="limonad/skills/tandem_heat_rocket"
+    set "IconDisabled" asset="limonad/skills/tandem_heat_rocket_disabled"
+    clear "Tags"
+    append "Tags" "anti_vehicle"
+    append "Tags" "anti_structure"
+    append "Tags" "armor_piercing"
+    append "Tags" "deploy"
+    append "Tags" "minimum_range"
+    append "Tags" "projectile"
+    append "Tags" "special_weapon"
+    set "ActionPointCost" 50
     set "Uses" 0
+    set "EventHandlers" index=0 {
+        set "DamageMult" 1.2
+        set "ArmorPenetrationMult" 1.2
+        set "DamageToArmorDurabilityMult" 1.2
+    }
 }
 
 // Switch Ammo, which opens the panel that changes the fire skill the weapon shows

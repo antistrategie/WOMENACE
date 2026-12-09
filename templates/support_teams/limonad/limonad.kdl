@@ -82,15 +82,20 @@ clone "WeaponTemplate" from="specialweapon.rmc_rocket_launcher_tier2_L31" id="we
     // one AmmoSwapSystem shows takes the weapon's first button. Switch Ammo comes last.
     clear "SkillsGranted"
     append "SkillsGranted" "active.limonad_launch_rocket"
-    append "SkillsGranted" "active.limonad_test_ammo_1"
-    append "SkillsGranted" "active.limonad_test_ammo_2"
-    append "SkillsGranted" "active.limonad_test_ammo_3"
+    append "SkillsGranted" "active.limonad_thermobaric_rocket"
+    append "SkillsGranted" "active.limonad_beehive_round"
+    append "SkillsGranted" "active.limonad_tandem_heat_rocket"
     append "SkillsGranted" "active.limonad_switch_ammo"
 }
 
-// The launcher's fire, with the team's own ammunition and skill icon: five rockets where the
-// L31 MAAL carries three. A clone, so vanilla's launchers keep theirs.
+// The launcher's fire, the HEAT Rocket, with the team's own ammunition and skill icon: five rockets
+// where the L31 MAAL carries three, at the 50 AP every one of the team's fires costs. A clone, so
+// vanilla's launchers keep theirs.
 clone "SkillTemplate" from="active.launch_rocket" id="active.limonad_launch_rocket" {
+    set "Title" {
+        set "m_DefaultTranslation" "HEAT Rocket"
+    }
+    set "ActionPointCost" 50
     set "Icon" asset="weapon/limonad/SkillIcon"
     set "IconDisabled" asset="weapon/limonad/SkillIconDisabled"
     set "Uses" 5
