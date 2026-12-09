@@ -53,3 +53,579 @@ clone "SkillTemplate" from="passive.ammo_hollow_points" id="passive.fabric_stand
         }
     }
 }
+
+// Team Fabric's Load Out boxes. A box goes in the team's special-weapon slot, so its SlotType is
+// InfantrySpecial and it grants no skill of its own. The fire skill it loads and the uses each copy
+// adds are in AmmoLoadout.Boxes. Each icon is GFL2's ammo in front of a case, the Basic, Standard or
+// Elite ammo by the box's tier, with the skill it loads in the lower left.
+// Box I loads the team's own fire, the HE Round (active.fabric_launch_mortar_frag in fabric.kdl).
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabric_he_round" {
+    set "Title" {
+        set "m_DefaultTranslation" "HE Round Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "HE Round"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Basic high-explosive mortar rounds. Cheap, plentiful and reliable, they burst into shrapnel on impact.
+
+            <style="Highlight">+5 HE Round uses
+
+            • Goes in Team Fabric's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="fabric/items/he_round"
+    set "IconEquipment" asset="fabric/items/he_round"
+    set "IconEquipmentDisabled" asset="fabric/items/he_round_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_fabric"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabric_white_phosphorus_round" {
+    set "Title" {
+        set "m_DefaultTranslation" "White Phosphorus Round Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "WP Round"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Standard mortar rounds packed with white phosphorus. The burst blankets the area in a burning white smoke that blinds and sets alight everyone caught inside.
+
+            <style="Highlight">+3 White Phosphorus Round uses
+
+            • Goes in Team Fabric's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="fabric/items/white_phosphorus_round"
+    set "IconEquipment" asset="fabric/items/white_phosphorus_round"
+    set "IconEquipmentDisabled" asset="fabric/items/white_phosphorus_round_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_fabric"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabric_guided_mortar_round" {
+    set "Title" {
+        set "m_DefaultTranslation" "Guided Mortar Round Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Guided Round"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Standard mortar rounds fitted with a guidance kit. They home in on a designated target from far beyond the mortar's usual reach and strike it without fail.
+
+            <style="Highlight">+3 Guided Mortar Round uses
+
+            • Goes in Team Fabric's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="fabric/items/guided_mortar_round"
+    set "IconEquipment" asset="fabric/items/guided_mortar_round"
+    set "IconEquipmentDisabled" asset="fabric/items/guided_mortar_round_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_fabric"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabric_nl_idfm_round" {
+    set "Title" {
+        set "m_DefaultTranslation" "NL-IDFM Round Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "NL-IDFM Round"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Elite non-lethal indirect-fire munitions. Each round bursts high over the target area and scatters a cluster of flashbang submunitions across it.
+
+            <style="Highlight">+2 NL-IDFM Round uses
+
+            • Goes in Team Fabric's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="fabric/items/nl_idfm_round"
+    set "IconEquipment" asset="fabric/items/nl_idfm_round"
+    set "IconEquipmentDisabled" asset="fabric/items/nl_idfm_round_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_fabric"
+    clear "SkillsGranted"
+}
+
+// The fire skills boxes II to IV load. None has uses of its own, so every use comes from the
+// boxes loaded (AmmoSwapSystem). Each fires on the team's Fire clip, the shell leaving at frame 36
+// as the HE Round's does (active.fabric_launch_mortar_frag). Every ImpactOnSurface entry stays in
+// place, cloned or overridden by index, because the preloader indexes all 14.
+// White Phosphorus Round: vanilla's mortar smoke shell, which already covers a 3x3 square
+// (its AOETiles), firing from the mortar's muzzle. Every tile of the square gets a White
+// Phosphorus tile, and every unit under the burst starts Burning.
+clone "SkillTemplate" from="active.launch_mortar_smoke" id="active.fabric_white_phosphorus_round" {
+    set "Title" {
+        set "m_DefaultTranslation" "White Phosphorus Round"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a white phosphorus shell that fills a 3x3 area with burning smoke for 2 rounds. Units under the burst are set alight, and the smoke blocks line of sight and keeps everyone inside it <link=\"wmgfl_burn\">Burning</link>."
+    }
+    set "Icon" asset="fabric/skills/white_phosphorus_round"
+    set "IconDisabled" asset="fabric/skills/white_phosphorus_round_disabled"
+    append "Tags" "incendiary"
+    // The aim line is drawn only for an attack, and as the mortar's arc only for a skill tagged
+    // to ignore cover. The smoke shell is neither. The round always lands where it is aimed.
+    append "Tags" "ignores_cover"
+    set "IsAttack" #true
+    set "IsAlwaysHitting" #true
+    set "Uses" 0
+    set "DelayAfterAnimationTrigger" 0.57
+    set "IsWeaponSetupRequired" #true
+    // The smoke shell is thrown from the hand. The team's shell leaves the mortar's muzzle.
+    set "MuzzleType" enum="MuzzleType" "Muzzle"
+    set "IsAttachingMuzzleToTransform" #true
+    // The frag shell's flight, so the round leaves the tube as a trailing mortar shell.
+    set "ProjectileData" {
+        set "Prefab" asset="lf_mortar_projectile"
+        set "KeepAliveDuration" 1.0
+        set "MaxTravelHeightMult" 2.0
+        set "IsAlignedWithArc" #true
+        set "DistToHeightMult" 1.15
+    }
+    // The smoke shell's own SpawnTileEffect, its falloff off so every tile of the square burns.
+    set "EventHandlers" index=0 {
+        set "EffectToSpawn" "tile_effect.fabric_white_phosphorus"
+        set "ChanceAtCenter" 100
+        set "ChancePerTileFromCenter" 0
+    }
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnUse"
+        set "SkillToAdd" "effect.wmgfl_burn"
+    }
+    // The shell the loader holds before dropping it down the tube, as the frag shell has it.
+    append "EventHandlers" type="AttachTemporaryPrefab" {
+        set "Prefab" asset="lf_mortar_projectile_simple"
+        set "AttachmentSlot" enum="VisualAlterationSlot" "Hand_L"
+        set "LocalScale" {
+            set "x" 1.0
+            set "y" 1.0
+            set "z" 1.0
+        }
+    }
+}
+
+// The White Phosphorus tile: vanilla's smoke grenade cloud, which blocks line of sight and gives
+// the smoke's concealment to whoever stands in it, lasting as long as vanilla fire does. The
+// status it gives also sets its bearer Burning. FabricWhitePhosphorusSystem adds vanilla's tile
+// fire to the smoke, so the tile shows both.
+clone "ApplyStatusEffectTileEffect" from="tile_effect.smoke_grenade" id="tile_effect.fabric_white_phosphorus" {
+    set "Title" {
+        set "m_DefaultTranslation" "White Phosphorus"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Burning white phosphorus smoke. It blocks line of sight, and every unit inside it is Burning."
+    }
+    set "HasTimeLimit" #true
+    set "RemoveAfterRounds" 2
+    set "BlockLineOfSight" #true
+    set "ApplySkillToActorsInside" "effect.fabric_white_phosphorus"
+    set "RemoveSkillOnLeavingTile" #true
+}
+
+// Vanilla smoke's concealment, with Burning on its bearer when it is added and again at each
+// round's start, so a unit stays alight for as long as it stays in the smoke. Burning does not
+// stack (IsStacking off), so adding it to a unit already Burning changes nothing.
+clone "SkillTemplate" from="effect.smoke" id="effect.fabric_white_phosphorus" {
+    set "Title" {
+        set "m_DefaultTranslation" "White Phosphorus"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "<link=\"concealment\">Concealment</link> +$1, <link=\"accuracy\">Accuracy</link> -$2%, <link=\"suppression\">Suppression</link> -$3%, Damage Reduction +$4%, <link=\"defense\">Defense</link> +$5%. <link=\"wmgfl_burn\">Burning</link> while inside."
+    }
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnAdded"
+        set "SkillToAdd" "effect.wmgfl_burn"
+    }
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnRoundStart"
+        set "SkillToAdd" "effect.wmgfl_burn"
+    }
+}
+
+// Guided Mortar Round: the HE Round with the ASGM's indirect fire rules. Like the ATGM's Attack
+// handler (active.tripod_atgm.indirect_fire), its Attack requires the DesignatedTarget flag, which
+// the Target Designator and Designate Target set and Attack.OnVerifyTarget reads, so only a
+// marked unit can be targeted. It always hits the aimed tile, with no scatter, out to 25 tiles.
+clone "SkillTemplate" from="active.launch_medium_mortar_frag" id="active.fabric_guided_mortar_round" {
+    set "Title" {
+        set "m_DefaultTranslation" "Guided Mortar Round"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a guided shell at a marked target with a guaranteed chance to hit and no line of sight needed. Strikes the target's tile alone, with greater armour penetration than the HE Round. Cannot target a unit inside a building."
+    }
+    set "Icon" asset="skill_08"
+    set "IconDisabled" asset="skill_08_inactive"
+    clear "Tags"
+    append "Tags" "minimum_range"
+    append "Tags" "projectile"
+    append "Tags" "special_weapon"
+    append "Tags" "indirect_fire"
+    append "Tags" "ignores_cover"
+    append "Tags" "deploy"
+    append "Tags" "accurate"
+    append "Tags" "armor_piercing"
+    set "Uses" 0
+    set "DelayAfterAnimationTrigger" 0.57
+    set "IsOverridingRanges" #true
+    set "MinRange" 7
+    set "IdealRange" 10
+    set "MaxRange" 25
+    set "AoEType" enum="SkillAoEType" "CenterOnly"
+    set "Scatter" 0
+    set "ScatterChance" 0
+    // On top of the mortar's own 20 penetration and 30 armour damage.
+    set "EventHandlers" index=0 {
+        set "EntityFlagsRequired" enum="EntityFlags" "DesignatedTarget"
+        set "ArmorPenetration" 60.0
+        set "DamageToArmorDurability" 30.0
+    }
+}
+
+// NL-IDFM Round: vanilla's cluster strike, fired by the mortar. The mortar fires one shell, which
+// bursts over the target (AirburstRounds), and 14 flashbangs fall from the burst onto random
+// tiles of a disc reaching 3 tiles out from the aimed tile (the round's Disc, which replaces the
+// strike's ring), on the strike's falling grenade, each suppressing and stunning whoever is on
+// its tile. The off-map fields are set back to the mortar's: an active weapon skill on the team's
+// Fire clip, from the muzzle, with the mortar's launch sounds and the flashbang's bursts.
+clone "SkillTemplate" from="offmap.cluster_strike" id="active.fabric_nl_idfm_round" {
+    set "Title" {
+        set "m_DefaultTranslation" "NL-IDFM Round"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a non-lethal shell that bursts over the target area and drops 14 flashbangs across it. Each flashbang deals 200 <link=\"suppression\">Suppression</link> to the units on the tile it lands on and stuns them."
+    }
+    set "Icon" asset="skill_17"
+    set "IconDisabled" asset="skill_17_inactive"
+    set "Type" enum="SkillType" "Active"
+    clear "Tags"
+    append "Tags" "minimum_range"
+    append "Tags" "special_weapon"
+    append "Tags" "indirect_fire"
+    append "Tags" "ignores_cover"
+    append "Tags" "deploy"
+    append "Tags" "area_of_effect"
+    append "Tags" "disabling"
+    set "Order" enum="SkillOrder" "OffensiveSpecial2"
+    set "ActionPointCost" 40
+    set "IsLimitedUses" #true
+    set "Uses" 0
+    set "HideApCosts" #false
+    set "ExecutingElement" enum="ExecutingElementType" "SpecialOnly"
+    set "AnimationType" enum="AnimationType" "ShootSingle"
+    set "AimingType" enum="AimingType" "Aiming"
+    set "KeepSelectedIfStillUsable" #false
+    set "IsDeploymentRequired" #true
+    set "IsWeaponSetupRequired" #true
+    set "IsOverridingRanges" #false
+    set "DelayAfterAnimationTrigger" 0.57
+    // The 14 flashbangs are all made while the shell is still climbing, as the strike makes its
+    // bombs, so they leave the burst together (AirburstSystem holds each one until then).
+    set "Repetitions" 14
+    set "RepetitionDelay" 0.01
+    set "MuzzleType" enum="MuzzleType" "Muzzle"
+    set "MuzzleEffect" asset="muzzle_flash_MMG_single"
+    set "IsSpawningMuzzleForEachRepetition" #false
+    set "IsAttachingMuzzleToTransform" #true
+    // The grenades start at the burst rather than off the map, and the burst is the XGr-20
+    // airburst grenade's.
+    set "ProjectileData" {
+        set "OffmapOrigin" enum="OffmapOrigin" "None"
+    }
+    set "DefaultImpactEffect" asset="impact_airburst_01"
+    set "CameraEffectOnFire" enum="CameraEffectType" "None"
+    set "RecoilStrength" 0.5
+    set "HitStrength" 0.4
+    set "CameraEffectOnImpact" enum="CameraEffectType" "None"
+    set "CameraEffectOnPlayerHit" enum="CameraEffectType" "None"
+    set "IsTriggeringHeavyDamagedReceivedEffect" #false
+    set "SoundOnMalfunction" {
+        set "bankId" 0
+        set "itemId" 0
+    }
+    // The strike's flyover gives way to the mortar's two launch sounds, played as the shell leaves.
+    clear "SoundsOnUse"
+    clear "SoundsOnAttackPerElement"
+    append "SoundsOnAttackPerElement" {
+        set "bankId" 7
+        set "itemId" 947761272
+    }
+    append "SoundsOnAttackPerElement" {
+        set "bankId" 7
+        set "itemId" 1829127270
+    }
+    set "IsSoundOnAttackPerElementPlayingAfterAnimationDelay" #true
+    // The flashbang's bursts by surface, as active.throw_flashbang has them.
+    set "ImpactOnSurface" index=0 {
+        set "ImpactEffect" asset="explosion_grenade_sand_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" 4
+            set "itemId" 1447202770
+        }
+    }
+    set "ImpactOnSurface" index=1 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_sand_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    set "ImpactOnSurface" index=2 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_sand_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    set "ImpactOnSurface" index=3 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_earth_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    set "ImpactOnSurface" index=4 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_snow_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    set "ImpactOnSurface" index=5 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=6 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_sand_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    set "ImpactOnSurface" index=7 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_sand_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    set "ImpactOnSurface" index=8 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_earth_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    set "ImpactOnSurface" index=9 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_earth_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    set "ImpactOnSurface" index=10 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=11 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_earth_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    set "ImpactOnSurface" index=12 {
+        set "ImpactEffect" asset="explosion_grenade_sand_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" 4
+            set "itemId" 1447202770
+        }
+    }
+    set "ImpactOnSurface" index=13 {
+        set "ImpactEffect" asset="explosion_flashbang_grenade_earth_01"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnRicochet" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+        set "SoundOnImpact" {
+            set "bankId" -1583282670
+            set "itemId" 2127103044
+        }
+    }
+    // Each flashbang's landing is a hit on its tile: the strike's own Attack, with its damage taken
+    // out and its suppression raised to 200, and the thrown flashbang's stun, which applies only on
+    // a hit. Machines are immune to the stun, as they are to the thrown flashbang. The strike's
+    // SpawnTileEffect, which leaves mines, goes. The mortar adds its own damage, penetration and
+    // armour damage to every hit its skills make, so the multipliers are zeroed as well.
+    remove "EventHandlers" index=1
+    set "EventHandlers" index=0 {
+        set "Damage" 0.0
+        set "DamageMult" 0.0
+        set "ArmorPenetration" 0.0
+        set "ArmorPenetrationMult" 0.0
+        set "DamageToArmorDurability" 0.0
+        set "DamageToArmorDurabilityMult" 0.0
+        set "Suppression" 200.0
+        set "DestroyHalfCover" enum="HalfCoverClass" "None"
+    }
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnUse"
+        set "SkillToAdd" "effect.stunned"
+        set "OnlyApplyOnHit" #true
+        append "TargetCannotHaveOneOfTheseTags" "machine"
+    }
+    // The shell the loader holds before dropping it down the tube, as the frag shell has it.
+    append "EventHandlers" type="AttachTemporaryPrefab" {
+        set "Prefab" asset="lf_mortar_projectile_simple"
+        set "AttachmentSlot" enum="VisualAlterationSlot" "Hand_L"
+        set "LocalScale" {
+            set "x" 1.0
+            set "y" 1.0
+            set "z" 1.0
+        }
+    }
+}
+
+// Switch Ammo, which opens the panel that changes the fire skill the weapon shows
+// (AmmoSwapSystem). It is never used: the selection of it is caught before vanilla's, so its
+// handlers are cleared and only its AP cost is read, when an ammo is chosen. A clone of the
+// rocket organ's reload, which is already untargeted.
+clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.fabric_switch_ammo" {
+    set "Title" {
+        set "m_DefaultTranslation" "Switch Ammo"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Choose which loaded ammo the mortar fires."
+    }
+    set "Icon" asset="fabric/items/standard_mortar_ammo"
+    set "IconDisabled" asset="fabric/items/standard_mortar_ammo_disabled"
+    set "ActionPointCost" 10
+    set "IsLimitedUses" #false
+    clear "Tags"
+    clear "EventHandlers"
+}

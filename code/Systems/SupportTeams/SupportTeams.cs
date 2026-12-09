@@ -40,6 +40,12 @@ public static class SupportTeams
         public string BodyAsset => Name + "/default/main";
         // The squad type row's icon: the team's skill icon in black and white.
         public string TypeIconAsset => Name + "__unit_type";
+        // A team with a Load Out of ammo boxes in its special-weapon slot (AmmoLoadout) names its
+        // base fire here, the fire skill its weapon shows when no other ammo is chosen. Its
+        // weapon also grants active.<name>_switch_ammo, which opens the panel that changes it.
+        public string AmmoBaseFire { get; init; }
+        public bool HasAmmoLoadout => AmmoBaseFire != null;
+        public string SwitchAmmoId => "active." + Name + "_switch_ammo";
         // The team's own weapon and outfit, which it is hired with and never parts with.
         public string WeaponId => "weapon." + Name;
         public string ArmorId => "armor." + Name + "_default";
@@ -111,18 +117,27 @@ public static class SupportTeams
         new("ATG01", "limonad",
             new Member("ATG01_MemberA", "Tarkhun"),
             new Member("ATG01_MemberC", "Citro"),
-            new Member("ATG01_MemberB", "Bakhmaro")),
+            new Member("ATG01_MemberB", "Bakhmaro"))
+        {
+            AmmoBaseFire = "active.limonad_launch_rocket",
+        },
         // Chiffon spots with the flag and binoculars, Cashmere loads the round, and Taffeta
         // carries and fires the mortar.
         new("MTR01", "fabric",
             new Member("MTR01_MemberC", "Chiffon"),
             new Member("MTR01_MemberB", "Cashmere"),
-            new Member("MTR01_MemberA", "Taffeta")),
+            new Member("MTR01_MemberA", "Taffeta"))
+        {
+            AmmoBaseFire = "active.fabric_launch_mortar_frag",
+        },
         new("AGL01", "porcelain",
             new RifleMember("AGL01_MemberC", "porcelain_ClukaySR01_WL", "active.porcelain_rifle_suppressive_fire"),
             new Member("AGL01_MemberA", "Celadon"),
             new Member("AGL01_MemberC", "Blanc"),
-            new Member("AGL01_MemberB", "Sancai")),
+            new Member("AGL01_MemberB", "Sancai"))
+        {
+            AmmoBaseFire = "active.porcelain_launch_frag_grenade_salvo",
+        },
     };
 
     private static readonly Dictionary<string, Team> BySquadId = new(StringComparer.Ordinal);

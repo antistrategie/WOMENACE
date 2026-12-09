@@ -81,9 +81,17 @@ clone "WeaponTemplate" from="specialweapon.tripod_auto_grenade_launcher" id="wea
     set "IconSkillBarDisabled" asset="weapon/porcelain/IconSkillBarDisabled"
     append "OnlyEquipableBy" "wmgfl_team_porcelain"
     append "Tags" "jy_no_sell"
-    // The fire skill is the team's own clone. The deploy skill and the encumbrance stay as the
-    // K-GMW has them.
-    set "SkillsGranted" index=0 "active.porcelain_launch_frag_grenade_salvo"
+    // The fire skills come first, the base salvo and then each one a Load Out box loads, so the
+    // one AmmoSwapSystem shows takes the weapon's first button. The deploy skill and the
+    // encumbrance stay as the K-GMW has them, and Switch Ammo comes last.
+    clear "SkillsGranted"
+    append "SkillsGranted" "active.porcelain_launch_frag_grenade_salvo"
+    append "SkillsGranted" "active.porcelain_test_ammo_1"
+    append "SkillsGranted" "active.porcelain_test_ammo_2"
+    append "SkillsGranted" "active.porcelain_test_ammo_3"
+    append "SkillsGranted" "active.infantry_deploy_heavy_weapon"
+    append "SkillsGranted" "passive.encumbered"
+    append "SkillsGranted" "active.porcelain_switch_ammo"
 }
 
 // The grenade salvo, with the team's own skill icon and burst timing matched to its Fire clip.
@@ -105,7 +113,8 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.porcelain" {
     append "Tags" "wmgfl_team_porcelain"
     append "Tags" "jy_armor_restricted"
     append "Tags" "jy_weapon_restricted"
-    append "Tags" "jy_special_restricted"
+    // No jy_special_restricted: the special-weapon slot is the team's Load Out, and its list
+    // keeps only the team's ammo boxes (SupportTeamEquipSystem).
     append "Tags" "jy_vehicle_restricted"
 
     set "OverrideAnimatorController" #null

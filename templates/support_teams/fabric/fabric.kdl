@@ -80,14 +80,26 @@ clone "WeaponTemplate" from="specialweapon.tripod_medium_mortar_80mm" id="weapon
     set "IconSkillBarDisabled" asset="weapon/fabric/IconSkillBarDisabled"
     append "OnlyEquipableBy" "wmgfl_team_fabric"
     append "Tags" "jy_no_sell"
-    // The fire skill is the team's own clone. The deploy skill and the encumbrance stay as the
-    // M8 has them.
-    set "SkillsGranted" index=0 "active.fabric_launch_mortar_frag"
+    // The fire skills come first, the team's own frag shell and then each one a Load Out box
+    // loads, so the one AmmoSwapSystem shows takes the weapon's first button. The deploy skill
+    // and the encumbrance stay as the M8 has them, and Switch Ammo comes last.
+    clear "SkillsGranted"
+    append "SkillsGranted" "active.fabric_launch_mortar_frag"
+    append "SkillsGranted" "active.fabric_white_phosphorus_round"
+    append "SkillsGranted" "active.fabric_guided_mortar_round"
+    append "SkillsGranted" "active.fabric_nl_idfm_round"
+    append "SkillsGranted" "active.infantry_deploy_heavy_weapon"
+    append "SkillsGranted" "passive.encumbered"
+    append "SkillsGranted" "active.fabric_switch_ammo"
 }
 
-// The mortar's frag shell, with the team's own uses and skill icon. A clone, so vanilla's M8
-// keeps its own. Every ImpactOnSurface entry stays as cloned (the preloader indexes all 14).
+// The HE Round, the mortar's frag shell with the team's own uses and skill icon. It is the team's
+// base fire, which Load Out box I adds uses to. A clone, so vanilla's M8 keeps its own. Every
+// ImpactOnSurface entry stays as cloned (the preloader indexes all 14).
 clone "SkillTemplate" from="active.launch_medium_mortar_frag" id="active.fabric_launch_mortar_frag" {
+    set "Title" {
+        set "m_DefaultTranslation" "HE Round"
+    }
     set "Icon" asset="weapon/fabric/SkillIcon"
     set "IconDisabled" asset="weapon/fabric/SkillIconDisabled"
     set "Uses" 10
@@ -101,7 +113,8 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.fabric" {
     append "Tags" "wmgfl_team_fabric"
     append "Tags" "jy_armor_restricted"
     append "Tags" "jy_weapon_restricted"
-    append "Tags" "jy_special_restricted"
+    // No jy_special_restricted: the special-weapon slot is the team's Load Out, and its list
+    // keeps only the team's ammo boxes (SupportTeamEquipSystem).
     append "Tags" "jy_vehicle_restricted"
 
     set "OverrideAnimatorController" #null

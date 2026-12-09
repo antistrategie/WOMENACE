@@ -78,7 +78,14 @@ clone "WeaponTemplate" from="specialweapon.rmc_rocket_launcher_tier2_L31" id="we
     set "IconSkillBarDisabled" asset="weapon/limonad/IconSkillBarDisabled"
     append "OnlyEquipableBy" "wmgfl_team_limonad"
     append "Tags" "jy_no_sell"
-    set "SkillsGranted" index=0 "active.limonad_launch_rocket"
+    // The fire skills come first, the base rocket and then each one a Load Out box loads, so the
+    // one AmmoSwapSystem shows takes the weapon's first button. Switch Ammo comes last.
+    clear "SkillsGranted"
+    append "SkillsGranted" "active.limonad_launch_rocket"
+    append "SkillsGranted" "active.limonad_test_ammo_1"
+    append "SkillsGranted" "active.limonad_test_ammo_2"
+    append "SkillsGranted" "active.limonad_test_ammo_3"
+    append "SkillsGranted" "active.limonad_switch_ammo"
 }
 
 // The launcher's fire, with the team's own ammunition and skill icon: five rockets where the
@@ -93,7 +100,8 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.limonad" {
     append "Tags" "wmgfl_team_limonad"
     append "Tags" "jy_armor_restricted"
     append "Tags" "jy_weapon_restricted"
-    append "Tags" "jy_special_restricted"
+    // No jy_special_restricted: the special-weapon slot is the team's Load Out, and its list
+    // keeps only the team's ammo boxes (SupportTeamEquipSystem).
     append "Tags" "jy_vehicle_restricted"
 
     set "OverrideAnimatorController" #null

@@ -1,5 +1,5 @@
 clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_standard_rpg_ammo" {
-    // GFL2's Standard RPG Ammo (Support_Ammo_ATG_01_2, the middle of Basic, Standard and Elite),
+    // GFL2's Standard RPG Ammo (Support_Ammo_LCH_01_2, the middle of Basic, Standard and Elite),
     // for Team Limonad alone: OnlyEquipableBy names the team's tag, which keeps it out of every
     // other leader's list and lets the team's own list keep it (SupportTeamEquipSystem). It stays
     // an ammo accessory, so it takes the place of any other.
@@ -52,4 +52,176 @@ clone "SkillTemplate" from="passive.ammo_hollow_points" id="passive.limonad_stan
             set "AmountMult" 1.2
         }
     }
+}
+
+// Test ammo boxes for Team Limonad's Load Out, four kinds that stand in for GFL2's special
+// ammo while the system is tried out. A box goes in the team's special-weapon slot, so its
+// SlotType is InfantrySpecial and it grants no skill of its own. The fire skill it loads and the
+// uses each copy adds are in AmmoLoadout.Boxes.
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_test_ammo_base" {
+    set "Title" {
+        set "m_DefaultTranslation" "Test Ammo Box (Base)"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Test Base"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            A test box of rockets for the team's own fire.
+
+            <style="Highlight">+5 Launch Rocket uses
+
+            • Goes in Team Limonad's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="limonad/items/standard_rpg_ammo"
+    set "IconEquipment" asset="limonad/items/standard_rpg_ammo"
+    set "IconEquipmentDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_limonad"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_test_ammo_1" {
+    set "Title" {
+        set "m_DefaultTranslation" "Test Ammo Box 1"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Test Ammo 1"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            A test box of special rockets.
+
+            <style="Highlight">+4 Test Ammo 1 uses
+
+            • Goes in Team Limonad's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="limonad/items/standard_rpg_ammo"
+    set "IconEquipment" asset="limonad/items/standard_rpg_ammo"
+    set "IconEquipmentDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_limonad"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_test_ammo_2" {
+    set "Title" {
+        set "m_DefaultTranslation" "Test Ammo Box 2"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Test Ammo 2"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            A test box of special rockets.
+
+            <style="Highlight">+3 Test Ammo 2 uses
+
+            • Goes in Team Limonad's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="limonad/items/standard_rpg_ammo"
+    set "IconEquipment" asset="limonad/items/standard_rpg_ammo"
+    set "IconEquipmentDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_limonad"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_test_ammo_3" {
+    set "Title" {
+        set "m_DefaultTranslation" "Test Ammo Box 3"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Test Ammo 3"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            A test box of special rockets.
+
+            <style="Highlight">+2 Test Ammo 3 uses
+
+            • Goes in Team Limonad's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="limonad/items/standard_rpg_ammo"
+    set "IconEquipment" asset="limonad/items/standard_rpg_ammo"
+    set "IconEquipmentDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_limonad"
+    clear "SkillsGranted"
+}
+
+// The test fire skills a box loads: the team's rocket under another name, with no uses of
+// its own, so every use comes from the boxes loaded. Each is a fresh clone of the vanilla fire
+// with the team's skill icon (active.limonad_launch_rocket), and every ImpactOnSurface entry
+// stays as cloned.
+
+clone "SkillTemplate" from="active.launch_rocket" id="active.limonad_test_ammo_1" {
+    set "Title" {
+        set "m_DefaultTranslation" "Test Ammo 1"
+    }
+    set "Icon" asset="weapon/limonad/SkillIcon"
+    set "IconDisabled" asset="weapon/limonad/SkillIconDisabled"
+    set "Uses" 0
+}
+
+clone "SkillTemplate" from="active.launch_rocket" id="active.limonad_test_ammo_2" {
+    set "Title" {
+        set "m_DefaultTranslation" "Test Ammo 2"
+    }
+    set "Icon" asset="weapon/limonad/SkillIcon"
+    set "IconDisabled" asset="weapon/limonad/SkillIconDisabled"
+    set "Uses" 0
+}
+
+clone "SkillTemplate" from="active.launch_rocket" id="active.limonad_test_ammo_3" {
+    set "Title" {
+        set "m_DefaultTranslation" "Test Ammo 3"
+    }
+    set "Icon" asset="weapon/limonad/SkillIcon"
+    set "IconDisabled" asset="weapon/limonad/SkillIconDisabled"
+    set "Uses" 0
+}
+
+// Switch Ammo, which opens the panel that changes the fire skill the weapon shows
+// (AmmoSwapSystem). It is never used: the selection of it is caught before vanilla's, so its
+// handlers are cleared and only its AP cost is read, when an ammo is chosen. A clone of the
+// rocket organ's reload, which is already untargeted.
+clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.limonad_switch_ammo" {
+    set "Title" {
+        set "m_DefaultTranslation" "Switch Ammo"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Choose which loaded ammo the launcher fires."
+    }
+    set "Icon" asset="limonad/items/standard_rpg_ammo"
+    set "IconDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    set "ActionPointCost" 10
+    set "IsLimitedUses" #false
+    clear "Tags"
+    clear "EventHandlers"
 }

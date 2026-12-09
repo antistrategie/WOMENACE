@@ -1,0 +1,284 @@
+using AccessTools = HarmonyLib.AccessTools;
+using HarmonyMethod = HarmonyLib.HarmonyMethod;
+using HarmonyPatcher = HarmonyLib.Harmony;
+using Il2CppInterop.Runtime.InteropTypes;
+using Il2CppMenace.Tactical;
+using Il2CppMenace.Tactical.Skills;
+using Jiangyu.Game.Audio;
+using Jiangyu.Sdk;
+
+namespace WOMENACE.Code;
+
+// The ammo a support team fires in a mission, from the boxes in its Load Out (AmmoLoadout).
+//
+// The team's weapon grants every fire skill it can load, its base fire and Switch Ammo. The bar
+// gives a weapon three buttons and skips any skill whose IsHidden is true without using one up
+// (BaseSkillBarItemSlot.SetItem), and IsHidden is asked afresh on every redraw. So one fire skill
+// shows at a time, the one chosen, and a hidden skill keeps its own uses for when it is chosen
+// again. The weapon slot holds the chosen fire, Set Up Heavy Weapon and Switch Ammo.
+//
+// - Uses: Skill.OnMissionStarted (0x712020) resets max and current uses from the template, and a
+//   postfix then adds each loaded box's uses to the fire skill it loads.
+// - Switch Ammo: TacticalState.TrySelectSkill is where a click and a hotkey on a skill both go.
+//   For Switch Ammo it opens the panel (AmmoSwitchPanel) and selects nothing. Choosing an ammo
+//   costs the switch skill's AP and redraws the bar.
+//
+// The choice lasts for the mission. A mission loaded from a save starts back on the base fire.
+public sealed class AmmoSwapSystem : JiangyuSystem
+{
+    internal static AmmoSwapSystem Instance;
+    private HarmonyPatcher _harmony;
+
+    private enum Kind { None, Base, Fire, Switch }
+
+    private readonly record struct Role(Kind Kind, SupportTeams.Team Team, string Id);
+
+    private static readonly Role NoRole = new(Kind.None, null, null);
+
+    // A team's ammo in one mission: the boxes loaded for each fire skill, the uses they add and
+    // the fire skill chosen.
+    internal sealed class Ammo
+    {
+        public Ammo(SupportTeams.Team team)
+        {
+            Team = team;
+            Selected = team.AmmoBaseFire;
+        }
+
+        public SupportTeams.Team Team { get; }
+        public string Selected { get; set; }
+        // Whether a box loads a fire skill other than the base one, which is what makes a switch
+        // worth offering.
+        public bool HasOtherAmmo { get; private set; }
+
+        private readonly Dictionary<string, int> _boxes = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _bonus = new(StringComparer.Ordinal);
+
+        public int BoxesFor(string fire) => _boxes.TryGetValue(fire, out var n) ? n : 0;
+        public int BonusFor(string fire) => _bonus.TryGetValue(fire, out var n) ? n : 0;
+
+        public void Add(AmmoLoadout.Box box)
+        {
+            _boxes[box.FireSkillId] = BoxesFor(box.FireSkillId) + 1;
+            _bonus[box.FireSkillId] = BonusFor(box.FireSkillId) + box.UsesPerBox;
+            if (box.FireSkillId != Team.AmmoBaseFire)
+                HasOtherAmmo = true;
+        }
+    }
+
+    // Skill template pointer -> its part in a Load Out. IsHidden runs for every skill on every
+    // bar redraw, so each template is judged once. OnTemplatesApplied drops the map.
+    private readonly Dictionary<IntPtr, Role> _roles = new();
+    // Actor pointer -> its ammo this mission. Cleared on every scene change.
+    private readonly Dictionary<IntPtr, Ammo> _actors = new();
+    private readonly AmmoSwitchPanel _panel = new();
+    private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
+
+    public override void OnInit()
+    {
+        Instance = this;
+        AmmoLoadout.Context = Context;
+        // IsHidden sits under every bar redraw, so it is patched directly rather than through the
+        // SDK's boxed PatchInfo.
+        _harmony = new HarmonyPatcher("WOMENACE.AmmoSwapSystem");
+        _harmony.Patch(AccessTools.DeclaredMethod(typeof(Skill), nameof(Skill.IsHidden))
+                ?? throw new MissingMethodException(typeof(Skill).FullName, nameof(Skill.IsHidden)),
+            postfix: new HarmonyMethod(typeof(AmmoSwapSystem), nameof(OnIsHidden)));
+        Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "OnMissionStarted", 0, OnSkillMissionStarted);
+        Context.Patches.Prefix("Il2CppMenace.States.TacticalState", "TrySelectSkill", OnTrySelectSkill);
+        Context.Patches.Postfix("Il2CppMenace.States.TacticalState", "OnActiveActorChanged", _ => _panel.Close());
+        Context.Patches.Prefix("Il2CppMenace.UI.Tactical.SkillBar", "OnBackKeyUp", OnBackKey);
+    }
+
+    public override void OnSceneLoaded(int buildIndex, string sceneName)
+    {
+        _actors.Clear();
+        _panel.Forget();
+    }
+
+    public override void OnTemplatesApplied() => _roles.Clear();
+
+    public override void OnUnload()
+    {
+        try { _harmony?.UnpatchSelf(); }
+        finally
+        {
+            _harmony = null;
+            if (Instance == this)
+                Instance = null;
+        }
+    }
+
+    private Role RoleOf(SkillTemplate template)
+    {
+        if (template == null)
+            return NoRole;
+        if (_roles.TryGetValue(template.Pointer, out var role))
+            return role;
+        role = NoRole;
+        var id = template.GetID();
+        foreach (var team in SupportTeams.All)
+        {
+            if (!team.HasAmmoLoadout || id == null)
+                continue;
+            if (id == team.AmmoBaseFire)
+                role = new Role(Kind.Base, team, id);
+            else if (id == team.SwitchAmmoId)
+                role = new Role(Kind.Switch, team, id);
+            else if (AmmoLoadout.FiresOf(team).Contains(id))
+                role = new Role(Kind.Fire, team, id);
+            if (role.Kind != Kind.None)
+                break;
+        }
+        _roles[template.Pointer] = role;
+        return role;
+    }
+
+    // The actor's ammo, read from the team's Load Out the first time it is asked for in a
+    // mission. It is kept only once the inventory is readable, so an early ask cannot fix the
+    // mission on an empty Load Out.
+    internal Ammo For(Actor actor, SupportTeams.Team team)
+    {
+        if (actor == null || team == null)
+            return null;
+        if (_actors.TryGetValue(actor.Pointer, out var ammo))
+            return ammo;
+        ammo = new Ammo(team);
+        bool readable;
+        try { readable = Jiangyu.Game.Strategy.Inventory.Owned != null; }
+        catch { readable = false; }
+        var slots = AmmoLoadout.LoadoutOrNull(Context, team);
+        for (var i = 0; slots != null && i < slots.Length; i++)
+        {
+            var box = AmmoLoadout.BoxOf(AmmoLoadout.ResolveItem(slots[i]));
+            if (box != null && box.Team == team.Name)
+                ammo.Add(box);
+        }
+        if (readable)
+        {
+            _actors[actor.Pointer] = ammo;
+            Context.Log.Debug($"load out: '{team.Name}' fields {string.Join(", ", AmmoLoadout.FiresOf(team).Select(f => $"{f} x{ammo.BoxesFor(f)} (+{ammo.BonusFor(f)})"))}");
+        }
+        return ammo;
+    }
+
+    private static void OnIsHidden(Skill __instance, ref bool __result)
+    {
+        var self = Instance;
+        if (__result || self == null || __instance == null)
+            return;
+        try
+        {
+            var role = self.RoleOf(__instance.GetTemplate());
+            if (role.Kind == Kind.None)
+                return;
+            // With no actor (a strategy screen), the weapon shows its base fire only.
+            var ammo = self.For(__instance.GetActor(), role.Team);
+            __result = role.Kind switch
+            {
+                Kind.Base => ammo != null && ammo.Selected != role.Id,
+                Kind.Fire => ammo == null || ammo.Selected != role.Id || ammo.BoxesFor(role.Id) == 0,
+                Kind.Switch => ammo == null || !ammo.HasOtherAmmo,
+                _ => false,
+            };
+        }
+        catch (Exception ex) { self.ReportOnce("hide rule", ex); }
+    }
+
+    private void OnSkillMissionStarted(PatchInfo info)
+    {
+        try
+        {
+            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
+            var role = RoleOf(skill?.GetTemplate());
+            if (role.Kind is not (Kind.Base or Kind.Fire))
+                return;
+            var actor = skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor();
+            var ammo = For(actor, role.Team);
+            if (ammo == null)
+            {
+                Context.Log.Warn($"load out: '{role.Id}' started a mission with no actor, so its boxes add no uses");
+                return;
+            }
+            var bonus = ammo.BonusFor(role.Id);
+            if (bonus <= 0)
+                return;
+            skill.SetMaxUses(skill.GetMaxUses() + bonus);
+            skill.SetUses(skill.GetUses() + bonus);
+            Context.Log.Debug($"load out: '{role.Id}' +{bonus} uses from {ammo.BoxesFor(role.Id)} box(es), now {skill.GetUses()}/{skill.GetMaxUses()}");
+        }
+        catch (Exception ex) { ReportOnce("mission-start uses", ex); }
+    }
+
+    private void OnTrySelectSkill(PatchInfo info)
+    {
+        try
+        {
+            var skill = (info.Args is { Count: > 0 } ? info.Args[0] as Il2CppObjectBase : null)?.TryCast<Skill>();
+            var role = RoleOf(skill?.GetTemplate());
+            if (role.Kind != Kind.Switch)
+                return;
+            info.Skip = true;
+            info.Result = false;
+            var actor = skill.GetActor();
+            var ammo = For(actor, role.Team);
+            if (ammo != null)
+                _panel.Toggle(this, actor, skill, ammo);
+        }
+        catch (Exception ex) { ReportOnce("switch select", ex); }
+    }
+
+    // Esc closes the panel before it does anything else.
+    private void OnBackKey(PatchInfo info)
+    {
+        if (!_panel.IsOpen)
+            return;
+        _panel.Close();
+        info.Skip = true;
+        info.Result = true;
+    }
+
+    // Chooses the ammo the actor fires, for the switch skill's AP. Choosing the ammo already
+    // chosen only closes the panel.
+    internal void Select(Actor actor, Skill switchSkill, string fire)
+    {
+        try
+        {
+            var role = RoleOf(switchSkill?.GetTemplate());
+            var ammo = For(actor, role.Team);
+            if (ammo == null)
+                return;
+            if (ammo.Selected == fire)
+            {
+                _panel.Close();
+                return;
+            }
+            var cost = switchSkill.GetActionPointCost();
+            if (actor.GetActionPoints() < cost)
+            {
+                Sound.RightClick();
+                return;
+            }
+            actor.SetActionPoints(actor.GetActionPoints() - cost, false);
+            ammo.Selected = fire;
+            // A fire skill being aimed is the old ammo's, which is hidden now.
+            var state = Il2CppMenace.States.TacticalState.Get();
+            if (RoleOf(state?.GetSelectedSkill()?.GetTemplate()).Kind is Kind.Base or Kind.Fire)
+                state.CancelCurrentAction();
+            Sound.Click();
+            _panel.Close();
+            Bar()?.UpdateSkills();
+            Context.Log.Debug($"load out: '{ammo.Team.Name}' switched to '{fire}' for {cost} AP");
+        }
+        catch (Exception ex) { ReportOnce("switch", ex); }
+    }
+
+    internal static Il2CppMenace.UI.Tactical.SkillBar Bar()
+        => Il2CppMenace.UI.UIManager.Get()?.GetActiveScreen()?.TryCast<Il2CppMenace.UI.UITactical>()?.GetSkillBar();
+
+    internal void ReportOnce(string what, Exception ex)
+    {
+        if (_reported.Add(what))
+            Context.Log.Warn($"load out: {what} failed: {ex.GetType().Name}: {ex.Message}");
+    }
+}
