@@ -206,7 +206,7 @@ public sealed partial class StrategyDiorama
             icon.style.backgroundImage = new StyleBackground(picture);
             row.Add(icon);
         }
-        var level = faction.GetTrustLevel();
+        var level = faction.GetCurrentTrustLevel();
         var (points, span) = LevelProgress(faction, template, level);
         row.Add(RepLevel(level));
         var earned = new TextElement { text = points.ToString(), pickingMode = PickingMode.Ignore };

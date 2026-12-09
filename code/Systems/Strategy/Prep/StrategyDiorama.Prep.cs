@@ -12,7 +12,6 @@ namespace WOMENACE.Code;
 public sealed partial class StrategyDiorama
 {
     private const string PrepClass = "wm-prep";
-    private const string PrepRosterName = "wm-prep-roster";
     private const string PrepChipsName = "wm-prep-chips";
 
     // Vanilla's roster tile with its margin, the roster's width in tiles, and its scrollbar's width.
@@ -70,67 +69,74 @@ public sealed partial class StrategyDiorama
         RefreshPrep(row);
     }
 
-    // Vanilla's roster is a fixed block of tiles two across. Here it is two across and scrolls,
-    // and stands against the squad panel's left side, so the squad picked and what it carries
-    // are side by side.
+    // Vanilla's roster is a scroll view of tiles two across. Here it stands against the squad
+    // panel's left side, so the squad picked and what it carries are side by side.
     private void LayOutPrepRoster(VisualElement row)
     {
-        var tiles = UI.Find(row, UiSelector.Name(VanillaUi.Elements.UnitsContainer));
-        if (tiles == null)
+        var scroll = UI.Find(row, UiSelector.Name(VanillaUi.Elements.PrepRoster));
+        var tiles = scroll != null ? UI.Find(scroll, UiSelector.Name(VanillaUi.Elements.UnitsContainer)) : null;
+        if (tiles == null || scroll.TryCast<ScrollView>() is not { } list)
             return;
         var width = PrepColumns * PrepTile;
         // Under the chips, which run on past the roster to the squad panel.
         var top = SquadsTop + PrepChipHeight + PrepGap;
-
-        var scroll = UI.Find(row, UiSelector.Name(PrepRosterName));
-        if (scroll == null)
+        var bar = list.verticalScrollerVisibility;
+        Inline(scroll, e =>
         {
-            var home = tiles.parent;
-            var putBack = PutBack(tiles);
-            scroll = Scrolling(tiles);
-            scroll.name = PrepRosterName;
-            // The tiles never run wider than the list, so nothing scrolls sideways.
-            if (scroll.TryCast<ScrollView>() is { } view)
-                view.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
-            scroll.style.position = Position.Absolute;
-            row.Insert(row.IndexOf(home), scroll);
-            var made = scroll;
-            _shellUndo.Add(() =>
-            {
-                putBack();
-                made.RemoveFromHierarchy();
-                var s = tiles.style;
-                s.alignSelf = StyleKeyword.Null;
-                s.flexShrink = StyleKeyword.Null;
-                s.width = StyleKeyword.Null;
-                s.height = StyleKeyword.Null;
-                s.flexWrap = StyleKeyword.Null;
-                s.marginTop = StyleKeyword.Null;
-                tiles.pickingMode = PickingMode.Position;
-            });
-        }
-        scroll.style.left = PrepRosterLeft;
-        scroll.style.top = top;
-        scroll.style.width = width + PrepScrollerWidth;
-        scroll.style.height = SquadsBottom - top;
-        tiles.style.width = width;
-        tiles.style.height = StyleKeyword.Auto;
-        tiles.style.flexWrap = Wrap.Wrap;
-        tiles.style.alignSelf = Align.FlexStart;
-        // Vanilla starts its block of tiles below its own header.
-        tiles.style.marginTop = 0;
+            var s = e.style;
+            s.position = Position.Absolute;
+            s.left = PrepRosterLeft;
+            s.top = top;
+            s.width = width + PrepScrollerWidth;
+            s.height = SquadsBottom - top;
+            // Vanilla starts its roster below its own header.
+            s.marginTop = 0;
+            s.marginBottom = 0;
+            e.AddToClassList(SlimScrollClass);
+        }, e =>
+        {
+            var s = e.style;
+            s.position = StyleKeyword.Null;
+            s.left = StyleKeyword.Null;
+            s.top = StyleKeyword.Null;
+            s.width = StyleKeyword.Null;
+            s.height = StyleKeyword.Null;
+            s.marginTop = StyleKeyword.Null;
+            s.marginBottom = StyleKeyword.Null;
+            e.RemoveFromClassList(SlimScrollClass);
+            if (e.TryCast<ScrollView>() is { } view)
+                view.verticalScrollerVisibility = bar;
+        });
+        Inline(tiles, e =>
+        {
+            var s = e.style;
+            s.width = width;
+            s.height = StyleKeyword.Auto;
+            s.flexWrap = Wrap.Wrap;
+            s.alignSelf = Align.FlexStart;
+            s.marginTop = 0;
+        }, e =>
+        {
+            var s = e.style;
+            s.width = StyleKeyword.Null;
+            s.height = StyleKeyword.Null;
+            s.flexWrap = StyleKeyword.Null;
+            s.alignSelf = StyleKeyword.Null;
+            s.marginTop = StyleKeyword.Null;
+        });
 
         // Only the tiles and the scrollbar take the pointer. The rest of the roster's column lies
         // over the map, which a click, a drag or the wheel there reaches. A wheel over the tiles
         // still scrolls the roster, which its tiles pass the event up to.
         // The scroll view's own parts are reached by name: walking its hierarchy goes through a
         // value type the interop boxes, which a collection can free while it is in use.
-        scroll.pickingMode = PickingMode.Ignore;
-        if (scroll.TryCast<ScrollView>() is { } list)
-            foreach (var part in new[] { list.contentViewport?.parent, list.contentViewport, list.contentContainer })
-                if (part != null)
-                    part.pickingMode = PickingMode.Ignore;
-        tiles.pickingMode = PickingMode.Ignore;
+        foreach (var part in new[] { scroll, list.contentViewport?.parent, list.contentViewport, list.contentContainer, tiles })
+        {
+            if (part == null)
+                continue;
+            var picking = part.pickingMode;
+            Inline(part, e => e.pickingMode = PickingMode.Ignore, e => e.pickingMode = picking);
+        }
     }
 
     // The roster's left edge: its tiles and scrollbar end a gap short of the squad panel.
@@ -544,7 +550,7 @@ public sealed partial class StrategyDiorama
         try
         {
             // The roster's scrollbar shows only while there is more roster than fits.
-            if (UI.Find(row, UiSelector.Name(PrepRosterName))?.TryCast<ScrollView>() is { } roster)
+            if (UI.Find(row, UiSelector.Name(VanillaUi.Elements.PrepRoster))?.TryCast<ScrollView>() is { } roster)
             {
                 var more = roster.contentContainer.layout.height > roster.contentViewport.layout.height + 1f;
                 var bar = more ? ScrollerVisibility.Auto : ScrollerVisibility.Hidden;

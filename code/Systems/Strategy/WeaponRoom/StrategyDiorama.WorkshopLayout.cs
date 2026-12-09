@@ -56,6 +56,11 @@ public sealed partial class StrategyDiorama
             s.top = 0;
             s.right = 0;
             s.bottom = 0;
+            // Vanilla places the holder by its margins.
+            s.marginLeft = 0;
+            s.marginTop = 0;
+            s.marginRight = 0;
+            s.marginBottom = 0;
             s.display = calibrating ? DisplayStyle.None : DisplayStyle.Flex;
         }, e =>
         {
@@ -65,6 +70,10 @@ public sealed partial class StrategyDiorama
             s.top = StyleKeyword.Null;
             s.right = StyleKeyword.Null;
             s.bottom = StyleKeyword.Null;
+            s.marginLeft = StyleKeyword.Null;
+            s.marginTop = StyleKeyword.Null;
+            s.marginRight = StyleKeyword.Null;
+            s.marginBottom = StyleKeyword.Null;
             s.display = StyleKeyword.Null;
         });
         var tall = SquadsBottom - SquadsTop;

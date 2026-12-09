@@ -22,7 +22,6 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.papasha" {
 
 clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.papasha_foot" {
     set "FactionBackground" asset="factions/background_pol03_1180x1040"
-    set "BigBackground" asset="factions/background_pol03_972x906"
     set "SlotFactionBackground" asset="factions/background_pol03_162x162"
     set "InfantryUnitTemplate" "player_squad.papasha"
     set "SpeakerTemplate" "wmgfl_papasha_speaker"
@@ -61,7 +60,8 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.papasha_fo
     set "BadgeUnitWindow" asset="papasha/badge_unit_window"
     set "BadgeMini" asset="papasha/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_papasha_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_002"
     }

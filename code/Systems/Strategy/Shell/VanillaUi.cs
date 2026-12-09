@@ -46,18 +46,31 @@ internal static class VanillaUi
         // Home screen panels.
         internal const string MissionWindow = "MissionWindow";
         internal const string MissionPois = "MissionPois";
-        // The selected mission window's two parts.
+        // The board's holder, and the selected mission window's.
+        internal const string MissionBoard = "MissionPoisContainer";
+        internal const string MissionDetails = "MissionDetailsWindow";
+        // The selected mission window's two parts, and the gold edges drawn round it.
         internal const string MissionWindowHeader = "Header";
         internal const string MissionWindowBody = "MainPanel";
+        internal static readonly string[] MissionWindowEdges = { "LeftBorder", "TopBorder", "RightBorder" };
         internal const string SelectedMissionCategory = "SelectedMissionCategory";
-        // The operation strip's displays, by type, the progress display first, and their captions.
-        internal static readonly string[] OperationDisplays = { "OperationProgressDisplay", "FactionPlanetDisplay", "LightConditionDisplay", "ActiveAssetsDisplay" };
+        // The operation's displays, by type, in the order the shell stands them, and their captions.
+        internal static readonly string[] OperationDisplays = { "FactionPlanetDisplay", "OperationProgressDisplay", "LightConditionDisplay", "ActiveAssetsDisplay" };
         internal const string OperationPlanetDisplay = "FactionPlanetDisplay";
-        internal const string LightConditionIcons = "LightConditions";
         internal const string OperationFactionIcon = "FactionIcon";
+        // The planet's biome tags, the light the mission is in, and the mission pips beside the progress.
+        internal const string OperationPlanetTags = "TagsContainer";
+        internal const string CurrentLightCondition = "CurrentLightConditionLabel";
+        internal const string OperationIdealMissions = "IdealMissions";
+        // The light icons' strip, inside the bordered row the condition's pointer moves along.
+        internal const string LightConditionStrip = "LightConditions";
+        // A small labelled tag, as the planet's biomes and the mission's light and weather are shown.
+        internal const string Tag = "GenericTag";
+        // A label with this class is sized by vanilla to the space it has.
+        internal const string AutoSizeClass = "text-auto-size";
         // A plain row inside a vanilla display.
         internal const string Row = "Row";
-        internal static readonly string[] OperationCaptions = { "OperationProgressLabel", "LightConditionLabel" };
+        internal static readonly string[] OperationCaptions = { "Title", "LightConditionLabel" };
         // The operation strip's progress bar.
         internal const string OperationProgressBar = "ProgressBar";
         // A mission's marker on that board, by type.
@@ -82,8 +95,7 @@ internal static class VanillaUi
         // The tab bar's outer box and a resource display's amount.
         internal const string TabBarContainer = "Container";
         internal const string ResourceAmount = "Amount";
-        // Home screen panels and the buttons and labels the bottom bar's actions press and read.
-        internal const string TopRightCorner = "TopRightCorner";
+        // The buttons and labels the bottom bar's actions press and read.
         internal const string PlanMissionButton = "PlanMissionButton";
         internal const string AbortButton = "AbortButton";
         internal const string MissionName = "MissionName";
@@ -146,6 +158,8 @@ internal static class VanillaUi
         internal const string PrepObjectiveMark = "Icon";
         internal const string PrepUnitSlot = "MissionPrepUnitSelectSlot";
         internal const string PrepSelectedColumn = "SelectedUnitColumn";
+        // The roster's scroll view, round its tiles (UnitsContainer).
+        internal const string PrepRoster = "UnitScrollView";
         internal const string PrepAbilitiesPanel = "OffmapAbilitiesPanel";
         internal const string PrepAbilities = "OffmapAbilities";
         internal const string PrepAbilityUses = "UsesLabel";

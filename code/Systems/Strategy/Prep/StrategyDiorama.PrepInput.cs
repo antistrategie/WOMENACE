@@ -199,7 +199,7 @@ public sealed partial class StrategyDiorama
     }
 
     // The panels that may lie over a part of the map's place on screen.
-    private static readonly string[] PrepPanels = { VanillaUi.Elements.PrepSelectedColumn, PrepRosterName, PrepChipsName };
+    private static readonly string[] PrepPanels = { VanillaUi.Elements.PrepSelectedColumn, VanillaUi.Elements.PrepRoster, PrepChipsName };
 
     // Whether the pointer is over the map's part of the screen: the room, vanilla's unseen map
     // under it, or anything else there that is not one of the panels. The tokens' layer takes no

@@ -33,7 +33,6 @@ clone "SpeakerTemplate" from="ivey" id="wmgfl_papasha_speaker" {
 
 clone "UnitLeaderTemplate" from="pilot.ivey" id="pilot.papasha" {
     set "FactionBackground" asset="factions/background_pol03_1180x1040"
-    set "BigBackground" asset="factions/background_pol03_972x906"
     set "SlotFactionBackground" asset="factions/background_pol03_162x162"
     set "SpeakerTemplate" "wmgfl_papasha_speaker"
     set "UnitTitle" {
@@ -73,7 +72,8 @@ clone "UnitLeaderTemplate" from="pilot.ivey" id="pilot.papasha" {
     set "Badge" asset="papasha/badge_unit_window"
     set "BadgeWhite" asset="papasha/badge_white"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_papasha_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_002"
     }

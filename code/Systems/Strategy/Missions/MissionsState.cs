@@ -15,6 +15,8 @@ public sealed partial class StrategyDiorama
     private sealed class MissionsState
     {
         public readonly List<Marker> Markers = new();
+        // The markers the cards were made for, in the cards' texture's row order.
+        public IReadOnlyList<Il2CppMenace.UI.Strategy.MissionPoi> MarkerPois = Array.Empty<Il2CppMenace.UI.Strategy.MissionPoi>();
         public readonly Dictionary<IntPtr, Vector2> MarkerBoard = new();
         public float MarkerFade = 1f;
         // When the cards last began to arrive, and how each scans in: one after another down the table.

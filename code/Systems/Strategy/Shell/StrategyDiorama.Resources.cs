@@ -10,6 +10,9 @@ namespace WOMENACE.Code;
 public sealed partial class StrategyDiorama
 {
     private const float ResourceBoxHeight = 19f;
+    // How far the row is moved down from where the tab bar stands it, so that it sits level with
+    // the shell's title, clear of the menu button over the corner.
+    private const float ResourceRowDrop = 11f;
 
     // Each vanilla resource display gets its name before its amount.
     private static void AddResourceCaptions(VisualElement bar)
@@ -21,6 +24,9 @@ public sealed partial class StrategyDiorama
                 continue;
             var caption = new Label(text.Resolve()) { pickingMode = PickingMode.Ignore };
             caption.AddToClassList(CaptionClass);
+            // The gold fills the box's height. On the label itself: the display's own alignment
+            // is set back to centre by vanilla.
+            caption.style.alignSelf = Align.Stretch;
             // The game's bold face: the tab bar's own is the regular one, thin for black on gold.
             VanillaNavigation.ApplyGameFont(caption);
             display.Insert(0, caption);
@@ -40,11 +46,13 @@ public sealed partial class StrategyDiorama
             s.flexDirection = FlexDirection.Row;
             s.backgroundColor = UnityEngine.Color.clear;
             s.width = StyleKeyword.Auto;
+            s.translate = new Translate(0f, ResourceRowDrop);
         }, s =>
         {
             s.flexDirection = StyleKeyword.Null;
             s.backgroundColor = StyleKeyword.Null;
             s.width = StyleKeyword.Null;
+            s.translate = StyleKeyword.Null;
         });
         if (resources == null)
             return;
@@ -80,6 +88,30 @@ public sealed partial class StrategyDiorama
                 s.paddingRight = StyleKeyword.Null;
                 s.paddingTop = StyleKeyword.Null;
                 s.paddingBottom = StyleKeyword.Null;
+            });
+            // Vanilla draws the amount in a box of its own, with a backing and an edge, inside the
+            // gold one.
+            var box = display != null ? UI.Find(display, UiSelector.Name(VanillaUi.Elements.Pickable)) : null;
+            InlineStyle(box, s =>
+            {
+                s.backgroundColor = UnityEngine.Color.clear;
+                Border(s, 0f, null);
+                s.height = StyleKeyword.Auto;
+                s.alignItems = Align.Center;
+                s.marginLeft = 0;
+                s.marginRight = 0;
+                s.marginTop = 0;
+                s.marginBottom = 0;
+            }, s =>
+            {
+                s.backgroundColor = StyleKeyword.Null;
+                Border(s, null, null);
+                s.height = StyleKeyword.Null;
+                s.alignItems = StyleKeyword.Null;
+                s.marginLeft = StyleKeyword.Null;
+                s.marginRight = StyleKeyword.Null;
+                s.marginTop = StyleKeyword.Null;
+                s.marginBottom = StyleKeyword.Null;
             });
             var amount = display != null ? UI.Find(display, UiSelector.Name(VanillaUi.Elements.ResourceAmount)) : null;
             InlineStyle(amount, s =>

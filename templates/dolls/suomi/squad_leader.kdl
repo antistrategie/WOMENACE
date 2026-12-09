@@ -55,7 +55,6 @@ clone "EntityTemplate" from="player_squad.sy" id="player_squad.suomi" {
 
 clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.suomi_foot" {
     set "FactionBackground" asset="factions/background_doll_community_1180x1040"
-    set "BigBackground" asset="factions/background_doll_community_972x906"
     set "SlotFactionBackground" asset="factions/background_doll_community_162x162"
     set "InfantryUnitTemplate" "player_squad.suomi"
     set "SpeakerTemplate" "wmgfl_suomi_speaker"
@@ -94,7 +93,8 @@ clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.suomi_foot" {
     set "BadgeUnitWindow" asset="suomi/badge_unit_window"
     set "BadgeMini" asset="suomi/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_suomi_va"
         set "itemId" "Series_Battle_Start_Series_Hit_Series_Tone_Positive_008"
     }

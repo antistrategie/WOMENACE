@@ -102,10 +102,11 @@ public sealed partial class StrategyDiorama
         var stays = instance?.GetAvailableDurationInRounds() ?? ability.AvailableDurationInRounds;
         if (ability.OffmapAbilityType == Il2CppMenace.OffmapAbilities.OffmapAbilityType.AirPower && stays > 0)
             parts.Add(Locale.Format("WOMENACE::ui/oci/loiter", "Loiter {0}", stays));
-        if (instance != null && instance.GetMaxUses() > 0)
+        var uses = instance?.CalcMaxUses(new Il2CppSystem.Nullable<Il2CppMenace.Strategy.Origin>()) ?? 0;
+        if (uses > 0)
             parts.Add(FairyUsesSystem.RefillsEveryMission(id)
-                ? Locale.Format("WOMENACE::ui/oci/uses_mission", "{0}/mission", instance.GetMaxUses())
-                : Locale.Format("WOMENACE::ui/oci/uses_operation", "{0}/op", instance.GetMaxUses()));
+                ? Locale.Format("WOMENACE::ui/oci/uses_mission", "{0}/mission", uses)
+                : Locale.Format("WOMENACE::ui/oci/uses_operation", "{0}/op", uses));
         return string.Join(" · ", parts);
     }
 

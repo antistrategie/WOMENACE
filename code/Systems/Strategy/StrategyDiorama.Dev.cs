@@ -23,7 +23,7 @@ public sealed partial class StrategyDiorama
             {
                 faction.ChangeTrust(change);
                 _instance?.ApplyHome(_instance._homeScreen, _instance._homeRoomShown);
-                return $"{template}: level {faction.GetTrustLevel()}, total {faction.GetTotalTrust()}";
+                return $"{template}: level {faction.GetCurrentTrustLevel()}, total {faction.GetTotalTrust()}";
             }
         return "no faction " + template;
     }
@@ -38,7 +38,7 @@ public sealed partial class StrategyDiorama
         var lines = new List<string>();
         foreach (var faction in factions.Values)
             if (faction != null)
-                lines.Add($"{faction.GetTemplate()?.name}: level {faction.GetTrustLevel()}, taken {faction.GetUnlockedUpgradeCount()}, more {faction.HasLockedUpgrades()}, status {faction.GetStatus()}");
+                lines.Add($"{faction.GetTemplate()?.name}: level {faction.GetCurrentTrustLevel()}, taken {faction.GetUnlockedUpgradeCount()}, more {faction.HasLockedUpgrades()}, status {faction.GetStatus()}");
         lines.Add($"claims waiting {FactionUnlocksWaiting()}, notice {_instance?.DinergateNotice}");
         return string.Join("\n", lines);
     }

@@ -26,7 +26,7 @@ clone "ModularVehicleTemplate" from="modular_vehicle_medium_walker" id="modular_
     clear "Slots"
 }
 
-clone "EntityTemplate" from="player_vehicle.generic_heavy_attack_walker" id="player_vehicle.voymastina_mech" {
+clone "EntityTemplate" from="player_vehicle.modular_walker_heavy" id="player_vehicle.voymastina_mech" {
     // The model has none of the points vanilla spawns these effects at, and vanilla logs an
     // error for each one it looks for.
     set "ExhaustRevEffect" #null
@@ -44,6 +44,26 @@ clone "EntityTemplate" from="player_vehicle.generic_heavy_attack_walker" id="pla
     set "MovementType" "movement_type.voymastina_mech"
     set "AimWithVisualSlot" enum="VisualAlterationSlot" "EntireModel"
     set "ModularVehicle" "modular_vehicle.voymastina_mech"
+    // The modular heavy walker is scaled up, raises its HUD, takes modular equipment and has no
+    // hit, aim or idle sounds. These give the mech a walker's own size, HUD height, inventory and sounds.
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "HUDOffset" {
+        set "y" 0.0
+    }
+    set "InventoryType" "vehicle"
+    set "ContentVisibility" enum="ContentVisibilityType" "FutureContent"
+    set "MinSkinQuality" enum="SkinQuality" "Bone1"
+    set "SoundOnAim" {
+        set "bankId" "vehicles_soundbank"
+        set "itemId" 617276175
+    }
+    set "SoundWhileAlive" {
+        set "bankId" "vehicles_soundbank"
+        set "itemId" 739330461
+    }
 
     set "Properties" {
         set "AdditionalMovementCost" 0
@@ -53,6 +73,14 @@ clone "EntityTemplate" from="player_vehicle.generic_heavy_attack_walker" id="pla
         set "Armor" 170
         set "ArmorSide" 170
         set "ArmorBack" 170
+        set "SoundOnArmorHit" {
+            set "bankId" "impacts_soundbank"
+            set "itemId" 1106897059
+        }
+        set "SoundOnHitpointsHit" {
+            set "bankId" "impacts_soundbank"
+            set "itemId" 1089523940
+        }
         set "SoundOnMovementStart" {
             set "bankId" "wmgfl_voymastina_mech_sfx"
             set "itemId" "Run_Start"
@@ -86,7 +114,7 @@ clone "EntityTemplate" from="player_vehicle.generic_heavy_attack_walker" id="pla
     set "BadgeWhite" asset="voymastina/mech/badge_mini"
 }
 
-clone "EntityTemplate" from="player_vehicle.generic_heavy_attack_walker" id="player_vehicle.voymastina_mech_erwin" {
+clone "EntityTemplate" from="player_vehicle.modular_walker_heavy" id="player_vehicle.voymastina_mech_erwin" {
     // The model has none of the points vanilla spawns these effects at, and vanilla logs an
     // error for each one it looks for.
     set "ExhaustRevEffect" #null
@@ -104,6 +132,26 @@ clone "EntityTemplate" from="player_vehicle.generic_heavy_attack_walker" id="pla
     set "MovementType" "movement_type.voymastina_mech"
     set "AimWithVisualSlot" enum="VisualAlterationSlot" "EntireModel"
     set "ModularVehicle" "modular_vehicle.voymastina_mech"
+    // The modular heavy walker is scaled up, raises its HUD, takes modular equipment and has no
+    // hit, aim or idle sounds. These give the mech a walker's own size, HUD height, inventory and sounds.
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "HUDOffset" {
+        set "y" 0.0
+    }
+    set "InventoryType" "vehicle"
+    set "ContentVisibility" enum="ContentVisibilityType" "FutureContent"
+    set "MinSkinQuality" enum="SkinQuality" "Bone1"
+    set "SoundOnAim" {
+        set "bankId" "vehicles_soundbank"
+        set "itemId" 617276175
+    }
+    set "SoundWhileAlive" {
+        set "bankId" "vehicles_soundbank"
+        set "itemId" 739330461
+    }
 
     set "Properties" {
         set "AdditionalMovementCost" 0
@@ -113,6 +161,14 @@ clone "EntityTemplate" from="player_vehicle.generic_heavy_attack_walker" id="pla
         set "Armor" 170
         set "ArmorSide" 170
         set "ArmorBack" 170
+        set "SoundOnArmorHit" {
+            set "bankId" "impacts_soundbank"
+            set "itemId" 1106897059
+        }
+        set "SoundOnHitpointsHit" {
+            set "bankId" "impacts_soundbank"
+            set "itemId" 1089523940
+        }
         set "SoundOnMovementStart" {
             set "bankId" "wmgfl_voymastina_mech_sfx"
             set "itemId" "Run_Start"

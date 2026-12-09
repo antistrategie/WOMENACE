@@ -55,7 +55,6 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.helen" {
 
 clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.helen" {
     set "FactionBackground" asset="factions/background_elmo_ce_1180x1040"
-    set "BigBackground" asset="factions/background_elmo_ce_972x906"
     set "SlotFactionBackground" asset="factions/background_elmo_ce_162x162"
     set "InfantryUnitTemplate" "player_squad.helen"
     set "SpeakerTemplate" "wmgfl_helen_speaker"
@@ -94,7 +93,8 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.helen" {
     set "BadgeUnitWindow" asset="helen/badge_unit_window"
     set "BadgeMini" asset="helen/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_helen_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_006"
     }

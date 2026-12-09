@@ -55,7 +55,6 @@ clone "EntityTemplate" from="player_squad.sy" id="player_squad.welrod" {
 
 clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.welrod" {
     set "FactionBackground" asset="factions/background_404_team_b_1180x1040"
-    set "BigBackground" asset="factions/background_404_team_b_972x906"
     set "SlotFactionBackground" asset="factions/background_404_team_b_162x162"
     set "InfantryUnitTemplate" "player_squad.welrod"
     set "SpeakerTemplate" "wmgfl_welrod_speaker"
@@ -94,7 +93,8 @@ clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.welrod" {
     set "BadgeUnitWindow" asset="welrod/badge_unit_window"
     set "BadgeMini" asset="welrod/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_welrod_va"
         set "itemId" "Series_Chosen_Auto_Series_Tone_Positive_007"
     }

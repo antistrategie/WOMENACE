@@ -336,6 +336,7 @@ public sealed partial class StrategyDiorama
                 Width = box.Width,
                 Height = box.Width * box.Size.y / box.Size.x,
                 Box = box.Size,
+                Seen = box.Size,
                 Card = Card(template, box.Index, surface, 0f, box.Size),
             };
             marker.CardTransform = marker.Card.transform;

@@ -155,7 +155,7 @@
 .wui-act-row--raised .wui-act-info { visibility: hidden; }
 
 /* Vanilla's own buttons for those actions go */
-.wm-view-operations > #MissionWindow #Buttons { display: none; }
+.wm-view-operations > #MissionDetailsWindow > #MissionWindow #Buttons { display: none; }
 
 /* A mission launch: the bars shut slower, to black */
 .wm-bars-launch .wui-shutter { transition-duration: 0.5s; transition-timing-function: ease-in-out-cubic; }
@@ -255,10 +255,10 @@
 .wm-shell-on .strategy-navigation #Buttons { display: none; }
 .wm-shell-on .strategy-navigation #Resources { flex-direction: row; align-items: center; width: auto; height: auto; background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 0; margin: 0; }
 .wm-shell-on .strategy-navigation #Resources > #Row { align-items: center; max-width: none; height: auto; padding: 0; margin: 0; }
-.wm-shell-on .strategy-navigation #Resources ResourceDisplayBig { flex-shrink: 0; }
-.wm-shell-on .strategy-navigation ResourceDisplayBig { flex-direction: row; align-items: stretch; background-color: rgb(0, 0, 0); border-width: 0.8px; border-color: var(--gold); }
-.wm-shell-on .strategy-navigation ResourceDisplayBig #Icon { display: none; }
-.wm-shell-on .strategy-navigation ResourceDisplayBig #Amount { font-size: 11px; }
+.wm-shell-on .strategy-navigation #Resources ResourceDisplay { flex-shrink: 0; }
+.wm-shell-on .strategy-navigation ResourceDisplay { flex-direction: row; align-items: stretch; background-color: rgb(0, 0, 0); border-width: 0.8px; border-color: var(--gold); }
+.wm-shell-on .strategy-navigation ResourceDisplay #Icon { display: none; }
+.wm-shell-on .strategy-navigation ResourceDisplay #Amount { font-size: 11px; }
 
 /* Operations, mission select: the left box (vanilla's operation strip) */
 .wm-shell-on .wui-ops { padding: 13px 13px 9px 13px; }
@@ -270,9 +270,10 @@
 .wui-marker { position: absolute; }
 
 /* Home: the room alone, the screen's panels put away */
-.wm-view-home > #MissionPois { display: none; visibility: hidden; }
-.wm-view-home > #MissionWindow { display: none; }
-.wm-view-home > #TopRightCorner { display: none; }
+.wm-view-home > #MissionPoisContainer { display: none; visibility: hidden; }
+.wm-view-home > #MissionDetailsWindow { display: none; }
+.wm-view-home > #TopBar { display: none; }
+.wm-view-home > #BottomBar { display: none; }
 .wm-view-home #HUD { display: none; }
 
 

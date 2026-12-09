@@ -230,10 +230,11 @@ public sealed partial class StrategyDiorama
             if (preview == null)
                 return;
             // Vanilla widens the zone for a squad whose effects say so, while that squad is dragged.
-            var scale = screen.m_DeploymentScale;
+            var dragged = screen.m_DraggedEntity?.GetEntity();
+            var draggedKey = dragged?.Pointer ?? IntPtr.Zero;
             var areas = PrepObjectiveAreas(preview.SizeX, preview.SizeZ);
             var areasKey = string.Join(";", areas.Select(a => $"{a.x},{a.y},{a.width},{a.height}"));
-            if (preview.Pointer == _prep.MapOf && scale.Equals(_prep.MapScale) && areasKey == _prep.MapAreas)
+            if (preview.Pointer == _prep.MapOf && draggedKey == _prep.MapDragged && areasKey == _prep.MapAreas)
                 return;
             // A new mission's map is built up before the eye. The same map made again (its zone
             // or its objectives changed) takes up where that had got to.
@@ -243,9 +244,9 @@ public sealed partial class StrategyDiorama
                 _prep.MapUnheard = true;
             ClearPrepMap();
             // A map that could not be built is tried again, as a map not yet seen.
-            if (!BuildPrepMap(preview, scale, areas))
+            if (!BuildPrepMap(preview, dragged, areas))
                 return;
-            (_prep.MapOf, _prep.MapScale, _prep.MapAreas, _prep.MapBornAt, _prep.MapBuilding) = (preview.Pointer, scale, areasKey, born, true);
+            (_prep.MapOf, _prep.MapDragged, _prep.MapAreas, _prep.MapBornAt, _prep.MapBuilding) = (preview.Pointer, draggedKey, areasKey, born, true);
             ShowPrepMapBuild();
         }
         catch (Exception ex)
@@ -286,7 +287,7 @@ public sealed partial class StrategyDiorama
     }
 
     // False when there is nothing yet to build the map with.
-    private bool BuildPrepMap(MissionPreviewResult preview, DeploymentZoneScale scale, List<RectInt> areas)
+    private bool BuildPrepMap(MissionPreviewResult preview, DeployedEntity dragged, List<RectInt> areas)
     {
         var template = MarkerTemplate();
         if (template == null)
@@ -334,7 +335,7 @@ public sealed partial class StrategyDiorama
         {
             // Vanilla counts a zone's far corner as part of it, in what it draws and where it lets
             // a squad stand, so a zone is a tile longer each way than its size says.
-            var rect = MissionPreviewResult.ScaleDeploymentZone(drawn, scale, sizeX, sizeZ);
+            var rect = DeploymentZoneScale.ApplyDeploymentZoneScale(drawn, dragged, sizeX, sizeZ);
             for (var z = Math.Max(0, rect.y); z <= Math.Min(sizeZ - 1, rect.y + rect.height); z++)
                 for (var x = Math.Max(0, rect.x); x <= Math.Min(sizeX - 1, rect.x + rect.width); x++)
                 {

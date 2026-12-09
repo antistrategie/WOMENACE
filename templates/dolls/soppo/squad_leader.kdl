@@ -58,7 +58,6 @@ clone "EntityTemplate" from="player_squad.sy" id="player_squad.soppo" {
 
 clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.soppo" {
     set "FactionBackground" asset="factions/background_ar_team_1180x1040"
-    set "BigBackground" asset="factions/background_ar_team_972x906"
     set "SlotFactionBackground" asset="factions/background_ar_team_162x162"
     set "InfantryUnitTemplate" "player_squad.soppo"
     set "SpeakerTemplate" "wmgfl_soppo_speaker"
@@ -100,7 +99,8 @@ clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.soppo" {
     set "BadgeUnitWindow" asset="soppo/badge_unit_window"
     set "BadgeMini" asset="soppo/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_soppo_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_006"
     }

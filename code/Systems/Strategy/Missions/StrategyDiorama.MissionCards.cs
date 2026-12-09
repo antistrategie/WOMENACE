@@ -16,13 +16,16 @@ public sealed partial class StrategyDiorama
     // The cards' texture: panel pixels drawn at this many texels each.
     private const float CardsScale = 1.6f;
     private const int CardsTextureWidth = 512;
-    private const int CardsTextureHeight = 1024;
-    // A marker's usual box in panel pixels, for one that has not laid out, and the rows' pitch down
-    // the texture. This is the marker's full size: vanilla shows its board at four fifths.
+    private const int CardsTextureHeight = 1280;
+    // A marker's usual box in panel pixels, for one that has not laid out. This is the marker's
+    // full size: vanilla shows its board at four fifths.
     private const float CardWidth = 269f;
     private const float CardHeight = 55f;
-    private const float CardPitch = 62f;
-    private const float CardPad = 2f;
+    // The rows' pitch down the texture, and how far a marker stands in from the texture's left and
+    // its row's top. Vanilla scales the selected marker up by a tenth about its middle, and the
+    // room round each marker takes that in.
+    private const float CardPitch = 76f;
+    private const float CardPad = 16f;
     // How far along the card the marker's icon stands, which is the point on the table it marks.
     private const float CardIconCentre = 20f;
 
@@ -113,6 +116,12 @@ public sealed partial class StrategyDiorama
         }
         return () =>
         {
+            // A board whose screen has gone is not put back, and leaves the cards' texture.
+            if (home.panel == null)
+            {
+                board.RemoveFromHierarchy();
+                return;
+            }
             foreach (var (poi, place) in places)
             {
                 poi.style.left = place.x;
@@ -127,8 +136,7 @@ public sealed partial class StrategyDiorama
             board.style.marginLeft = StyleKeyword.Null;
             board.style.scale = StyleKeyword.Null;
             board.style.opacity = StyleKeyword.Null;
-            if (home.panel != null)
-                home.Insert(Math.Min(index, home.childCount), board);
+            home.Insert(Math.Min(index, home.childCount), board);
         };
     }
 
@@ -150,15 +158,21 @@ public sealed partial class StrategyDiorama
         var material = card.GetComponent<MeshRenderer>()?.material;
         if (material != null)
         {
-            var (w, h) = (CardsTextureWidth / CardsScale, CardsTextureHeight / CardsScale);
-            // The panel draws from the texture's top, and a texture's rows count from its bottom.
-            material.SetVector("_UvRect", new Vector4(box.x / w, box.y / h, CardPad / w, 1f - (CardPad + row * CardPitch + box.y) / h));
+            material.SetVector(UvRectId, CardUvRect(new Rect(CardPad, CardPad + row * CardPitch, box.x, box.y)));
             material.SetFloat("_ScanDepth", 0.08f);
             material.SetFloat("_ScanLines", 34f);
             material.SetFloat("_Plate", CardPlate);
             material.SetFloat("_EdgeFade", 0f);
         }
         return card;
+    }
+
+    // The part of the cards' texture a box in the cards' panel is drawn on.
+    private static Vector4 CardUvRect(Rect box)
+    {
+        var (w, h) = (CardsTextureWidth / CardsScale, CardsTextureHeight / CardsScale);
+        // The panel draws from the texture's top, and a texture's rows count from its bottom.
+        return new Vector4(box.width / w, box.height / h, box.x / w, 1f - box.yMax / h);
     }
 
     private void ReleaseCards()

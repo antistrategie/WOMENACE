@@ -19,14 +19,21 @@ public sealed class ProcurementRewardSystem : JiangyuSystem
     private const string MissionRewardId = "wmgfl_collapse_piece_reward";
     private const int MissionRewardPieces = 25;
     private const int OfferChance = 20;
-    private bool _initialising;
     private IntPtr _missionRewardEffect;
     private StrategicAssetTemplate _missionReward;
     private readonly HashSet<IntPtr> _offered = [];
+    private Offer _offer;
+
+    private sealed class Offer(string claimKey, int amount, IntPtr operation)
+    {
+        public readonly string ClaimKey = claimKey;
+        public readonly int Amount = amount;
+        public readonly IntPtr Operation = operation;
+    }
 
     public override void OnInit()
     {
-        Context.Patches.Prefix("Il2CppMenace.UI.Strategy.RewardSelection", "Init", OnRewardSelection);
+        Context.Patches.Postfix("Il2CppMenace.UI.Strategy.OperationResultUIScreen", "OnOpened", OnOperationResult);
         Context.Patches.Postfix("Il2CppMenace.UI.OperationAssetRewardSlot", "Init", OnMissionRewardSlot);
         Context.Patches.Prefix("Il2CppMenace.Strategy.OwnedItems", "AddItem", 3, OnAddItem);
         Context.Patches.Postfix("Il2CppMenace.Strategy.AddItemEffect", "OnAdd", OnAddItemEffect);
@@ -83,17 +90,20 @@ public sealed class ProcurementRewardSystem : JiangyuSystem
         Context.Log.Debug($"mission reward: offered on '{mission.GetID()}' at {additions.Count} difficult(ies)");
     }
 
-    private void OnRewardSelection(PatchInfo info)
+    // JIANGYU-CONTRACT: OperationResultUIScreen.OnOpened (RVA 0x5912F0) draws the operation's
+    // item choices, preselects the first in m_SelectedReward, and gives each slot a click
+    // closure that selects the reward it captured. Its Continue closure (RVA 0x59BBB0) adds the
+    // selected reward through OwnedItems.AddItem(item, false, true) and ends the operation.
+    private void OnOperationResult(PatchInfo info)
     {
         var campaign = StrategyState.Get();
-        var operation = campaign?.GetCurrentOperation();
-        if (_initialising || operation?.GetResult()?.GetOperationStatus() != OperationStatus.Completed
-            || info.Instance is not RewardSelection selection
-            || info.Args[0] is not Il2CppSystem.Collections.Generic.List<IRewardable> options
-            || options.Count == 0 || info.Args[1] is not Il2CppSystem.Action<IRewardable> onContinue)
+        var operation = campaign?.GetCurrentOrPreviousOperation();
+        if (info.Instance is not OperationResultUIScreen screen
+            || operation?.GetResult()?.GetOperationStatus() != OperationStatus.Completed)
             return;
+        var slots = screen.m_RewardSlots;
         var pieces = Templates.ById<CommodityTemplate>(Procurement.PieceId);
-        if (pieces == null)
+        if (slots == null || slots.Count == 0 || pieces == null)
             return;
 
         // The native operation choices use a fresh RNG seeded from the operation. A separate
@@ -101,42 +111,19 @@ public sealed class ProcurementRewardSystem : JiangyuSystem
         var random = new PseudoRandom(unchecked(operation.GetSeed() ^ 0x57C011A9));
         if (random.Next(100) >= OfferChance)
             return;
-        var index = random.Next(options.Count);
+        var slot = slots[random.Next(slots.Count)];
+        var choice = slot?.m_OnLeftClickedAction?.Target?.TryCast<OperationResultUIScreen.__c__DisplayClass41_2>();
+        if (choice?.reward == null)
+            return;
 
-        var rewardAmount = OperationAmount(operation);
-        var completed = false;
-        var claimKey = $"{operation.GetTemplate().GetID()}:{operation.GetSeed()}";
-        var callback = (Il2CppSystem.Action<IRewardable>)(Action<IRewardable>)(selected =>
-        {
-            if (completed || StrategyState.Get()?.Pointer != campaign.Pointer
-                || campaign.GetCurrentOperation()?.Pointer != operation.Pointer)
-                return;
-            var ledger = Context.State.Get<ProcurementRewardState>();
-            if (ledger.LastOperationClaim == claimKey || selected?.GetID() == Procurement.PieceId)
-            {
-                if (ledger.LastOperationClaim != claimKey && !Grant(pieces, rewardAmount))
-                    return;
-                ledger.LastOperationClaim = claimKey;
-                // JIANGYU-CONTRACT: OperationResultUIScreen's continuation (RVA 0x52D220)
-                // grants one item for a non-null choice, then ends the operation. Null advances
-                // normally after this transaction grants the entire bundle.
-                selected = null;
-            }
-            completed = true;
-            onContinue.Invoke(selected);
-        });
-
-        options[index] = pieces.Cast<IRewardable>();
-        // These IL2CPP calls do not copy ordinary __args edits back to the native arguments.
-        // Re-enter with the explicit callback, skipping only this intercepted initialisation.
-        info.Skip = true;
-        _initialising = true;
-        try { selection.Init(options, callback); }
-        finally { _initialising = false; }
-
-        // JIANGYU-CONTRACT: RewardSelection.Init (RVA 0x84E940) rebuilds its slots.
-        // Style the new bundle card without affecting other rewards on a later opening.
-        SetAmount(selection.m_RewardSlots[index], rewardAmount);
+        var bundle = pieces.Cast<IRewardable>();
+        if (screen.m_SelectedReward?.Pointer == choice.reward.Pointer)
+            screen.m_SelectedReward = bundle;
+        choice.reward = bundle;
+        slot.Init(bundle);
+        var amount = OperationAmount(operation);
+        ShowAmount(slot.m_RewardSlot, amount);
+        _offer = new($"{operation.GetTemplate().GetID()}:{operation.GetSeed()}", amount, operation.Pointer);
     }
 
     private static void OnMissionRewardSlot(PatchInfo info)
@@ -149,17 +136,23 @@ public sealed class ProcurementRewardSystem : JiangyuSystem
             slot.m_SmallIcon.SetVisible(false);
     }
 
-    private static void SetAmount(RewardSlot slot, int count)
+    private const string AmountName = "wm-reward-amount";
+
+    private static void ShowAmount(RewardSlot slot, int count)
     {
-        var amount = slot.m_AmountLabel;
+        if (slot == null)
+            return;
+        var amount = UI.Find(slot, UiSelector.Name(AmountName))?.TryCast<Label>();
+        if (amount == null)
+        {
+            amount = new Label { name = AmountName, pickingMode = PickingMode.Ignore };
+            slot.Add(amount);
+        }
         amount.text = $"×{count}";
-        amount.pickingMode = PickingMode.Ignore;
         var style = amount.style;
         style.position = Position.Absolute;
-        style.left = style.top = new(StyleKeyword.Auto);
         style.right = 1;
         style.bottom = 0;
-        style.width = style.height = new(StyleKeyword.Auto);
         style.marginLeft = style.marginRight = style.marginTop = style.marginBottom = 0;
         style.paddingLeft = style.paddingRight = 2;
         style.paddingTop = style.paddingBottom = 0;
@@ -168,7 +161,6 @@ public sealed class ProcurementRewardSystem : JiangyuSystem
         style.unityTextAlign = TextAnchor.MiddleRight;
         style.color = new(new Color(222 / 255f, 208 / 255f, 154 / 255f));
         style.backgroundColor = new(new Color(0, 0, 0, .6f));
-        amount.SetVisible(true);
     }
 
     private static int OperationAmount(Operation operation)
@@ -179,15 +171,41 @@ public sealed class ProcurementRewardSystem : JiangyuSystem
             _ => 100,
         };
 
-    private static void OnAddItem(PatchInfo info)
+    private void OnAddItem(PatchInfo info)
     {
+        if (info.Args[0] is not BaseItemTemplate item || item.GetID() != Procurement.PieceId
+            || info.Instance is not OwnedItems owned)
+            return;
+        if (info.Args[1] is not true)
+        {
+            GrantOffer(info, item);
+            return;
+        }
         // The mission reward already displays the bundle. Native item effects request a
         // pickup dialog for each piece, so currency grants suppress those individual dialogs.
-        if (info.Args[0] is not BaseItemTemplate item || item.GetID() != Procurement.PieceId
-            || info.Args[1] is not true || info.Instance is not OwnedItems owned)
-            return;
         info.Skip = true;
         info.Result = owned.AddItem(item, false, (bool)info.Args[2]);
+    }
+
+    // The operation's Continue adds the one piece the bundle card stands for. The whole bundle
+    // is granted in its place, once for each operation however often its result is reopened.
+    private void GrantOffer(PatchInfo info, BaseItemTemplate item)
+    {
+        var offer = _offer;
+        var screen = UIManager.Get()?.GetActiveScreen()?.TryCast<OperationResultUIScreen>();
+        if (offer == null || screen?.m_SelectedReward?.Pointer != item.Pointer
+            || StrategyState.Get()?.GetCurrentOrPreviousOperation()?.Pointer != offer.Operation)
+            return;
+        _offer = null;
+        var ledger = Context.State.Get<ProcurementRewardState>();
+        if (ledger.LastOperationClaim != offer.ClaimKey)
+        {
+            // A bundle that could not be granted leaves vanilla's single piece.
+            if (!Grant(item.Cast<CommodityTemplate>(), offer.Amount))
+                return;
+            ledger.LastOperationClaim = offer.ClaimKey;
+        }
+        info.Skip = true;
     }
 
     private void OnAddItemEffect(PatchInfo info)

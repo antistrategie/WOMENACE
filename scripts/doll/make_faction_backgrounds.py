@@ -5,14 +5,12 @@
 # ///
 """Make the faction backgrounds a doll's portrait sits on, one set per GFL2 faction.
 
-A UnitLeaderTemplate carries three of them, each copying the structure of vanilla's
+A UnitLeaderTemplate carries two of them, each copying the structure of vanilla's
 background_<faction>_* set (pirates, marines, mercenaries, other):
 
     background_<faction>_1180x1040   FactionBackground      flat faction colour, the shape in alpha:
                                                            a disc fading from bottom-left to top-right
                                                            with the logo cut out of it
-    background_<faction>_972x906     BigBackground          opaque: a centred disc fading towards its
-                                                           edge over a dark tint, the logo darkened in
     background_<faction>_162x162     SlotFactionBackground  flat colour, alpha fading top to bottom,
                                                            logo cut out
 
@@ -62,13 +60,6 @@ BIG_EFFECTIVE = 52.0
 SLOT_PLANE = (-0.00057856, 0.0044666, 0.18004)
 SLOT_LOGO_BOX = 0.98
 SLOT_EFFECTIVE = 150.0
-# Vanilla 972x906: disc centre, radius, soft edge, falloff, logo darkening, backdrop tint.
-PANEL_DISC = (486.0, 453.0, 512.0)
-PANEL_EDGE = 14.0
-PANEL_FALLOFF = (0.26, 480.0, 1.6)
-PANEL_LOGO_BOX = 0.90
-PANEL_LOGO_DARKEN = 0.6
-PANEL_BACKDROP = (0.15, 18.0)
 
 
 def logo_alpha(name):
@@ -124,25 +115,6 @@ def slot(logo, colour, scale=1.0, shift=0.0):
     return flat(colour, plane(shape, SLOT_PLANE) / 0.9 * (1 - knock) * peak)
 
 
-def panel(logo, colour, scale=1.0, shift=0.0):
-    shape = (906, 972)
-    cx, cy, r = PANEL_DISC
-    yy, xx = np.mgrid[:shape[0], :shape[1]]
-    d = np.hypot(xx - cx, yy - cy)
-    c = np.array(colour, np.float32)
-    k, ref, p = PANEL_FALLOFF
-    lit = c * (1 - k * (d / ref) ** p)[..., None]
-    gain, lift = PANEL_BACKDROP
-    shade = np.clip(1 - 0.3 * yy / shape[0], 0.7, 1)[..., None]
-    backdrop = (c * gain + lift) * shade
-    knock = cv2.GaussianBlur(paste_logo(logo, shape, cx + shift * r, cy, 2 * r * PANEL_LOGO_BOX * scale), (0, 0), 1.2)
-    lit = lit * (1 - PANEL_LOGO_DARKEN * knock[..., None]) + backdrop * PANEL_LOGO_DARKEN * knock[..., None]
-    inside = np.clip((r - d) / PANEL_EDGE + 0.5, 0, 1)[..., None]
-    rgb = lit * inside + backdrop * (1 - inside)
-    out = np.dstack([np.clip(rgb[..., ::-1], 0, 255), np.full(shape, 255, np.float32)])
-    return out.astype(np.uint8)
-
-
 def main():
     wanted = sys.argv[1:] or list(FACTIONS)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -151,8 +123,7 @@ def main():
         scale = rest[0] if rest else 1.0
         shift = rest[1] if len(rest) > 1 else 0.0
         logo = logo_alpha(logo_file)
-        for size, im in (("1180x1040", big(logo, colour, scale, shift)), ("972x906", panel(logo, colour, scale, shift)),
-                         ("162x162", slot(logo, colour, scale, shift))):
+        for size, im in (("1180x1040", big(logo, colour, scale, shift)), ("162x162", slot(logo, colour, scale, shift))):
             path = OUT / f"background_{key}_{size}.png"
             cv2.imwrite(str(path), im)
             print(f"wrote {path.relative_to(REPO)}")
