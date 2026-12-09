@@ -55,7 +55,6 @@ clone "EntityTemplate" from="player_squad.sy" id="player_squad.mechty" {
 
 clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.mechty" {
     set "FactionBackground" asset="factions/background_404_team_a_1180x1040"
-    set "BigBackground" asset="factions/background_404_team_a_972x906"
     set "SlotFactionBackground" asset="factions/background_404_team_a_162x162"
     set "InfantryUnitTemplate" "player_squad.mechty"
     set "SpeakerTemplate" "wmgfl_mechty_speaker"
@@ -94,7 +93,8 @@ clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.mechty" {
     set "BadgeUnitWindow" asset="mechty/badge_unit_window"
     set "BadgeMini" asset="mechty/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_mechty_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_006"
     }

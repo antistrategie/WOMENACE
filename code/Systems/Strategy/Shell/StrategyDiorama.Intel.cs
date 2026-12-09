@@ -334,7 +334,7 @@ public sealed partial class StrategyDiorama
         var waiting = 0;
         foreach (var faction in factions.Values)
             if (faction != null && faction.GetStatus() == Il2CppMenace.Strategy.StoryFactionStatus.Known
-                && faction.GetTrustLevel() > faction.GetUnlockedUpgradeCount() && faction.HasLockedUpgrades())
+                && faction.GetCurrentTrustLevel() > faction.GetUnlockedUpgradeCount() && faction.HasLockedUpgrades())
                 waiting++;
         return waiting;
     }

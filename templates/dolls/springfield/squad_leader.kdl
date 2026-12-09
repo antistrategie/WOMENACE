@@ -55,7 +55,6 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.springfield" {
 
 clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.springfield" {
     set "FactionBackground" asset="factions/background_zucchero_1180x1040"
-    set "BigBackground" asset="factions/background_zucchero_972x906"
     set "SlotFactionBackground" asset="factions/background_zucchero_162x162"
     set "InfantryUnitTemplate" "player_squad.springfield"
     set "SpeakerTemplate" "wmgfl_springfield_speaker"
@@ -94,7 +93,8 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.springfiel
     set "BadgeUnitWindow" asset="springfield/badge_unit_window"
     set "BadgeMini" asset="springfield/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_springfield_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_010"
     }

@@ -75,6 +75,11 @@ public sealed class VanillaLeadersSystem : JiangyuSystem
         // START GAME: merge back any previous narrowing, then narrow the live pool if the option is on.
         Context.Patches.Prefix("Il2CppMenace.UI.Menu.NewGameWindow", "ExecNewGame", _ => ApplyPickFilter());
 
+        // Extended Initial Leaders adds every leader an earlier campaign unlocked by dossier to the
+        // pick, from the player's settings rather than the config's pool, so the set the pick
+        // dialog is built from is narrowed as well.
+        Context.Patches.Postfix("Il2CppMenace.UI.PickInitialLeadersDialog", "GetPickableLeaders", OnPickableLeaders);
+
         // Each dossier redeem: reshuffle the pool, and while the option is on, roll only from modded
         // leaders.
         Context.Patches.Prefix("Il2CppMenace.Items.DossierItemTemplate", "Redeem", OnRedeemPre);
@@ -208,6 +213,23 @@ public sealed class VanillaLeadersSystem : JiangyuSystem
                 Context.Log.Warn("vanilla-leaders: no strategy config resolved, initial-pick filter inactive");
         }
         catch (Exception ex) { Context.Log.Warn($"vanilla-leaders: pick filter failed: {ex.Message}"); }
+    }
+
+    private void OnPickableLeaders(PatchInfo info)
+    {
+        try
+        {
+            if (!NewGameSettings.Pending.DisableVanillaLeaders
+                || (info.Result as Il2CppObjectBase)?.TryCast<Il2CppSystem.Collections.Generic.HashSet<UnitLeaderTemplate>>() is not { } leaders)
+                return;
+            var vanilla = new List<UnitLeaderTemplate>();
+            foreach (var leader in leaders)
+                if (IsVanilla(leader))
+                    vanilla.Add(leader);
+            foreach (var leader in vanilla)
+                leaders.Remove(leader);
+        }
+        catch (Exception ex) { Context.Log.Warn($"vanilla-leaders: pickable leader filter failed: {ex.Message}"); }
     }
 
     // Re-add every vanilla leader this system removed earlier in the session that is missing from

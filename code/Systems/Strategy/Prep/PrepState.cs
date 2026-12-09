@@ -53,7 +53,7 @@ public sealed partial class StrategyDiorama
         public GameObject Map;
         public Texture2D MapTexture;
         public IntPtr MapOf;
-        public DeploymentZoneScale MapScale;
+        public IntPtr MapDragged;
         public string MapAreas;
         public Mesh MapMesh;
         public Vector3[] MapFull;

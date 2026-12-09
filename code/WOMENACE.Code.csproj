@@ -82,6 +82,11 @@
       <HintPath>$(GameAssembliesDir)/Unity.RenderPipelines.Core.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- Il2CppSystem's HashSet, which the initial-leader pick is built from. -->
+    <Reference Include="Il2CppSystem.Core">
+      <HintPath>$(GameAssembliesDir)/Il2CppSystem.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Unity.RenderPipelines.HighDefinition.Runtime">
       <HintPath>$(GameAssembliesDir)/Unity.RenderPipelines.HighDefinition.Runtime.dll</HintPath>
       <Private>false</Private>

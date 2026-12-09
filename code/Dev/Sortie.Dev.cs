@@ -141,7 +141,7 @@ public static class Sortie
         // Raise the ceiling to what the loadout actually costs so the launch is accepted.
         if (maxSupplies.GetAmount() < deployCosts.GetAmount())
             maxSupplies = new Il2CppMenace.Strategy.OperationResources(deployCosts.GetAmount());
-        screen.StartMission(deployCosts, maxSupplies);
+        MissionPrepUIScreen.StartMission(deployCosts, maxSupplies);
         return new
         {
             ok = true,
@@ -328,8 +328,7 @@ public static class Sortie
             deploymentZones = string.Join(" ", preview.DeploymentZones.ToArray().Select(r => $"[{r.x},{r.y} {r.width}x{r.height}]")),
             areas = preview.Areas?.Count ?? -1,
             pois = preview.PointsOfInterest?.Count ?? -1,
-            scaledZones = string.Join(" ", preview.DeploymentZones.ToArray().Select(r => MissionPreviewResult.ScaleDeploymentZone(r, screen.m_DeploymentScale, sizeX, sizeZ)).Select(r => $"[{r.x},{r.y} {r.width}x{r.height}]")),
-            scaleIsIdentity = screen.m_DeploymentScale.IsIdentity(),
+            scaledZones = string.Join(" ", preview.DeploymentZones.ToArray().Select(r => DeploymentZoneScale.ApplyDeploymentZoneScale(r, screen.m_DraggedEntity?.GetEntity(), sizeX, sizeZ)).Select(r => $"[{r.x},{r.y} {r.width}x{r.height}]")),
             validRows = ValidRows(preview, sizeX, sizeZ),
             zoneTiles = ZoneTiles(preview, sizeX, sizeZ),
             pixelsPerTile = preview.PixelsPerTile,

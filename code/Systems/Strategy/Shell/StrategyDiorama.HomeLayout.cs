@@ -16,10 +16,8 @@ public sealed partial class StrategyDiorama
 {
     private readonly List<Action> _homeUndo = new();
 
-    // Mission select: the mission panel's column and how far the markers shift to clear it.
+    // Mission select: the mission panel's column.
     private const float MissionColumnWidth = 328f;
-    private const float OperationsCornerTop = 70f;
-    private const float OperationsCornerLeft = 32f;
     private const float MissionColumnRight = 32f;
 
     private void SetHomeLayout(bool home, string screenName)
@@ -38,33 +36,39 @@ public sealed partial class StrategyDiorama
         var root = UIManager.Get()?.GetActiveScreen()?.m_Container?.rootVisualElement;
         if (root == null)
             return;
+        if (screenName == VanillaUi.Screens.MissionSelect)
+            LayOutMissions(root);
+    }
 
-        // The conditions and assets strip clears the top bar.
-        var corner = UI.Find(root, UiSelector.Name(VanillaUi.Elements.TopRightCorner));
-        if (corner != null)
+    // Mission select round the holotable: the operation in a box at the left, the selected mission
+    // in one at the right, and each mission standing on the table as a card.
+    private void LayOutMissions(VisualElement root)
+    {
+        // The window's holder spans the screen, so the window is placed on the screen. It takes
+        // no pointer: the room under it does.
+        var details = UI.Find(root, UiSelector.Name(VanillaUi.Elements.MissionDetails));
+        if (details != null)
         {
-            // At the top left, where it clears the mission panel as well.
-            corner.style.top = OperationsCornerTop;
-            corner.style.left = OperationsCornerLeft;
-            corner.style.right = StyleKeyword.Auto;
-            corner.style.alignItems = Align.FlexStart;
-            _homeUndo.Add(() =>
+            var picking = details.pickingMode;
+            details.pickingMode = PickingMode.Ignore;
+            _homeUndo.Add(() => details.pickingMode = picking);
+            Dress(details, s =>
             {
-                corner.style.top = StyleKeyword.Null;
-                corner.style.left = StyleKeyword.Null;
-                corner.style.right = StyleKeyword.Null;
-                corner.style.alignItems = StyleKeyword.Null;
+                s.position = Position.Absolute;
+                s.left = 0;
+                s.top = 0;
+                s.right = 0;
+                s.bottom = 0;
+            }, s =>
+            {
+                s.position = StyleKeyword.Null;
+                s.left = StyleKeyword.Null;
+                s.top = StyleKeyword.Null;
+                s.right = StyleKeyword.Null;
+                s.bottom = StyleKeyword.Null;
             });
         }
 
-        if (screenName == VanillaUi.Screens.MissionSelect)
-            LayOutMissions(root, corner);
-    }
-
-    // Mission select round the holotable: the operation and its missions listed in a left column,
-    // the selected mission in a right one, and each mission standing on the table as a marker.
-    private void LayOutMissions(VisualElement root, VisualElement corner)
-    {
         // The selected mission: vanilla's window as one box in the shell's style, at the right, its
         // top level with the operation box's and as tall as what it holds.
         var window = UI.Find(root, UiSelector.Name(VanillaUi.Elements.MissionWindow));
@@ -76,6 +80,9 @@ public sealed partial class StrategyDiorama
                 s.left = StyleKeyword.Auto;
                 s.right = MissionColumnRight;
                 s.top = OpsColumnTop;
+                // Vanilla places the window by its margins.
+                s.marginLeft = 0;
+                s.marginTop = 0;
                 s.width = MissionColumnWidth;
                 s.height = StyleKeyword.Auto;
                 s.maxHeight = OpsColumnMaxHeight;
@@ -89,6 +96,8 @@ public sealed partial class StrategyDiorama
                 s.left = StyleKeyword.Null;
                 s.right = StyleKeyword.Null;
                 s.top = StyleKeyword.Null;
+                s.marginLeft = StyleKeyword.Null;
+                s.marginTop = StyleKeyword.Null;
                 s.width = StyleKeyword.Null;
                 s.height = StyleKeyword.Null;
                 s.maxHeight = StyleKeyword.Null;
@@ -97,9 +106,13 @@ public sealed partial class StrategyDiorama
                 Border(s, null, null);
                 Pad(s, null);
             });
-            // The box has no heading line: the mission's name leads it.
+            // The box has no heading line: the mission's name leads it. Its hairline is its edge,
+            // in place of vanilla's gold ones.
             Dress(UI.Find(window, UiSelector.Name(VanillaUi.Elements.SelectedMissionCategory)),
                 s => s.display = DisplayStyle.None, s => s.display = StyleKeyword.Null);
+            for (var i = 0; i < window.childCount; i++)
+                if (Array.IndexOf(VanillaUi.Elements.MissionWindowEdges, window.ElementAt(i).name) >= 0)
+                    Dress(window.ElementAt(i), s => s.display = DisplayStyle.None, s => s.display = StyleKeyword.Null);
             // Its two parts carry their own black and insets: the box has both now.
             foreach (var name in new[] { VanillaUi.Elements.MissionWindowHeader, VanillaUi.Elements.MissionWindowBody })
                 Dress(UI.Find(window, UiSelector.Name(name)), s =>
@@ -121,13 +134,12 @@ public sealed partial class StrategyDiorama
                 });
         }
 
-        // The operation's own strip becomes the left box: progress, planet, light and assets, each
-        // a row across it without a backing of its own.
-        if (corner != null)
-        {
-            BoxUp(corner, OpsColumnTop);
-            DressOperationRows(corner, Dress);
-        }
+        // The operation's displays, which vanilla stands in a bar at the screen's top and one at its
+        // foot, are the left box's rows.
+        var screen = UI.Find(root, UiSelector.Class(VanillaUi.Elements.ScreenRootClass)) ?? root;
+        var box = GatherOperationRows(root, screen, _homeUndo);
+        BoxUp(box, OpsColumnTop);
+        DressOperationRows(box, Dress, _homeUndo);
 
         // Vanilla's mission markers become the column's second box, a list. Where each stood on
         // vanilla's board is kept: the table's markers stand there.
@@ -171,8 +183,11 @@ public sealed partial class StrategyDiorama
     private const float OpsColumnLeft = 32f;
     private const float OpsColumnTop = 80f;
     private const float OpsColumnWidth = 264f;
-    private const float OpsProgressBarWidth = 70f;
-    private const float LightIconsHeight = 14.4f;
+    // The gap between the box's sections, the height of their captions, and the fill of the
+    // planet's tags, which is the mission window's own.
+    private const float OpsSectionGap = 12f;
+    private const float OpsCaptionHeight = 20f;
+    private static readonly UnityEngine.Color OpsTagFill = new(178f / 255f, 178f / 255f, 178f / 255f);
     private const float FactionIconInset = -5f;
     // The side boxes, as the mockup draws them (its pixels at four fifths): the fill, the
     // hairline round it, the inset, and the most height the space between the bars allows.
@@ -196,40 +211,71 @@ public sealed partial class StrategyDiorama
             ApplyHome(_homeScreen, _homeRoomShown);
     }
 
-    // Styles the operation's strip as rows of a box in the shell's style: progress, planet, light and
-    // assets each a row across it without a backing of its own, under a small caption. Mission select
-    // boxes it at the left of the table and O.C.I. puts it in the ship's panel, each taking the styles
-    // off again its own way.
-    private void DressOperationRows(VisualElement corner, Action<VisualElement, Action<IStyle>, Action<IStyle>> dress)
+    // The box the operation's displays are gathered into, at the left on mission select and in the
+    // ship's panel on O.C.I.
+    private const string OpsRowsName = "wm-ops-rows";
+
+    // Gathers the operation's displays into one column in the shell's order: the planet, the
+    // progress, the light and the assets. The column is made in the given parent the first time,
+    // where the bar the first display stands in is when that bar is the parent's, so it draws
+    // under what vanilla draws over the bar. What puts the displays back where vanilla stands
+    // them and takes the column away is added to the undo list.
+    private static VisualElement GatherOperationRows(VisualElement root, VisualElement parent, List<Action> undo)
     {
-        for (var i = 0; i < corner.childCount; i++)
-            dress(corner.ElementAt(i), s =>
-            {
-                s.flexDirection = FlexDirection.Column;
-                s.flexWrap = Wrap.NoWrap;
-                s.alignItems = Align.Stretch;
-                s.width = Length.Percent(100);
-                s.marginTop = 0;
-                s.marginBottom = 0;
-            }, s =>
-            {
-                s.flexDirection = StyleKeyword.Null;
-                s.flexWrap = StyleKeyword.Null;
-                s.alignItems = StyleKeyword.Null;
-                s.width = StyleKeyword.Null;
-                s.marginTop = StyleKeyword.Null;
-                s.marginBottom = StyleKeyword.Null;
-            });
+        var column = UI.Find(parent, UiSelector.Name(OpsRowsName));
+        var made = column == null;
+        if (made)
+        {
+            column = new VisualElement { name = OpsRowsName, pickingMode = PickingMode.Ignore };
+            var bar = UI.Find(root, UiSelector.TypeName(VanillaUi.Elements.OperationDisplays[0]));
+            while (bar != null && bar.parent != parent)
+                bar = bar.parent;
+            if (bar != null)
+                parent.Insert(parent.IndexOf(bar), column);
+            else
+                parent.Add(column);
+        }
+        var back = new List<Action>();
         foreach (var type in VanillaUi.Elements.OperationDisplays)
         {
-            var display = UI.Find(corner, UiSelector.TypeName(type));
+            var display = UI.Find(root, UiSelector.TypeName(type));
+            if (display?.parent == null || display.parent == column)
+                continue;
+            back.Add(PutBack(display));
+            column.Add(display);
+        }
+        if (made || back.Count > 0)
+            undo.Add(() =>
+            {
+                // Last moved first back, so each goes back to its own place among its siblings.
+                for (var i = back.Count - 1; i >= 0; i--)
+                    back[i]();
+                if (made)
+                    column.RemoveFromHierarchy();
+            });
+        return column;
+    }
+
+    // Styles the operation's displays as sections of a box in the shell's style, each under a
+    // small caption. Mission select boxes them at the left of the table and O.C.I. puts them in
+    // the ship's panel, each taking the styles off again its own way and keeping what else it
+    // undoes in its own list.
+    private void DressOperationRows(VisualElement box, Action<VisualElement, Action<IStyle>, Action<IStyle>> dress, List<Action> undo)
+    {
+        var first = true;
+        foreach (var type in VanillaUi.Elements.OperationDisplays)
+        {
+            var display = UI.Find(box, UiSelector.TypeName(type));
+            // The planet leads the box, and each section after it stands a gap under the last.
+            var gap = first ? 0f : OpsSectionGap;
+            first &= display == null;
             dress(display, s =>
             {
                 s.width = Length.Percent(100);
                 s.marginLeft = 0;
                 s.marginRight = 0;
-                s.marginTop = 0;
-                s.marginBottom = 5;
+                s.marginTop = gap;
+                s.marginBottom = 0;
             }, s =>
             {
                 s.width = StyleKeyword.Null;
@@ -238,94 +284,157 @@ public sealed partial class StrategyDiorama
                 s.marginTop = StyleKeyword.Null;
                 s.marginBottom = StyleKeyword.Null;
             });
-            // The planet's row keeps its own width: stretched, its icons stretch with it.
-            var spread = type != VanillaUi.Elements.OperationPlanetDisplay;
             dress(display != null ? UI.Find(display, UiSelector.Name(VanillaUi.Elements.Pickable)) : null, s =>
             {
                 s.backgroundColor = UnityEngine.Color.clear;
+                s.flexDirection = FlexDirection.Column;
+                s.alignItems = Align.FlexStart;
+                s.width = Length.Percent(100);
+                // Vanilla draws each display's contents back past its edge.
+                s.marginLeft = 0;
+                s.marginRight = 0;
                 s.paddingLeft = 0;
                 s.paddingRight = 0;
-                if (spread)
-                {
-                    s.width = Length.Percent(100);
-                    s.justifyContent = Justify.SpaceBetween;
-                }
-                else
-                    s.alignSelf = Align.FlexStart;
             }, s =>
             {
                 s.backgroundColor = StyleKeyword.Null;
+                s.flexDirection = StyleKeyword.Null;
+                s.alignItems = StyleKeyword.Null;
                 s.width = StyleKeyword.Null;
+                s.marginLeft = StyleKeyword.Null;
+                s.marginRight = StyleKeyword.Null;
                 s.paddingLeft = StyleKeyword.Null;
                 s.paddingRight = StyleKeyword.Null;
-                s.justifyContent = StyleKeyword.Null;
-                s.alignSelf = StyleKeyword.Null;
             });
-            // A display's caption is the box's small label, on one line.
+            // A section's caption is a heading in the mission window's blue, as tall as the
+            // reading that stands at its right.
             foreach (var caption in display != null ? UI.FindAll(display, UiSelector.Type<Label>()).Where(l => VanillaUi.Elements.OperationCaptions.Contains(l.name) || string.IsNullOrEmpty(l.name)).ToList() : new List<VisualElement>())
+            {
+                // Vanilla sizes a caption with this class to the space it has, over the size set here.
+                if (caption.ClassListContains(VanillaUi.Elements.AutoSizeClass))
+                {
+                    caption.RemoveFromClassList(VanillaUi.Elements.AutoSizeClass);
+                    undo.Add(() => caption.AddToClassList(VanillaUi.Elements.AutoSizeClass));
+                }
                 dress(caption, s =>
                 {
                     s.fontSize = 10;
-                    s.color = InkLabel;
+                    s.color = SquadBlue;
                     s.whiteSpace = WhiteSpace.NoWrap;
-                    s.width = StyleKeyword.Auto;
-                    s.flexGrow = 1;
+                    s.unityTextAlign = UnityEngine.TextAnchor.MiddleLeft;
+                    s.alignSelf = Align.Stretch;
+                    s.height = OpsCaptionHeight;
+                    s.marginTop = 0;
+                    s.marginBottom = 0;
+                    s.paddingTop = 0;
+                    s.paddingBottom = 0;
                 }, s =>
                 {
                     s.fontSize = StyleKeyword.Null;
                     s.color = StyleKeyword.Null;
                     s.whiteSpace = StyleKeyword.Null;
-                    s.width = StyleKeyword.Null;
-                    s.flexGrow = StyleKeyword.Null;
+                    s.unityTextAlign = StyleKeyword.Null;
+                    s.alignSelf = StyleKeyword.Null;
+                    s.height = StyleKeyword.Null;
+                    s.marginTop = StyleKeyword.Null;
+                    s.marginBottom = StyleKeyword.Null;
+                    s.paddingTop = StyleKeyword.Null;
+                    s.paddingBottom = StyleKeyword.Null;
                 });
+            }
         }
-        // The planet leads the box, over the progress: vanilla's row holds them the other way round.
-        if (corner.childCount > 0)
-            dress(corner.ElementAt(0), s => s.flexDirection = FlexDirection.ColumnReverse, s => s.flexDirection = StyleKeyword.Null);
-        // The light conditions' caption sits level with their row of icons, not with the row and
-        // the pointer under it together.
-        var light = UI.Find(corner, UiSelector.Name(VanillaUi.Elements.OperationCaptions[1]));
-        var icons = UI.Find(corner, UiSelector.Name(VanillaUi.Elements.LightConditionIcons));
-        dress(light, s =>
+
+        // The planet: its icons and name, and under a hairline its tags in the mission window's
+        // grey, as the mission window's name stands over its own. The row keeps its own width,
+        // since stretched it stretches the icons. Vanilla hangs the tags out of the display.
+        dress(UI.Find(box, UiSelector.Name(VanillaUi.Elements.OperationFactionIcon))?.parent, s => s.alignItems = Align.Center, s => s.alignItems = StyleKeyword.Null);
+        dress(UI.Find(box, UiSelector.Name(VanillaUi.Elements.OperationFactionIcon)), s => s.marginLeft = FactionIconInset, s => s.marginLeft = StyleKeyword.Null);
+        var tags = UI.Find(box, UiSelector.Name(VanillaUi.Elements.OperationPlanetTags));
+        dress(tags, s =>
         {
-            s.alignSelf = Align.FlexStart;
-            s.height = icons != null && icons.layout.height > 1f ? icons.layout.height : LightIconsHeight;
-            s.unityTextAlign = UnityEngine.TextAnchor.MiddleLeft;
-            s.marginTop = 0;
-            s.marginBottom = 0;
-            s.paddingTop = 0;
-            s.paddingBottom = 0;
+            s.position = Position.Relative;
+            s.left = 0;
+            s.top = 0;
+            s.right = StyleKeyword.Auto;
+            s.bottom = StyleKeyword.Auto;
+            s.flexWrap = Wrap.Wrap;
+            s.alignSelf = Align.Stretch;
+            s.marginTop = 6;
+            s.paddingTop = 8;
+            s.borderTopWidth = 0.8f;
+            s.borderTopColor = OpsBoxLine;
         }, s =>
         {
+            s.position = StyleKeyword.Null;
+            s.left = StyleKeyword.Null;
+            s.top = StyleKeyword.Null;
+            s.right = StyleKeyword.Null;
+            s.bottom = StyleKeyword.Null;
+            s.flexWrap = StyleKeyword.Null;
             s.alignSelf = StyleKeyword.Null;
-            s.height = StyleKeyword.Null;
-            s.unityTextAlign = StyleKeyword.Null;
             s.marginTop = StyleKeyword.Null;
-            s.marginBottom = StyleKeyword.Null;
             s.paddingTop = StyleKeyword.Null;
-            s.paddingBottom = StyleKeyword.Null;
+            s.borderTopWidth = StyleKeyword.Null;
+            s.borderTopColor = StyleKeyword.Null;
         });
-        // The progress strip's own row spans the box, its bar at the right.
-        var progress = UI.Find(corner, UiSelector.TypeName(VanillaUi.Elements.OperationDisplays[0]));
-        var strip = progress != null ? UI.Find(progress, UiSelector.Name(VanillaUi.Elements.Row)) : null;
-        dress(strip, s =>
+        foreach (var tag in tags != null ? UI.FindAll(tags, UiSelector.TypeName(VanillaUi.Elements.Tag)).ToList() : new List<VisualElement>())
+        {
+            dress(tag, s => s.marginBottom = 4, s => s.marginBottom = StyleKeyword.Null);
+            dress(UI.Find(tag, UiSelector.Name(VanillaUi.Elements.Pickable)), s => s.unityBackgroundImageTintColor = OpsTagFill, s => s.unityBackgroundImageTintColor = StyleKeyword.Null);
+            dress(UI.Find(tag, UiSelector.Type<Label>()), s =>
+            {
+                s.fontSize = 10;
+                s.color = UnityEngine.Color.black;
+                s.paddingLeft = 6;
+                s.paddingRight = 8;
+            }, s =>
+            {
+                s.fontSize = StyleKeyword.Null;
+                s.color = StyleKeyword.Null;
+                s.paddingLeft = StyleKeyword.Null;
+                s.paddingRight = StyleKeyword.Null;
+            });
+        }
+
+        // The progress: the mission pips at the caption's right, and the bar across the box under it.
+        dress(UI.Find(box, UiSelector.Name(VanillaUi.Elements.OperationProgressBar)), s =>
         {
             s.width = Length.Percent(100);
-            s.marginLeft = 0;
-            s.paddingLeft = 0;
+            s.marginTop = 4;
         }, s =>
         {
             s.width = StyleKeyword.Null;
-            s.marginLeft = StyleKeyword.Null;
-            s.paddingLeft = StyleKeyword.Null;
+            s.marginTop = StyleKeyword.Null;
         });
-        // The faction's icon has empty space inside its picture: it is drawn back by that much, so
-        // what shows of it starts where the rows' text does.
-        dress(UI.Find(corner, UiSelector.Name(VanillaUi.Elements.OperationFactionIcon)), s => s.marginLeft = FactionIconInset, s => s.marginLeft = StyleKeyword.Null);
-        dress(UI.Find(corner, UiSelector.Name(VanillaUi.Elements.OperationProgressBar)), s => s.width = OpsProgressBarWidth, s => s.width = StyleKeyword.Null);
+        dress(UI.Find(box, UiSelector.Name(VanillaUi.Elements.OperationIdealMissions)), s => PinRight(s, OpsCaptionHeight), s => PinRight(s, null));
+
+        // The light: the condition the mission is in at the caption's right, and the icons under it.
+        dress(UI.Find(box, UiSelector.Name(VanillaUi.Elements.CurrentLightCondition)), s =>
+        {
+            PinRight(s, OpsCaptionHeight);
+            s.unityTextAlign = UnityEngine.TextAnchor.MiddleRight;
+        }, s =>
+        {
+            PinRight(s, null);
+            s.unityTextAlign = StyleKeyword.Null;
+        });
+        dress(UI.Find(box, UiSelector.Name(VanillaUi.Elements.LightConditionStrip))?.parent, s => s.marginTop = 4, s => s.marginTop = StyleKeyword.Null);
     }
 
-    // Turns a vanilla container into the left column's box.
+    // Stands a reading at the top right of its section, level with the caption, or takes it back
+    // to where vanilla stands it.
+    private static void PinRight(IStyle s, float? height)
+    {
+        s.position = height.HasValue ? Position.Absolute : StyleKeyword.Null;
+        s.right = height.HasValue ? 0 : StyleKeyword.Null;
+        s.top = height.HasValue ? 0 : StyleKeyword.Null;
+        s.left = height.HasValue ? StyleKeyword.Auto : StyleKeyword.Null;
+        s.height = height.HasValue ? height.Value : StyleKeyword.Null;
+        s.alignItems = height.HasValue ? Align.Center : StyleKeyword.Null;
+        s.marginTop = height.HasValue ? 0 : StyleKeyword.Null;
+    }
+
+    // Turns a container into the left column's box.
     private void BoxUp(VisualElement box, float top)
     {
         box.AddToClassList(OpsBoxClass);

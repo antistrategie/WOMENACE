@@ -31,7 +31,6 @@ clone "SpeakerTemplate" from="ivey" id="wmgfl_koleda_pilot_speaker" {
 
 clone "UnitLeaderTemplate" from="pilot.ivey" id="pilot.koleda" {
     set "FactionBackground" asset="factions/background_defy_1180x1040"
-    set "BigBackground" asset="factions/background_defy_972x906"
     set "SlotFactionBackground" asset="factions/background_defy_162x162"
     set "SpeakerTemplate" "wmgfl_koleda_pilot_speaker"
     set "UnitTitle" {
@@ -71,7 +70,8 @@ clone "UnitLeaderTemplate" from="pilot.ivey" id="pilot.koleda" {
     set "Badge" asset="koleda/badge_unit_window"
     set "BadgeWhite" asset="koleda/badge_white"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_koleda_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_006"
     }

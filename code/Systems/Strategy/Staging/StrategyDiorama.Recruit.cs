@@ -147,6 +147,8 @@ public sealed partial class StrategyDiorama
             s.top = -RecruitPanelEdge;
             s.width = RosterWidth;
             s.height = SquadsBottom - SquadsTop;
+            // Vanilla edges the column at its left, which stands as a line down the screen.
+            s.borderLeftWidth = 0;
         }, e =>
         {
             var s = e.style;
@@ -155,6 +157,7 @@ public sealed partial class StrategyDiorama
             s.top = StyleKeyword.Null;
             s.width = StyleKeyword.Null;
             s.height = StyleKeyword.Null;
+            s.borderLeftWidth = StyleKeyword.Null;
         });
         // One measure spaces the panel: its edge to its contents, the header to the columns, the
         // portrait's column to the info's, and each part of a column to the next. Vanilla's own

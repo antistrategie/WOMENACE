@@ -62,7 +62,6 @@ clone "EntityTemplate" from="player_squad.sy" id="player_squad.ots14" {
 
 clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.ots14" {
     set "FactionBackground" asset="factions/background_elmo_3rd_gen_1180x1040"
-    set "BigBackground" asset="factions/background_elmo_3rd_gen_972x906"
     set "SlotFactionBackground" asset="factions/background_elmo_3rd_gen_162x162"
     set "InfantryUnitTemplate" "player_squad.ots14"
     set "SpeakerTemplate" "wmgfl_ots14_speaker"
@@ -103,7 +102,8 @@ clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.ots14" {
     set "BadgeUnitWindow" asset="ots14/badge_unit_window"
     set "BadgeMini" asset="ots14/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_ots14_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_006"
     }

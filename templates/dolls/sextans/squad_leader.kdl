@@ -74,7 +74,6 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.sextans" {
 
 clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.sextans" {
     set "FactionBackground" asset="factions/background_elmo_3rd_gen_1180x1040"
-    set "BigBackground" asset="factions/background_elmo_3rd_gen_972x906"
     set "SlotFactionBackground" asset="factions/background_elmo_3rd_gen_162x162"
     set "InfantryUnitTemplate" "player_squad.sextans"
     set "SpeakerTemplate" "wmgfl_sextans_speaker"
@@ -120,7 +119,8 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.sextans" {
         set "bankId" "wmgfl_tactical_barks_sextans_va"
         set "itemId" "Series_Set_Click_Series_Tone_Positive_004"
     }
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_sextans_va"
         set "itemId" "Series_Chosen_Auto_Series_Tone_Positive_007"
     }

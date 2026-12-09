@@ -55,7 +55,6 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.alva" {
 
 clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.alva" {
     set "FactionBackground" asset="factions/background_defy_1180x1040"
-    set "BigBackground" asset="factions/background_defy_972x906"
     set "SlotFactionBackground" asset="factions/background_defy_162x162"
     set "InfantryUnitTemplate" "player_squad.alva"
     set "SpeakerTemplate" "wmgfl_alva_speaker"
@@ -94,7 +93,8 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.alva" {
     set "BadgeUnitWindow" asset="alva/badge_unit_window"
     set "BadgeMini" asset="alva/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_alva_va"
         set "itemId" "Series_Tone_Positive_006"
     }

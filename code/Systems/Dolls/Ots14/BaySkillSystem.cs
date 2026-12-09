@@ -289,7 +289,7 @@ public sealed class BaySkillSystem : JiangyuSystem
             {
                 var weapon = Bay.WeaponOf(Bay.ResolveItem(slots[i]));
                 if (weapon != null)
-                    extra += weapon.GetDeployCosts().GetAmount();
+                    extra += weapon.GetDeployCosts(false).GetAmount();
             }
             if (extra <= 0)
                 return;

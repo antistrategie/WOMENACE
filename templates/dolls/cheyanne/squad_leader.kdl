@@ -55,7 +55,6 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.cheyanne" {
 
 clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.cheyanne" {
     set "FactionBackground" asset="factions/background_elmo_ce_1180x1040"
-    set "BigBackground" asset="factions/background_elmo_ce_972x906"
     set "SlotFactionBackground" asset="factions/background_elmo_ce_162x162"
     set "InfantryUnitTemplate" "player_squad.cheyanne"
     set "SpeakerTemplate" "wmgfl_cheyanne_speaker"
@@ -94,7 +93,8 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.cheyanne" 
     set "BadgeUnitWindow" asset="cheyanne/badge_unit_window"
     set "BadgeMini" asset="cheyanne/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_cheyanne_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_006"
     }

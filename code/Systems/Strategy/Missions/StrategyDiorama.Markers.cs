@@ -46,6 +46,8 @@ public sealed partial class StrategyDiorama
         public float Width;
         public float Height;
         public Vector2 Box;
+        // Its marker's box when last looked at, to tell when the marker has stopped growing.
+        public Vector2 Seen;
         // How far its card has opened as the planet arrives, and whether it shows yet.
         public float Open = 1f;
         public bool CardShown = true;
@@ -90,6 +92,7 @@ public sealed partial class StrategyDiorama
     private void ShowMarkers(IReadOnlyList<MissionPoi> pois)
     {
         ClearMarkers();
+        _missions.MarkerPois = pois;
         var template = MarkerTemplate();
         var layer = _shell != null ? UI.Find(_shell, UiSelector.Name("wm-markers")) : null;
         if (template == null || layer == null || _scene.Room == null || _missions.CardsTexture == null)
@@ -117,7 +120,8 @@ public sealed partial class StrategyDiorama
             // The board's top is the table's far end, its left the view's left.
             var (length, width) = (LandHalfLength * LandScale * LandInner, LandHalfWidth * LandScale * LandInner);
             var foot = new Vector3(LandCentre.x + Mathf.Lerp(-length, length, v), LandCentre.y + LandLift, LandCentre.z + Mathf.Lerp(-width, width, u));
-            var marker = new Marker { Poi = poi, Card = Card(template, i, foot, 1f - v, new Vector2(poi.layout.width, poi.layout.height)) };
+            var size = new Vector2(poi.layout.width, poi.layout.height);
+            var marker = new Marker { Poi = poi, Box = size, Seen = size, Card = Card(template, i, foot, 1f - v, size) };
             marker.Material = marker.Card.GetComponent<MeshRenderer>()?.material;
             marker.Target = ClickTarget(layer, marker);
             _missions.Markers.Add(marker);
@@ -316,6 +320,14 @@ public sealed partial class StrategyDiorama
     {
         if (_missions.Markers.Count == 0)
             return;
+        // Vanilla opens each marker out from its icon as the screen shows, and a card is cut to its
+        // marker's box when it is made. Cards made while their markers were opening are made again
+        // once the markers have stopped growing.
+        if (!force && MarkersOutgrown())
+        {
+            ShowMarkers(_missions.MarkerPois);
+            return;
+        }
         var camera = RoomCamera;
         var selected = CampaignMapSystem.SelectedPoi;
         // A mission picked after another. The one a visit opens on is not a pick.
@@ -345,6 +357,10 @@ public sealed partial class StrategyDiorama
             // On a planet a card opens from its icon as the planet arrives. On the land it scans in.
             var scan = _missions.MarkersPlanet != null ? 1f : (Time.unscaledTime - _missions.MarkersArrive - _missions.Markers.IndexOf(marker) * CardScanStagger) / CardScanSeconds;
             material?.SetFloat(RevealId, Math.Clamp(scan, 0f, 1f));
+            // Vanilla scales the selected marker up about its middle. The card shows the marker's
+            // whole drawn box at the card's own size, so the card itself does not grow.
+            if (material != null && marker.Poi != null && marker.Poi.worldBound.width > 1f)
+                material.SetVector(UvRectId, CardUvRect(marker.Poi.worldBound));
             if (camera == null || marker.Target?.panel == null || marker.Card == null)
                 continue;
             // The click target is the box round the card on screen.
@@ -381,6 +397,23 @@ public sealed partial class StrategyDiorama
         // The cards' and the chibi's materials take the fade from RefreshMarkers and
         // ShowChibiFrame, which also know which card is under the pointer.
         _missions.MarkerFade = k;
+    }
+
+    // Whether a marker's box differs from the one its card was cut to and has held still since the
+    // last frame.
+    private bool MarkersOutgrown()
+    {
+        var (settled, outgrown) = (true, false);
+        foreach (var marker in _missions.Markers)
+        {
+            if (marker.Poi == null)
+                continue;
+            var size = new Vector2(marker.Poi.layout.width, marker.Poi.layout.height);
+            settled &= (size - marker.Seen).sqrMagnitude < 0.25f;
+            outgrown |= (size - marker.Box).sqrMagnitude >= 0.25f;
+            marker.Seen = size;
+        }
+        return settled && outgrown;
     }
 
     private void ClearMarkers()

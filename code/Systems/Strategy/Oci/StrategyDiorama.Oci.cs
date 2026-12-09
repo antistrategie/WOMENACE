@@ -290,6 +290,8 @@ public sealed partial class StrategyDiorama
             root.AddToClassList(OciClass);
             _shellUndo.Add(() => root.RemoveFromClassList(OciClass));
         }
+        // Vanilla stands the window in a bar at the screen's foot. It is placed on the screen.
+        MoveInto(root, window);
         Dock(window, OciPanelLeft, SquadsTop, OciPanelWidth, 0f);
         AtItsOwnHeight(window);
         // The ship goes by the shell's name for it here, as on the top bar.
@@ -300,40 +302,14 @@ public sealed partial class StrategyDiorama
             ship.text = called;
             _shellUndo.Add(() => ship.text = vanilla);
         }
-        // The operation's strip goes under the figures, in their panel, as its rows in mission
-        // select's box, lined up with the figures. Coming from mission select, the camera's travel
-        // has already begun fading the Operations panels in from nothing, and the fade lets go of a
-        // panel moved out of the shell, so the strip is made whole here.
-        var corner = UI.Find(root, UiSelector.Name(VanillaUi.Elements.TopRightCorner));
-        if (corner != null)
-        {
-            MoveInto(window, corner);
-            InlineStyle(corner, s =>
-            {
-                s.position = Position.Relative;
-                s.top = 0;
-                s.left = StyleKeyword.Auto;
-                s.right = StyleKeyword.Auto;
-                s.flexDirection = FlexDirection.Column;
-                s.alignItems = Align.Stretch;
-                s.marginTop = OciOperationGap;
-                s.marginLeft = OciFiguresInset;
-                s.marginRight = OciFiguresInset;
-                s.opacity = StyleKeyword.Null;
-            }, s =>
-            {
-                s.position = StyleKeyword.Null;
-                s.top = StyleKeyword.Null;
-                s.left = StyleKeyword.Null;
-                s.right = StyleKeyword.Null;
-                s.flexDirection = StyleKeyword.Null;
-                s.alignItems = StyleKeyword.Null;
-                s.marginTop = StyleKeyword.Null;
-                s.marginLeft = StyleKeyword.Null;
-                s.marginRight = StyleKeyword.Null;
-            });
-            DressOperationRows(corner, InlineStyle);
-        }
+        // The operation's displays go under the figures, in their panel, as its rows in mission
+        // select's box, lined up with the figures.
+        var rows = GatherOperationRows(root, window, _shellUndo);
+        rows.style.alignItems = Align.Stretch;
+        rows.style.marginTop = OciOperationGap;
+        rows.style.marginLeft = OciFiguresInset;
+        rows.style.marginRight = OciFiguresInset;
+        DressOperationRows(rows, InlineStyle, _shellUndo);
 
         var lines = UI.Find(root, UiSelector.Name(OciLinesName));
         var groups = UI.Find(root, UiSelector.Name(OciGroupsName));

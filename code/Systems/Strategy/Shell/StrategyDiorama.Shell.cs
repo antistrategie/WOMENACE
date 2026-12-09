@@ -345,7 +345,7 @@ public sealed partial class StrategyDiorama
         _panHint.style.marginBottom = inset.Bottom;
     }
 
-    private static readonly string[] OperationsPanels = { VanillaUi.Elements.Hud, VanillaUi.Elements.MissionPois, VanillaUi.Elements.MissionWindow, VanillaUi.Elements.TopRightCorner };
+    private static readonly string[] OperationsPanels = { VanillaUi.Elements.Hud, VanillaUi.Elements.MissionBoard, VanillaUi.Elements.MissionDetails, OpsRowsName };
 
     // The Operations view's panels, found once for the screen root they were found under: the
     // fade runs every frame of a camera travel.
@@ -1093,7 +1093,10 @@ public sealed partial class StrategyDiorama
         if (button != null)
             button.style.display = DisplayStyle.None;
         // Vanilla's help overlay explains vanilla's layout of each screen, which is not this one.
-        var help = layers != null ? UI.Find(layers, UiSelector.Name(VanillaUi.Elements.HelpButton)) : null;
+        // A screen that has one makes its button in its own tree.
+        var document = UIManager.Get()?.GetActiveScreen()?.m_Container?.rootVisualElement;
+        var help = (layers != null ? UI.Find(layers, UiSelector.Name(VanillaUi.Elements.HelpButton)) : null)
+            ?? (document != null ? UI.Find(document, UiSelector.Name(VanillaUi.Elements.HelpButton)) : null);
         // Vanilla shows it again by its display as each screen opens, so it is hidden by its
         // visibility, which vanilla leaves alone and which also takes it out of the pointer's way.
         if (help != null)

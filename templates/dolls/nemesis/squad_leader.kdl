@@ -55,7 +55,6 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.nemesis" {
 
 clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.nemesis" {
     set "FactionBackground" asset="factions/background_groza_1180x1040"
-    set "BigBackground" asset="factions/background_groza_972x906"
     set "SlotFactionBackground" asset="factions/background_groza_162x162"
     set "InfantryUnitTemplate" "player_squad.nemesis"
     set "SpeakerTemplate" "wmgfl_nemesis_speaker"
@@ -94,7 +93,8 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.nemesis" {
     set "BadgeUnitWindow" asset="nemesis/badge_unit_window"
     set "BadgeMini" asset="nemesis/badge_mini"
 
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_nemesis_va"
         set "itemId" "Series_Chosen_Series_Tone_Positive_006"
     }

@@ -71,10 +71,10 @@ clone "UnitLeaderTemplate" from="squad_leader.<parent>" id="squad_leader.<charac
     set "Slot" asset="<character>/slot"
     set "BadgeMini" asset="<character>/badge_mini"
     set "FactionBackground" asset="factions/background_<faction>_1180x1040"
-    set "BigBackground" asset="factions/background_<faction>_972x906"
     set "SlotFactionBackground" asset="factions/background_<faction>_162x162"
     ...
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" "wmgfl_tactical_barks_<character>_va"
         set "itemId" "<filename_of_chosen_clip>"   // see voice-pipeline
     }
@@ -126,7 +126,7 @@ Several portrait/badge fields exist on both `UnitLeaderTemplate` and `EntityTemp
 - `UnitLeaderTemplate.SlotBadge` / `BadgeDragged`: hire-slot + drag visuals.
 - `UnitLeaderTemplate.Badge` / `BadgeWhite`: dead for Infantry. Don't bother setting.
 - `EntityTemplate.PreviewMapIcon`: also dead in tested screens.
-- `UnitLeaderTemplate.FactionBackground` (1180x1040), `BigBackground` (972x906) and `SlotFactionBackground` (162x162): the faction disc behind the portraits. A clone inherits its parent's (`sy` gives the pirate skull), so every doll sets her own faction's set from `factions/background_<faction>_<size>`.
+- `UnitLeaderTemplate.FactionBackground` (1180x1040) and `SlotFactionBackground` (162x162): the faction disc behind the portraits. A clone inherits its parent's (`sy` gives the pirate skull), so every doll sets her own faction's set from `factions/background_<faction>_<size>`.
 
 The full bestiary lives in [`../../AGENTS.md`](../../AGENTS.md) under "Sprite slots".
 
