@@ -224,8 +224,8 @@ clone "SkillTemplate" from="active.launch_medium_mortar_frag" id="active.fabric_
     set "Description" {
         set "m_DefaultTranslation" "Fire a guided shell at a marked target with a guaranteed chance to hit and no line of sight needed. Strikes the target's tile alone, with greater armour penetration than the HE Round. Cannot target a unit inside a building."
     }
-    set "Icon" asset="skill_08"
-    set "IconDisabled" asset="skill_08_inactive"
+    set "Icon" asset="fabric/skills/guided_mortar_round"
+    set "IconDisabled" asset="fabric/skills/guided_mortar_round_disabled"
     clear "Tags"
     append "Tags" "minimum_range"
     append "Tags" "projectile"
@@ -265,8 +265,8 @@ clone "SkillTemplate" from="offmap.cluster_strike" id="active.fabric_nl_idfm_rou
     set "Description" {
         set "m_DefaultTranslation" "Fire a non-lethal shell that bursts over the target area and drops 14 flashbangs across it. Each flashbang deals 200 <link=\"suppression\">Suppression</link> to the units on the tile it lands on and stuns them."
     }
-    set "Icon" asset="skill_17"
-    set "IconDisabled" asset="skill_17_inactive"
+    set "Icon" asset="fabric/skills/nl_idfm_round"
+    set "IconDisabled" asset="fabric/skills/nl_idfm_round_disabled"
     set "Type" enum="SkillType" "Active"
     clear "Tags"
     append "Tags" "minimum_range"
