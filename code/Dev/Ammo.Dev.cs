@@ -7,7 +7,7 @@ using Jiangyu.Sdk;
 namespace WOMENACE.Code;
 
 // Dev verbs for a support team's Load Out (AmmoLoadout), invoked over the dev-loader bridge, for
-// example: verb "AmmoVerbs.Give" --args '["accessory.porcelain_test_ammo_1", 2]' --mutate.
+// example: verb "AmmoVerbs.Give" --args '["accessory.porcelain_hedp_grenade", 2]' --mutate.
 [DevVerb]
 public static class AmmoVerbs
 {

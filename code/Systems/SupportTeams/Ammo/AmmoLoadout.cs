@@ -43,11 +43,10 @@ public static class AmmoLoadout
     public static readonly Box[] Boxes =
     {
         // Each team's four boxes: the first loads its base fire, the rest one fire skill each.
-        // Porcelain's are test boxes, which load test fire skills.
-        new("porcelain", "accessory.porcelain_test_ammo_salvo", "active.porcelain_launch_frag_grenade_salvo", 5),
-        new("porcelain", "accessory.porcelain_test_ammo_1", "active.porcelain_test_ammo_1", 4),
-        new("porcelain", "accessory.porcelain_test_ammo_2", "active.porcelain_test_ammo_2", 3),
-        new("porcelain", "accessory.porcelain_test_ammo_3", "active.porcelain_test_ammo_3", 2),
+        new("porcelain", "accessory.porcelain_he_grenade", "active.porcelain_launch_frag_grenade_salvo", 5),
+        new("porcelain", "accessory.porcelain_hedp_grenade", "active.porcelain_hedp_grenade", 3),
+        new("porcelain", "accessory.porcelain_airburst_grenade", "active.porcelain_airburst_grenade", 3),
+        new("porcelain", "accessory.porcelain_sparcs_round", "active.porcelain_sparcs_round", 2),
 
         new("limonad", "accessory.limonad_heat_rocket", "active.limonad_launch_rocket", 5),
         new("limonad", "accessory.limonad_thermobaric_rocket", "active.limonad_thermobaric_rocket", 3),

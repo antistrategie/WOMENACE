@@ -1,217 +1,436 @@
-clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_standard_agl_ammo" {
-    // GFL2's Standard Grenade Launcher Ammo (Support_Ammo_ATG_01_2, the middle of Basic, Standard
-    // and Elite), for Team Porcelain alone: OnlyEquipableBy names the team's tag, which keeps it
-    // out of every other leader's list and lets the team's own list keep it
-    // (SupportTeamEquipSystem). It stays an ammo accessory, so it takes the place of any other.
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_he_grenade" {
+    // Team Porcelain's Load Out boxes. A box goes in the team's special-weapon slot, so its SlotType
+    // is InfantrySpecial and it grants no skill of its own. The fire skill it loads and the uses each
+    // copy adds are in AmmoLoadout.Boxes. Each icon is GFL2's grenade shells in front of a case, the
+    // Basic, Standard or Elite ammo by the box's tier, with the skill it loads in the lower left.
+    // Box I loads the team's own fire, the HE Grenade (active.porcelain_launch_frag_grenade_salvo in
+    // porcelain.kdl).
     set "Title" {
-        set "m_DefaultTranslation" "Standard Grenade Launcher Ammo"
+        set "m_DefaultTranslation" "HE Grenade Box"
     }
     set "ShortName" {
-        set "m_DefaultTranslation" "AGL Ammo"
+        set "m_DefaultTranslation" "HE Grenade"
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Standard supplies used by grenade launcher teams. Can be used by grenade launchers of various calibres. While it is only available in limited quantities, it can produce better results on the battlefield.
+            Basic 40 mm high-explosive grenades, linked for automatic fire. A fragmentation burst that scatters and pins infantry in the open.
 
-            <style="Highlight">+$1% Damage
+            <style="Highlight">+5 HE Grenade uses
 
-            • Only one ammo accessory can be equipped
-            • Only applies to Team Porcelain</style>
+            • Goes in Team Porcelain's Load Out</style>
             """
         clear "m_Placeholders"
-        append "m_Placeholders" bind="SkillTemplate" "passive.porcelain_standard_agl_ammo" path="EventHandlers[0].Properties[0].AmountMult" format="bonus-percent"
     }
-    set "Icon" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipment" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipmentDisabled" asset="porcelain/items/standard_agl_ammo_disabled"
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="porcelain/items/he_grenade"
+    set "IconEquipment" asset="porcelain/items/he_grenade"
+    set "IconEquipmentDisabled" asset="porcelain/items/he_grenade_disabled"
     set "BlackMarketMaxQuantity" 0
+    clear "Tags"
     append "OnlyEquipableBy" "wmgfl_team_porcelain"
     clear "SkillsGranted"
-    append "SkillsGranted" "passive.porcelain_standard_agl_ammo"
 }
 
-clone "SkillTemplate" from="passive.ammo_hollow_points" id="passive.porcelain_standard_agl_ammo" {
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_hedp_grenade" {
     set "Title" {
-        set "m_DefaultTranslation" "AGL Ammo"
+        set "m_DefaultTranslation" "HEDP Grenade Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "HEDP Grenade"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Increases Damage by $1%."
+        set "m_DefaultTranslation" """
+            Standard 40 mm high-explosive dual-purpose grenades. A shaped charge in a fragmenting body, made to punch through light armour.
+
+            <style="Highlight">+3 HEDP Grenade uses
+
+            • Goes in Team Porcelain's Load Out</style>
+            """
         clear "m_Placeholders"
-        append "m_Placeholders" bind="SkillTemplate" "passive.porcelain_standard_agl_ammo" path="EventHandlers[0].Properties[0].AmountMult" format="bonus-percent"
     }
-    // Hollow points' tags mark it as anti-infantry, low-penetration projectile ammo, which this is
-    // not, and its conditional handler applies only to projectile weapons. The bonus applies
-    // plainly across the team's attacks.
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="porcelain/items/hedp_grenade"
+    set "IconEquipment" asset="porcelain/items/hedp_grenade"
+    set "IconEquipmentDisabled" asset="porcelain/items/hedp_grenade_disabled"
+    set "BlackMarketMaxQuantity" 0
     clear "Tags"
-    clear "EventHandlers"
-    append "EventHandlers" type="ChangeProperty" {
-        set "Trigger" enum="UpdateEvent" "OnUpdate"
-        append "Properties" {
-            set "PropertyType" enum="EntityPropertyType" "DamageMult"
-            set "Amount" 0
-            set "AmountMult" 1.2
+    append "OnlyEquipableBy" "wmgfl_team_porcelain"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_airburst_grenade" {
+    set "Title" {
+        set "m_DefaultTranslation" "Airburst Grenade Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Airburst Grenade"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Standard 40 mm programmable airburst grenades. The launcher sets each fuse as it fires, and the grenade bursts above its target to rain fragments into trenches and behind cover.
+
+            <style="Highlight">+3 Airburst Grenade uses
+
+            • Goes in Team Porcelain's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="porcelain/items/airburst_grenade"
+    set "IconEquipment" asset="porcelain/items/airburst_grenade"
+    set "IconEquipmentDisabled" asset="porcelain/items/airburst_grenade_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_porcelain"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_sparcs_round" {
+    set "Title" {
+        set "m_DefaultTranslation" "SPARCS Round Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "SPARCS Round"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Elite 40 mm reconnaissance rounds. The shell climbs over the target and releases a camera pod that drifts down on its rotor, watching the ground below and marking what it sees.
+
+            <style="Highlight">+2 SPARCS Round uses
+
+            • Goes in Team Porcelain's Load Out</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="porcelain/items/sparcs_round"
+    set "IconEquipment" asset="porcelain/items/sparcs_round"
+    set "IconEquipmentDisabled" asset="porcelain/items/sparcs_round_disabled"
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "OnlyEquipableBy" "wmgfl_team_porcelain"
+    clear "SkillsGranted"
+}
+
+// The fire skills boxes II to IV load. None has uses of its own, so every use comes from the
+// boxes loaded (AmmoSwapSystem). The HEDP Grenade is a clone of the K-GMW salvo, and the Airburst
+// Grenade and SPARCS Round are clones of the XGr-20's, each fired on the K-GMW's indirect arc with
+// the team's burst timing (as active.porcelain_launch_frag_grenade_salvo fires). Every
+// ImpactOnSurface entry stays in place, because the preloader indexes all 14. The launcher adds
+// its own damage, armour penetration and armour damage to every hit (30, 30 and 35 on the K-GMW),
+// and each Attack handler's multipliers scale that total into the round's own numbers.
+// HEDP Grenade: the HE Grenade's burst, with each grenade's shaped charge hitting one element at
+// 120 armour penetration in place of the frag's 1 element plus 70% of the unit's. A shaped charge
+// has no blast to spare, so its grenades scatter half as often as the HE Grenade's.
+clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="active.porcelain_hedp_grenade" {
+    set "Title" {
+        set "m_DefaultTranslation" "HEDP Grenade"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a burst of 3 dual-purpose grenades over medium distances. Each shaped charge hits a single element with 120 armour penetration, enough to pierce light vehicles. Ignores cover."
+    }
+    set "Icon" asset="porcelain/skills/hedp_grenade"
+    set "IconDisabled" asset="porcelain/skills/hedp_grenade_disabled"
+    append "Tags" "anti_vehicle"
+    append "Tags" "armor_piercing"
+    set "Uses" 0
+    set "IsPlayingAnimationForEachRepetition" #false
+    set "DelayAfterAnimationTrigger" 0.05
+    set "RepetitionDelay" 0.13
+    // A grenade that lands on a unit's tile hits it, so scatter is the only miss.
+    set "IsAlwaysHitting" #true
+    set "ScatterChance" 15
+    set "EventHandlers" index=0 {
+        set "ElementsHit" 1
+        set "ElementsHitPercentage" 0.0
+        set "ArmorPenetrationMult" 4.0
+    }
+}
+
+// Airburst Grenade: vanilla's XGr-20 airburst salvo, fired as the team's burst. Each grenade bursts
+// over the tile it lands on (impact_airburst_01, shown on the centre tile only) and hits every tile
+// of the XGr-20's area, 3 less damage for each tile from the centre, on 1 element plus 40% of the
+// unit's. The XGr-20 is a direct-fire launcher, so the clone takes the K-GMW's indirect fire,
+// deployment, order and launch sounds.
+clone "SkillTemplate" from="active.fire_airburst_grenade_launcher_xgr_20" id="active.porcelain_airburst_grenade" {
+    set "Title" {
+        set "m_DefaultTranslation" "Airburst Grenade"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a burst of 3 programmable airburst grenades over medium distances. Each one explodes above its target and peppers the area around it with fragments. Ignores cover."
+    }
+    set "Icon" asset="porcelain/skills/airburst_grenade"
+    set "IconDisabled" asset="porcelain/skills/airburst_grenade_disabled"
+    append "Tags" "indirect_fire"
+    append "Tags" "deploy"
+    set "Order" enum="SkillOrder" "OffensiveSpecial2"
+    set "Uses" 0
+    set "IsLineOfFireNeeded" #false
+    set "IsDeploymentRequired" #true
+    set "IsWeaponSetupRequired" #true
+    // The XGr-20 jams 5% of the time, spending the AP for nothing. The K-GMW never does.
+    set "MalfunctionChance" 0
+    set "Repetitions" 3
+    set "IsPlayingAnimationForEachRepetition" #false
+    set "DelayAfterAnimationTrigger" 0.05
+    set "RepetitionDelay" 0.13
+    set "SkipDelayForLastRepetition" #true
+    // A grenade that lands on a unit's tile hits it, so scatter is the only miss.
+    set "IsAlwaysHitting" #true
+    set "ScatterChance" 33
+    clear "SoundsOnAttack"
+    append "SoundsOnAttack" {
+        set "bankId" 7
+        set "itemId" 967296078
+    }
+    append "SoundsOnAttack" {
+        set "bankId" 7
+        set "itemId" 2111764254
+    }
+}
+
+// SPARCS Round: one reconnaissance shell. It flies to a point 20 units over the aimed tile
+// (AirburstRounds) and opens into a camera pod, GFL2's Support Scholar at about half a person's
+// height (porcelain/sparcs/main, a child 20 units over the prefab's root), which hovers there for
+// the reveal's 3 rounds (tile_effect.porcelain_sparcs_pod, PorcelainRoundsSystem). Every tile of a
+// disc reaching 3 tiles out (the round's Disc) is revealed for 3 rounds, and PorcelainRoundsSystem
+// holds that view through each vision update. It marks every enemy on the disc with vanilla's
+// Designated Target when the pod lands and again at the start of each round the pod stands, so an
+// enemy that walks in is marked too. The round lands where aimed, out to 15 tiles. Like vanilla's
+// smoke mortar it is no attack: its handlers only spawn the reveal, so it rolls no hit and deals
+// no damage or suppression. A clone of the XGr-20 salvo for its all-tiles area, set to the
+// K-GMW's indirect fire as the Airburst Grenade is, with the smoke mortar's tags and IsAttack. The
+// XGr-20's own grenade is the submunition dropped from the pod's point to the tile, unseen, so the
+// round's hit lands as the pod opens.
+clone "SkillTemplate" from="active.fire_airburst_grenade_launcher_xgr_20" id="active.porcelain_sparcs_round" {
+    set "Title" {
+        set "m_DefaultTranslation" "SPARCS Round"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a reconnaissance shell that releases a camera pod over the target. The area within 3 tiles of where it lands is revealed for 3 rounds, and every enemy in it is marked as a Designated Target at the start of each of those rounds. Deals no damage."
+    }
+    set "Icon" asset="porcelain/skills/sparcs_round"
+    set "IconDisabled" asset="porcelain/skills/sparcs_round_disabled"
+    clear "Tags"
+    append "Tags" "special_weapon"
+    append "Tags" "indirect_fire"
+    append "Tags" "projectile"
+    append "Tags" "area_of_effect"
+    append "Tags" "deploy"
+    set "Order" enum="SkillOrder" "OffensiveSpecial2"
+    set "Uses" 0
+    set "IsAttack" #false
+    set "IsLineOfFireNeeded" #false
+    set "IsDeploymentRequired" #true
+    set "IsWeaponSetupRequired" #true
+    // The XGr-20 jams 5% of the time, spending the AP for nothing. The K-GMW never does.
+    set "MalfunctionChance" 0
+    set "IsOverridingRanges" #true
+    set "MinRange" 3
+    set "IdealRange" 8
+    set "MaxRange" 15
+    set "IsAlwaysHitting" #true
+    set "CanHitAnotherTile" #false
+    set "AoEChanceToHitCenter" 100
+    set "Scatter" 0
+    set "ScatterChance" 0
+    set "Repetitions" 1
+    set "IsPlayingAnimationForEachRepetition" #false
+    set "DelayAfterAnimationTrigger" 0.05
+    set "IsImpactShownOnHit" #false
+    // The shell opens into the pod without a burst.
+    set "DefaultImpactEffect" #null
+    clear "SoundsOnAttack"
+    append "SoundsOnAttack" {
+        set "bankId" 7
+        set "itemId" 967296078
+    }
+    append "SoundsOnAttack" {
+        set "bankId" 7
+        set "itemId" 2111764254
+    }
+    clear "SoundsOnHit"
+    // The grenade dropped from the pod's point lands unseen, so every surface it can land on
+    // shows nothing and plays nothing, in place of the XGr-20's airburst. All 14 entries stay,
+    // because the preloader indexes them.
+    set "ImpactOnSurface" index=0 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
         }
     }
+    set "ImpactOnSurface" index=1 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=2 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=3 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=4 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=5 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=6 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=7 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=8 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=9 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=10 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=11 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=12 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=13 {
+        set "ImpactEffect" asset="porcelain/no_impact/main"
+        set "Decals" #null
+        set "DecalChance" 0
+        set "RicochetChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    // The XGr-20's Attack, its only handler, gives way to the reveal.
+    remove "EventHandlers" index=0
+    append "EventHandlers" type="SpawnTileEffect" {
+        set "Event" enum="ApplyOnEvent" "OnUse"
+        set "EffectToSpawn" "tile_effect.porcelain_sparcs_reveal"
+        set "CanHitStructures" #true
+        set "ChanceAtCenter" 100
+        set "ChancePerTileFromCenter" 0
+    }
+    // The pod on the aimed tile alone. A tile holds one spawned effect and the later handler
+    // wins, so this one comes second and replaces the centre's reveal with one that carries the pod.
+    append "EventHandlers" type="SpawnTileEffect" {
+        set "Event" enum="ApplyOnEvent" "OnUse"
+        set "EffectToSpawn" "tile_effect.porcelain_sparcs_pod"
+        set "CanHitStructures" #true
+        set "ChanceAtCenter" 100
+        set "ChancePerTileFromCenter" -100
+    }
 }
 
-// Test ammo boxes for Team Porcelain's Load Out, four kinds that stand in for GFL2's special
-// ammo while the system is tried out. A box is equipment that goes in the team's special-weapon
-// slot, never in its accessory slot, so its SlotType is InfantrySpecial and it grants no skill of
-// its own. The fire skill it loads and the uses each copy adds are in AmmoLoadout.Boxes.
-clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_test_ammo_salvo" {
-    set "Title" {
-        set "m_DefaultTranslation" "Test Ammo Box (Salvo)"
-    }
-    set "ShortName" {
-        set "m_DefaultTranslation" "Test Salvo"
-    }
-    set "Description" {
-        set "m_DefaultTranslation" """
-            A test box of grenades for the team's own salvo.
-
-            <style="Highlight">+5 Frag Grenade Salvo uses
-
-            • Goes in Team Porcelain's Load Out</style>
-            """
-        clear "m_Placeholders"
-    }
-    set "SlotType" enum="ItemSlot" "InfantrySpecial"
-    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
-    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
-    set "Icon" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipment" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipmentDisabled" asset="porcelain/items/standard_agl_ammo_disabled"
-    set "BlackMarketMaxQuantity" 0
-    clear "Tags"
-    append "OnlyEquipableBy" "wmgfl_team_porcelain"
-    clear "SkillsGranted"
+// The camera's view: vanilla's Show of Force reveal, held for 3 rounds rather than 2.
+clone "RevealMapTileEffect" from="tile_effect.reveal_map" id="tile_effect.porcelain_sparcs_reveal" {
+    set "RemoveAfterRounds" 3
 }
 
-clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_test_ammo_1" {
-    set "Title" {
-        set "m_DefaultTranslation" "Test Ammo Box 1"
-    }
-    set "ShortName" {
-        set "m_DefaultTranslation" "Test Ammo 1"
-    }
-    set "Description" {
-        set "m_DefaultTranslation" """
-            A test box of special grenades.
-
-            <style="Highlight">+4 Test Ammo 1 uses
-
-            • Goes in Team Porcelain's Load Out</style>
-            """
-        clear "m_Placeholders"
-    }
-    set "SlotType" enum="ItemSlot" "InfantrySpecial"
-    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
-    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
-    set "Icon" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipment" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipmentDisabled" asset="porcelain/items/standard_agl_ammo_disabled"
-    set "BlackMarketMaxQuantity" 0
-    clear "Tags"
-    append "OnlyEquipableBy" "wmgfl_team_porcelain"
-    clear "SkillsGranted"
-}
-
-clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_test_ammo_2" {
-    set "Title" {
-        set "m_DefaultTranslation" "Test Ammo Box 2"
-    }
-    set "ShortName" {
-        set "m_DefaultTranslation" "Test Ammo 2"
-    }
-    set "Description" {
-        set "m_DefaultTranslation" """
-            A test box of special grenades.
-
-            <style="Highlight">+3 Test Ammo 2 uses
-
-            • Goes in Team Porcelain's Load Out</style>
-            """
-        clear "m_Placeholders"
-    }
-    set "SlotType" enum="ItemSlot" "InfantrySpecial"
-    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
-    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
-    set "Icon" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipment" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipmentDisabled" asset="porcelain/items/standard_agl_ammo_disabled"
-    set "BlackMarketMaxQuantity" 0
-    clear "Tags"
-    append "OnlyEquipableBy" "wmgfl_team_porcelain"
-    clear "SkillsGranted"
-}
-
-clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_test_ammo_3" {
-    set "Title" {
-        set "m_DefaultTranslation" "Test Ammo Box 3"
-    }
-    set "ShortName" {
-        set "m_DefaultTranslation" "Test Ammo 3"
-    }
-    set "Description" {
-        set "m_DefaultTranslation" """
-            A test box of special grenades.
-
-            <style="Highlight">+2 Test Ammo 3 uses
-
-            • Goes in Team Porcelain's Load Out</style>
-            """
-        clear "m_Placeholders"
-    }
-    set "SlotType" enum="ItemSlot" "InfantrySpecial"
-    // A box is no ammo accessory, so it never displaces the one in the accessory slot.
-    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
-    set "Icon" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipment" asset="porcelain/items/standard_agl_ammo"
-    set "IconEquipmentDisabled" asset="porcelain/items/standard_agl_ammo_disabled"
-    set "BlackMarketMaxQuantity" 0
-    clear "Tags"
-    append "OnlyEquipableBy" "wmgfl_team_porcelain"
-    clear "SkillsGranted"
-}
-
-// The test fire skills a box loads: the team's salvo under another name, with no uses of their
-// own, so every use comes from the boxes loaded. Each is a fresh clone of the K-GMW salvo with
-// the team's icon and burst timing (active.porcelain_launch_frag_grenade_salvo), and every
-// ImpactOnSurface entry stays as cloned.
-clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="active.porcelain_test_ammo_1" {
-    set "Title" {
-        set "m_DefaultTranslation" "Test Ammo 1"
-    }
-    set "Icon" asset="weapon/porcelain/SkillIcon"
-    set "IconDisabled" asset="weapon/porcelain/SkillIconDisabled"
-    set "Uses" 0
-    set "IsPlayingAnimationForEachRepetition" #false
-    set "DelayAfterAnimationTrigger" 0.05
-    set "RepetitionDelay" 0.13
-}
-
-clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="active.porcelain_test_ammo_2" {
-    set "Title" {
-        set "m_DefaultTranslation" "Test Ammo 2"
-    }
-    set "Icon" asset="weapon/porcelain/SkillIcon"
-    set "IconDisabled" asset="weapon/porcelain/SkillIconDisabled"
-    set "Uses" 0
-    set "IsPlayingAnimationForEachRepetition" #false
-    set "DelayAfterAnimationTrigger" 0.05
-    set "RepetitionDelay" 0.13
-}
-
-clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="active.porcelain_test_ammo_3" {
-    set "Title" {
-        set "m_DefaultTranslation" "Test Ammo 3"
-    }
-    set "Icon" asset="weapon/porcelain/SkillIcon"
-    set "IconDisabled" asset="weapon/porcelain/SkillIconDisabled"
-    set "Uses" 0
-    set "IsPlayingAnimationForEachRepetition" #false
-    set "DelayAfterAnimationTrigger" 0.05
-    set "RepetitionDelay" 0.13
+// The aimed tile's reveal, which also stands the camera pod there for its 3 rounds. The prefab
+// holds the pod at its hover height, and PorcelainRoundsSystem centres it on the tile and turns it.
+clone "RevealMapTileEffect" from="tile_effect.reveal_map" id="tile_effect.porcelain_sparcs_pod" {
+    set "RemoveAfterRounds" 3
+    set "SpawnObjectOrEffect" asset="porcelain/sparcs/main"
+    set "AmountOfPrefabsSpawned" 1
+    set "RandomlyRotateObjectOrEffect" #false
+    set "ObjectOrEffectDestroyDelay" 0.0
 }
 
 // Switch Ammo, which opens the panel that changes the fire skill the weapon shows

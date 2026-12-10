@@ -175,12 +175,12 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.fabric" {
 
     // The crew are Doll Community, so the portraits stand on its disc, as a Doll's do.
     set "FactionBackground" asset="factions/background_doll_community_1180x1040"
-    set "BigBackground" asset="factions/background_doll_community_972x906"
     set "SlotFactionBackground" asset="factions/background_doll_community_162x162"
 
     // GFL2 gives the team no voice but its skill call-out, so every bark the leader inherits is
     // silent, and the moods are blank, as Carda's lines are her own.
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" 0
         set "itemId" 0
     }

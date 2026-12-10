@@ -18,5 +18,8 @@ internal static class AirburstRounds
         // Team Fabric's NL-IDFM Round: the mortar's frag shell bursts into 14 flashbangs over a
         // disc around the aimed tile.
         new("active.fabric_nl_idfm_round", "active.launch_medium_mortar_frag", 10f, Disc: 3),
+        // Team Porcelain's SPARCS Round: the launcher's grenade opens 20 units over the aimed tile
+        // into a hovering camera pod (PorcelainRoundsSystem), which reveals and marks the disc.
+        new("active.porcelain_sparcs_round", "active.porcelain_launch_frag_grenade_salvo", 20f, Disc: 3),
     ];
 }

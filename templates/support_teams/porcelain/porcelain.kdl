@@ -73,6 +73,9 @@ clone "WeaponTemplate" from="specialweapon.tripod_auto_grenade_launcher" id="wea
     set "SlotType" enum="ItemSlot" "InfantryWeapon"
     set "Model" #null
     set "ModelSecondary" #null
+    // The K-GMW reaches 10 tiles. The team reaches 12, which every fire skill but the SPARCS
+    // Round (15, its own) takes from the weapon.
+    set "MaxRange" 12
 
     set "Icon" asset="weapon/porcelain/Icon"
     set "IconEquipment" asset="weapon/porcelain/IconEquipment"
@@ -86,9 +89,9 @@ clone "WeaponTemplate" from="specialweapon.tripod_auto_grenade_launcher" id="wea
     // encumbrance stay as the K-GMW has them, and Switch Ammo comes last.
     clear "SkillsGranted"
     append "SkillsGranted" "active.porcelain_launch_frag_grenade_salvo"
-    append "SkillsGranted" "active.porcelain_test_ammo_1"
-    append "SkillsGranted" "active.porcelain_test_ammo_2"
-    append "SkillsGranted" "active.porcelain_test_ammo_3"
+    append "SkillsGranted" "active.porcelain_hedp_grenade"
+    append "SkillsGranted" "active.porcelain_airburst_grenade"
+    append "SkillsGranted" "active.porcelain_sparcs_round"
     append "SkillsGranted" "active.infantry_deploy_heavy_weapon"
     append "SkillsGranted" "passive.encumbered"
     append "SkillsGranted" "active.porcelain_switch_ammo"
@@ -98,6 +101,12 @@ clone "WeaponTemplate" from="specialweapon.tripod_auto_grenade_launcher" id="wea
 // A clone, so vanilla's K-GMW keeps its own. Every ImpactOnSurface entry stays as cloned (the
 // preloader indexes all 14).
 clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="active.porcelain_launch_frag_grenade_salvo" {
+    set "Title" {
+        set "m_DefaultTranslation" "HE Grenade"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Fire a burst of 3 high-explosive grenades over medium distances. Can inflict heavy damage on multiple unarmoured targets and ignores cover."
+    }
     set "Icon" asset="weapon/porcelain/SkillIcon"
     set "IconDisabled" asset="weapon/porcelain/SkillIconDisabled"
     set "Uses" 10
@@ -107,6 +116,11 @@ clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="act
     set "IsPlayingAnimationForEachRepetition" #false
     set "DelayAfterAnimationTrigger" 0.05
     set "RepetitionDelay" 0.13
+    // Each grenade still scatters on its own, but as often as a mortar shell does (33% for one
+    // tile) rather than the K-GMW's 60%. A grenade that lands on a unit's tile hits it, so
+    // scatter is the only miss.
+    set "ScatterChance" 33
+    set "IsAlwaysHitting" #true
 }
 
 clone "EntityTemplate" from="player_squad.carda" id="player_squad.porcelain" {
@@ -178,12 +192,12 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.porcelain"
 
     // The crew are Doll Community, so the portraits stand on its disc, as a Doll's do.
     set "FactionBackground" asset="factions/background_doll_community_1180x1040"
-    set "BigBackground" asset="factions/background_doll_community_972x906"
     set "SlotFactionBackground" asset="factions/background_doll_community_162x162"
 
     // GFL2 gives the team no voice but its skill call-out, so every bark the leader inherits is
     // silent, and the moods are blank, as Carda's lines are her own.
-    set "HiringSelectBarkSound" {
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
         set "bankId" 0
         set "itemId" 0
     }
