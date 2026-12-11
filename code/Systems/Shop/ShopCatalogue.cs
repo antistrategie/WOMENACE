@@ -8,12 +8,20 @@ namespace WOMENACE.Code;
 public sealed class ShopCatalogue
 {
     public const int PartPrice = 100;
+    // Support team kit: Kalina sells the shared accessories and each team's Basic box at one price,
+    // and buys back accessories and Basic boxes at one price and Standard boxes at another. Elite
+    // boxes come only from Procurement and affinity, and she never buys them.
+    public const int SupportItemPrice = 200;
+    public const int SupportItemSalePrice = 50;
+    public const int StandardBoxSalePrice = 100;
 
     private static readonly (bool Buy, LocalisedText Name, Func<IEnumerable<Group>> Groups)[] Definitions =
     {
         (true, new LocalisedText("WOMENACE::ui/procurement/pieces", "Collapse Pieces"), PieceGroups),
         (true, new LocalisedText("WOMENACE::ui/workshop/weapon_parts", "Weapon Parts"), PartGroups),
+        (true, new LocalisedText("WOMENACE::ui/kalina/support_teams", "Support Teams"), SupportBuyGroups),
         (false, new LocalisedText("WOMENACE::ui/kalina/gifts", "Gifts"), GiftGroups),
+        (false, new LocalisedText("WOMENACE::ui/kalina/support_teams", "Support Teams"), SupportSellGroups),
     };
 
     public IReadOnlyList<Category> Categories { get; }
@@ -56,6 +64,36 @@ public sealed class ShopCatalogue
     {
         // Gift sale prices use the same TradeValue as their base Doll affinity.
         yield return new Group(null, GiftCatalog.All().Select(template => new Entry(template, template.TradeValue)).ToList());
+    }
+
+    private static IEnumerable<Group> SupportBuyGroups()
+    {
+        yield return new Group(Locale.Text("WOMENACE::ui/kalina/support_accessories", "ACCESSORIES"),
+            SupportTeams.SharedItems().Select(template => new Entry(template, SupportItemPrice)).ToList());
+        yield return new Group(Locale.Text("WOMENACE::ui/kalina/support_ammo", "AMMO"),
+            BoxEntries(box => box.Tier == AmmoLoadout.Tier.Basic ? SupportItemPrice : 0).ToList());
+    }
+
+    private static IEnumerable<Group> SupportSellGroups()
+    {
+        yield return new Group(Locale.Text("WOMENACE::ui/kalina/support_accessories", "ACCESSORIES"),
+            SupportTeams.SharedItems().Select(template => new Entry(template, SupportItemSalePrice)).ToList());
+        foreach (var team in SupportTeams.All)
+            yield return new Group(team.Name.ToUpperInvariant(),
+                BoxEntries(box => box.Team != team.Name ? 0 : box.Tier switch
+                {
+                    AmmoLoadout.Tier.Basic => SupportItemSalePrice,
+                    AmmoLoadout.Tier.Standard => StandardBoxSalePrice,
+                    _ => 0,
+                }).ToList());
+    }
+
+    // The boxes a price rule gives a positive price, in registry order.
+    private static IEnumerable<Entry> BoxEntries(Func<AmmoLoadout.Box, int> price)
+    {
+        foreach (var box in AmmoLoadout.Boxes)
+            if (price(box) is var amount and > 0 && Templates.ById<AccessoryTemplate>(box.Id) is { } template)
+                yield return new Entry(template, amount);
     }
 
     public long Total(IReadOnlyDictionary<string, int> selection)

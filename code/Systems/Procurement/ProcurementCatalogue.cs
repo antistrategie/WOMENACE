@@ -10,6 +10,7 @@ public sealed class ProcurementCatalogue
     public const string TypeWeapon = "weapon";
     public const string TypeArmour = "armour";
     public const string TypeVehicle = "vehicle";
+    public const string TypeAccessory = "accessory";
 
     // Limits count owned Procurement copies. Affinity grants have their own ledger.
     private static readonly (string Id, int Limit)[] SpecialItems =
@@ -57,6 +58,14 @@ public sealed class ProcurementCatalogue
             // The first entry wins deduplication, so explicit limits precede standard stock.
             foreach (var (id, limit) in SpecialItems)
                 Add(entries, id, ProcurementSection.Special, log, limit);
+            // Support team ammo stays off the black market, so its boxes are named here: each
+            // team's Elite box once among the special equipment, its Standard boxes freely among
+            // the standard equipment.
+            foreach (var box in AmmoLoadout.Boxes)
+                if (box.Tier == AmmoLoadout.Tier.Elite)
+                    Add(entries, box.Id, ProcurementSection.Special, log, 1);
+                else if (box.Tier == AmmoLoadout.Tier.Standard)
+                    Add(entries, box.Id, ProcurementSection.Equipment, log);
             AddOptional(entries, EquipmentEntries<WeaponTemplate>(), nameof(WeaponTemplate), log);
             AddOptional(entries, EquipmentEntries<ArmorTemplate>(), nameof(ArmorTemplate), log);
             AddOptional(entries, EquipmentEntries<VehicleItemTemplate>(), nameof(VehicleItemTemplate), log);
@@ -195,6 +204,7 @@ public sealed class ProcurementCatalogue
         public Sprite Icon => Template?.TryCast<ItemTemplate>()?.IconEquipment ?? Template?.Icon;
         public string Type => Template?.TryCast<VehicleItemTemplate>() != null ? TypeVehicle
             : Template?.TryCast<ArmorTemplate>() != null ? TypeArmour
+            : Template?.TryCast<AccessoryTemplate>() != null ? TypeAccessory
             : TypeWeapon;
     }
 

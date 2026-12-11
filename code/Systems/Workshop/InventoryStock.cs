@@ -33,11 +33,16 @@ internal sealed class InventoryStock
             || !_owned.GetRawInstances().TryGetValue(template, out var items))
             yield break;
         var reserved = _reserved.GetValueOrDefault(template.GetID());
+        // A box in a support team's Load Out sits in no container but is in use (AmmoLoadout).
+        // Only box templates are checked, so a large stack of coins reads no guids.
+        var box = AmmoLoadout.BoxOf(template.TryCast<ItemTemplate>()) != null;
         var count = items.Count;
         for (var i = 0; i < count; i++)
         {
             var item = items[i];
             if (item == null || _equipped.Contains(item.Pointer) || item.GetContainer() != null || item.IsTemporary())
+                continue;
+            if (box && AmmoLoadout.SlottedBy(item.GetGuid()) != null)
                 continue;
             if (reserved > 0)
             {

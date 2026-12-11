@@ -3,6 +3,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
     // is InfantrySpecial and it grants no skill of its own. The fire skill it loads and the uses
     // each copy adds are in AmmoLoadout.Boxes. Each icon is GFL2's ammo in front of a case, the
     // Basic, Standard or Elite ammo by the box's tier, with the skill it loads in the lower left.
+    // A box deploys for 10 supplies when Basic, 15 when Standard and 20 when Elite.
     // Box I loads the team's own fire, the HE Round (active.fabric_launch_mortar_frag in
     // fabric.kdl).
     set "Title" {
@@ -27,8 +28,12 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
     set "Icon" asset="fabric/items/he_round"
     set "IconEquipment" asset="fabric/items/he_round"
     set "IconEquipmentDisabled" asset="fabric/items/he_round_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 10
+    }
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
+    append "Tags" "jy_no_sell"
     append "OnlyEquipableBy" "wmgfl_team_fabric"
     clear "SkillsGranted"
 }
@@ -55,8 +60,12 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
     set "Icon" asset="fabric/items/white_phosphorus_round"
     set "IconEquipment" asset="fabric/items/white_phosphorus_round"
     set "IconEquipmentDisabled" asset="fabric/items/white_phosphorus_round_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 15
+    }
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
+    append "Tags" "jy_no_sell"
     append "OnlyEquipableBy" "wmgfl_team_fabric"
     clear "SkillsGranted"
 }
@@ -72,7 +81,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
         set "m_DefaultTranslation" """
             Standard mortar rounds fitted with a guidance kit. They home in on a designated target from far beyond the mortar's usual reach and strike it without fail.
 
-            <style="Highlight">+3 Guided Mortar Round uses
+            <style="Highlight">+5 Guided Mortar Round uses
 
             • Goes in Team Fabric's Load Out</style>
             """
@@ -83,8 +92,12 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
     set "Icon" asset="fabric/items/guided_mortar_round"
     set "IconEquipment" asset="fabric/items/guided_mortar_round"
     set "IconEquipmentDisabled" asset="fabric/items/guided_mortar_round_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 15
+    }
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
+    append "Tags" "jy_no_sell"
     append "OnlyEquipableBy" "wmgfl_team_fabric"
     clear "SkillsGranted"
 }
@@ -98,9 +111,9 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Elite non-lethal indirect-fire munitions. Each round bursts high over the target area and scatters a cluster of flashbang submunitions across it.
+            Rare non-lethal indirect-fire munitions. Each round bursts high over the target area and scatters a cluster of flashbang submunitions across it.
 
-            <style="Highlight">+2 NL-IDFM Round uses
+            <style="Highlight">+3 NL-IDFM Round uses
 
             • Goes in Team Fabric's Load Out</style>
             """
@@ -111,8 +124,12 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
     set "Icon" asset="fabric/items/nl_idfm_round"
     set "IconEquipment" asset="fabric/items/nl_idfm_round"
     set "IconEquipmentDisabled" asset="fabric/items/nl_idfm_round_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 20
+    }
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
+    append "Tags" "jy_no_sell"
     append "OnlyEquipableBy" "wmgfl_team_fabric"
     clear "SkillsGranted"
 }

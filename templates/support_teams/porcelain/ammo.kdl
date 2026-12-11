@@ -3,6 +3,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
     // is InfantrySpecial and it grants no skill of its own. The fire skill it loads and the uses each
     // copy adds are in AmmoLoadout.Boxes. Each icon is GFL2's grenade shells in front of a case, the
     // Basic, Standard or Elite ammo by the box's tier, with the skill it loads in the lower left.
+    // A box deploys for 10 supplies when Basic, 15 when Standard and 20 when Elite.
     // Box I loads the team's own fire, the HE Grenade (active.porcelain_launch_frag_grenade_salvo in
     // porcelain.kdl).
     set "Title" {
@@ -27,8 +28,12 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
     set "Icon" asset="porcelain/items/he_grenade"
     set "IconEquipment" asset="porcelain/items/he_grenade"
     set "IconEquipmentDisabled" asset="porcelain/items/he_grenade_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 10
+    }
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
+    append "Tags" "jy_no_sell"
     append "OnlyEquipableBy" "wmgfl_team_porcelain"
     clear "SkillsGranted"
 }
@@ -44,7 +49,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
         set "m_DefaultTranslation" """
             Standard 40 mm high-explosive dual-purpose grenades. A shaped charge in a fragmenting body, made to punch through light armour.
 
-            <style="Highlight">+3 HEDP Grenade uses
+            <style="Highlight">+5 HEDP Grenade uses
 
             • Goes in Team Porcelain's Load Out</style>
             """
@@ -55,8 +60,12 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
     set "Icon" asset="porcelain/items/hedp_grenade"
     set "IconEquipment" asset="porcelain/items/hedp_grenade"
     set "IconEquipmentDisabled" asset="porcelain/items/hedp_grenade_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 15
+    }
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
+    append "Tags" "jy_no_sell"
     append "OnlyEquipableBy" "wmgfl_team_porcelain"
     clear "SkillsGranted"
 }
@@ -72,7 +81,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
         set "m_DefaultTranslation" """
             Standard 40 mm programmable airburst grenades. The launcher sets each fuse as it fires, and the grenade bursts above its target to rain fragments into trenches and behind cover.
 
-            <style="Highlight">+3 Airburst Grenade uses
+            <style="Highlight">+5 Airburst Grenade uses
 
             • Goes in Team Porcelain's Load Out</style>
             """
@@ -83,8 +92,12 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
     set "Icon" asset="porcelain/items/airburst_grenade"
     set "IconEquipment" asset="porcelain/items/airburst_grenade"
     set "IconEquipmentDisabled" asset="porcelain/items/airburst_grenade_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 15
+    }
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
+    append "Tags" "jy_no_sell"
     append "OnlyEquipableBy" "wmgfl_team_porcelain"
     clear "SkillsGranted"
 }
@@ -98,9 +111,9 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Elite 40 mm reconnaissance rounds. The shell climbs over the target and releases a camera pod that drifts down on its rotor, watching the ground below and marking what it sees.
+            Rare 40 mm reconnaissance rounds. The shell climbs over the target and releases a camera pod that drifts down on its rotor, watching the ground below and marking what it sees.
 
-            <style="Highlight">+2 SPARCS Round uses
+            <style="Highlight">+3 SPARCS Round uses
 
             • Goes in Team Porcelain's Load Out</style>
             """
@@ -111,8 +124,12 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
     set "Icon" asset="porcelain/items/sparcs_round"
     set "IconEquipment" asset="porcelain/items/sparcs_round"
     set "IconEquipmentDisabled" asset="porcelain/items/sparcs_round_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 20
+    }
     set "BlackMarketMaxQuantity" 0
     clear "Tags"
+    append "Tags" "jy_no_sell"
     append "OnlyEquipableBy" "wmgfl_team_porcelain"
     clear "SkillsGranted"
 }

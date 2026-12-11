@@ -22,41 +22,50 @@ public static class AmmoLoadout
 {
     public const int SlotCount = 4;
 
-    // A kind of box: the team it is for, its item template, the fire skill it loads and the uses
-    // each copy adds to that skill. The uses live here because no item field can carry them.
+    // The grade of ammunition a box holds, which its description and icon name. It sets where the
+    // box is found: Kalina sells Basic boxes and buys back all but Elite ones (ShopCatalogue), and
+    // Procurement draws Standard and Elite ones (ProcurementCatalogue).
+    public enum Tier { Basic, Standard, Elite }
+
+    // A kind of box: the team it is for, its item template, the fire skill it loads, the uses
+    // each copy adds to that skill and its tier. The uses live here because no item field can
+    // carry them.
     public sealed class Box
     {
-        public Box(string team, string id, string fireSkillId, int usesPerBox)
+        public Box(string team, string id, string fireSkillId, int usesPerBox, Tier tier)
         {
             Team = team;
             Id = id;
             FireSkillId = fireSkillId;
             UsesPerBox = usesPerBox;
+            Tier = tier;
         }
 
         public string Team { get; }
         public string Id { get; }
         public string FireSkillId { get; }
         public int UsesPerBox { get; }
+        public Tier Tier { get; }
     }
 
     public static readonly Box[] Boxes =
     {
         // Each team's four boxes: the first loads its base fire, the rest one fire skill each.
-        new("porcelain", "accessory.porcelain_he_grenade", "active.porcelain_launch_frag_grenade_salvo", 5),
-        new("porcelain", "accessory.porcelain_hedp_grenade", "active.porcelain_hedp_grenade", 3),
-        new("porcelain", "accessory.porcelain_airburst_grenade", "active.porcelain_airburst_grenade", 3),
-        new("porcelain", "accessory.porcelain_sparcs_round", "active.porcelain_sparcs_round", 2),
+        // Box I is Basic, II and III Standard, and IV Elite.
+        new("porcelain", "accessory.porcelain_he_grenade", "active.porcelain_launch_frag_grenade_salvo", 5, Tier.Basic),
+        new("porcelain", "accessory.porcelain_hedp_grenade", "active.porcelain_hedp_grenade", 5, Tier.Standard),
+        new("porcelain", "accessory.porcelain_airburst_grenade", "active.porcelain_airburst_grenade", 5, Tier.Standard),
+        new("porcelain", "accessory.porcelain_sparcs_round", "active.porcelain_sparcs_round", 3, Tier.Elite),
 
-        new("limonad", "accessory.limonad_heat_rocket", "active.limonad_launch_rocket", 5),
-        new("limonad", "accessory.limonad_thermobaric_rocket", "active.limonad_thermobaric_rocket", 3),
-        new("limonad", "accessory.limonad_beehive_round", "active.limonad_beehive_round", 3),
-        new("limonad", "accessory.limonad_tandem_heat_rocket", "active.limonad_tandem_heat_rocket", 2),
+        new("limonad", "accessory.limonad_heat_rocket", "active.limonad_launch_rocket", 5, Tier.Basic),
+        new("limonad", "accessory.limonad_thermobaric_rocket", "active.limonad_thermobaric_rocket", 5, Tier.Standard),
+        new("limonad", "accessory.limonad_beehive_round", "active.limonad_beehive_round", 3, Tier.Standard),
+        new("limonad", "accessory.limonad_tandem_heat_rocket", "active.limonad_tandem_heat_rocket", 3, Tier.Elite),
 
-        new("fabric", "accessory.fabric_he_round", "active.fabric_launch_mortar_frag", 5),
-        new("fabric", "accessory.fabric_white_phosphorus_round", "active.fabric_white_phosphorus_round", 3),
-        new("fabric", "accessory.fabric_guided_mortar_round", "active.fabric_guided_mortar_round", 3),
-        new("fabric", "accessory.fabric_nl_idfm_round", "active.fabric_nl_idfm_round", 2),
+        new("fabric", "accessory.fabric_he_round", "active.fabric_launch_mortar_frag", 5, Tier.Basic),
+        new("fabric", "accessory.fabric_white_phosphorus_round", "active.fabric_white_phosphorus_round", 3, Tier.Standard),
+        new("fabric", "accessory.fabric_guided_mortar_round", "active.fabric_guided_mortar_round", 5, Tier.Standard),
+        new("fabric", "accessory.fabric_nl_idfm_round", "active.fabric_nl_idfm_round", 3, Tier.Elite),
     };
 
     private static readonly Dictionary<string, Box> ById = IndexBoxes();

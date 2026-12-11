@@ -72,6 +72,7 @@ internal sealed partial class ProcurementView
             AddFilter(filters, ProcurementCatalogue.TypeWeapon, Locale.Text("WOMENACE::ui/procurement/weapons", "Weapons"));
             AddFilter(filters, ProcurementCatalogue.TypeArmour, Locale.Text("WOMENACE::ui/procurement/armour", "Armour"));
             AddFilter(filters, ProcurementCatalogue.TypeVehicle, Locale.Text("WOMENACE::ui/procurement/vehicles", "Vehicles"));
+            AddFilter(filters, ProcurementCatalogue.TypeAccessory, Locale.Text("WOMENACE::ui/procurement/accessories", "Accessories"));
         }
         _poolItems = Element("wm-proc-pool-items", detail);
         BuildPoolItems();

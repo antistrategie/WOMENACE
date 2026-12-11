@@ -1,0 +1,156 @@
+clone "AccessoryTemplate" from="accessory.camouflage_kit" id="accessory.wmgfl_support_camouflage_kit" {
+    // The accessories any support team may take (wmgfl_support_item, read by
+    // SupportTeamEquipSystem), and no Doll or vanilla squad. The Night Vision Goggles and Target
+    // Designator keep their item's skill. The Ballistic Calculator and the Camouflage Kit grant a
+    // passive that adds its bonus once, so a second copy adds nothing, and the kit's bonus waits
+    // for the team to stand still. Vanilla's own item text is looked up by the item's id, so each
+    // clone carries its own, with the numbers its skill states. Each icon is the item's art with
+    // the Doll community emblem in the lower left, as the ammo boxes carry their round's mark. They
+    // are bought and sold at Kalina's shop (ShopCatalogue), never at the black market.
+    set "Title" {
+        set "m_DefaultTranslation" "Camouflage Kit"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Camo Kit"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "An arrangement of additional camouflage items like face paint, heat absorbent capes, and foliage suits, laid over the position once the team has dug in. Increases <link=\"concealment\">Concealment</link> by 3 after standing still for a turn. Made for support teams."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="support_teams/items/camouflage_kit"
+    set "IconEquipment" asset="support_teams/items/camouflage_kit"
+    set "IconEquipmentDisabled" asset="support_teams/items/camouflage_kit_disabled"
+    clear "SkillsGranted"
+    append "SkillsGranted" "passive.wmgfl_support_camouflage_kit"
+    set "BlackMarketMaxQuantity" 0
+    append "Tags" "wmgfl_support_item"
+    append "Tags" "jy_no_sell"
+}
+
+clone "AccessoryTemplate" from="accessory.nightvision_goggles" id="accessory.wmgfl_support_nightvision_goggles" {
+    set "Title" {
+        set "m_DefaultTranslation" "Night Vision Goggles"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "NV Goggles"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A set of powerful night vision goggles that remove all nighttime vision reduction. Made for support teams."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="support_teams/items/nightvision_goggles"
+    set "IconEquipment" asset="support_teams/items/nightvision_goggles"
+    set "IconEquipmentDisabled" asset="support_teams/items/nightvision_goggles_disabled"
+    set "BlackMarketMaxQuantity" 0
+    append "Tags" "wmgfl_support_item"
+    append "Tags" "jy_no_sell"
+}
+
+clone "AccessoryTemplate" from="accessory.target_designator" id="accessory.wmgfl_support_target_designator" {
+    set "Title" {
+        set "m_DefaultTranslation" "Target Designator"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Designator"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Marks an infantry squad, vehicle or building for the duration of 2 rounds, even when it moves out of sight. Certain guided weapons and offmap assets can only fire on marked targets. All attacks on marked targets have their <link=\"accuracy\">Accuracy</link> increased by 20%. Made for support teams."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="support_teams/items/target_designator"
+    set "IconEquipment" asset="support_teams/items/target_designator"
+    set "IconEquipmentDisabled" asset="support_teams/items/target_designator_disabled"
+    set "BlackMarketMaxQuantity" 0
+    append "Tags" "wmgfl_support_item"
+    append "Tags" "jy_no_sell"
+}
+
+clone "AccessoryTemplate" from="accessory.smart_gun_link" id="accessory.wmgfl_support_ballistic_calculator" {
+    // Vanilla's Smart Gun Link under another name and icon: its passive is the flat +10 Accuracy.
+    set "Title" {
+        set "m_DefaultTranslation" "Ballistic Calculator Program"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Ballistic Calc"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A rugged tablet running a fire control program that works out range, drop and drift for every shot. Increases <link=\"accuracy\">Accuracy</link> by 10%. Made for support teams."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="support_teams/items/ballistic_calculator"
+    set "IconEquipment" asset="support_teams/items/ballistic_calculator"
+    set "IconEquipmentDisabled" asset="support_teams/items/ballistic_calculator_disabled"
+    clear "SkillsGranted"
+    append "SkillsGranted" "passive.wmgfl_support_ballistic_calculator"
+    set "BlackMarketMaxQuantity" 0
+    append "Tags" "wmgfl_support_item"
+    append "Tags" "jy_no_sell"
+}
+
+clone "SkillTemplate" from="passive.smart_gun_link" id="passive.wmgfl_support_ballistic_calculator" {
+    // A team may carry two of the same accessory, and each item grants its own passive. The bonus
+    // is an effect added once, so a second Ballistic Calculator adds nothing. The "10"
+    // placeholder is vanilla's and the effect keeps vanilla's handler, so the text follows it.
+    set "Title" {
+        set "m_DefaultTranslation" "Ballistic Calculator Program"
+    }
+    clear "EventHandlers"
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnMissionStart"
+        set "SkillToAdd" "effect.wmgfl_support_ballistic_calculator"
+        set "OnlyWhenSkillNotPresent" #true
+    }
+}
+
+clone "SkillTemplate" from="passive.smart_gun_link" id="effect.wmgfl_support_ballistic_calculator" {
+    // Smart Gun Link's own +10 Accuracy, hidden because the item's passive already shows it.
+    set "IsHidden" #true
+}
+
+clone "SkillTemplate" from="passive.camouflage_kit" id="passive.wmgfl_support_camouflage_kit" {
+    // Steady Gun's way of waiting for the team to stand still: its effect carries an Odin-only
+    // stationary condition that KDL cannot write, so the kit adds a clone of that effect at the
+    // start of the mission in place of vanilla's flat Concealment. A second kit adds no second
+    // effect. Vanilla's text states its flat bonus, so the clone carries its own. Vanilla's
+    // passive shows its status icon all the time, and this one is hidden, so the bar shows the
+    // Camouflaged effect only while it holds, as it shows Steady Gun's.
+    set "Title" {
+        set "m_DefaultTranslation" "Camouflage Kit Effect"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Increases <link=\"concealment\">Concealment</link> by 3 after standing still for a turn, effect does not stack."
+        clear "m_Placeholders"
+    }
+    set "IsHidden" #true
+    clear "EventHandlers"
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnMissionStart"
+        set "SkillToAdd" "effect.wmgfl_support_camouflage"
+        set "OnlyWhenSkillNotPresent" #true
+    }
+}
+
+clone "SkillTemplate" from="effect.steady_gun" id="effect.wmgfl_support_camouflage" {
+    // Steady Gun's effect with its accuracy, vision and range given up for Concealment. It shows
+    // only while the condition holds.
+    set "Title" {
+        set "m_DefaultTranslation" "Camouflaged"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "The Camouflage Kit is laid over the position: +3 <link=\"concealment\">Concealment</link> while the team stands still."
+    }
+    set "Icon" asset="support_teams/effects/camouflage"
+    remove "EventHandlers" index=1
+    // A typed set builds a fresh handler, so its event and hiding are set here and Steady Gun's
+    // stationary condition is put back by SupportTeamPerkSystem.
+    set "EventHandlers" index=0 type="ChangePropertyConditional" {
+        set "Event" enum="EventType" "OnUpdate"
+        set "HideIfNotActive" #true
+        clear "Properties"
+        append "Properties" {
+            set "PropertyType" enum="EntityPropertyType" "Concealment"
+            set "Amount" 3
+            set "AmountMult" 1.0
+        }
+    }
+}
