@@ -9,9 +9,9 @@ using UnityEngine;
 
 namespace WOMENACE.Code;
 
-// Team Porcelain's SPARCS Round (active.porcelain_sparcs_round): its shell flies to a point 20
-// units over the aimed tile (AirburstRounds, BurstHeight) and opens into a camera pod, which
-// reveals a disc around the tile and marks the enemies on it.
+// Team Porcelain's SPARCS Round (active.porcelain_sparcs_round): its shell flies to a point over
+// the aimed tile (its Airburst's BurstHeight) and opens into a camera pod, which reveals a disc
+// around the tile and marks the enemies on it.
 //
 // The tile effects. The round lays tile_effect.porcelain_sparcs_reveal over its disc and
 // tile_effect.porcelain_sparcs_pod, a reveal that also carries the pod, on the aimed tile. Each
@@ -23,9 +23,9 @@ namespace WOMENACE.Code;
 // submunition from there to the tile. The submunition's renderers are destroyed, so nothing is
 // seen between the shell and the pod. The pod tile effect's spawned object is the pod
 // (porcelain/sparcs/main), kept for its 3 rounds. The prefab carries the hover: its root stands
-// on the tile and the pod is a child 20 units above it, where the shell opened. A tile effect
-// stands its object at a random spot inside the tile, so each frame puts the root back on the
-// tile's centre and turns the pod on its rotor with a bob.
+// on the tile and the pod is a child held at the round's BurstHeight above it, where the shell
+// opened. A tile effect stands its object at a random spot inside the tile, so each frame puts
+// the root back on the tile's centre and turns the pod on its rotor with a bob.
 //
 // The reveal. RevealMapTileEffectHandler reveals its tile once, when it is added and at each
 // round start (RevealTile: Tile.AddVisibility for the player, the fog texture and the detection
@@ -38,7 +38,7 @@ namespace WOMENACE.Code;
 // (TileEffectHandler.StartRound), every enemy on the disc takes vanilla's Designated Target, whose
 // 2 turns a fresh mark restarts. An enemy is a unit of an AI faction not allied with the player
 // and not neutral or civilian, the bystanders Pierce.IsHostileTo leaves out. The disc is the
-// round's own (AirburstRounds' Disc, rounded as the game draws its circles).
+// round's own (its Airburst's Disc, rounded as the game draws its circles).
 public sealed class PorcelainRoundsSystem : JiangyuSystem
 {
     private const string SparcsId = "active.porcelain_sparcs_round";
@@ -46,12 +46,6 @@ public sealed class PorcelainRoundsSystem : JiangyuSystem
     private const string RevealId = "tile_effect.porcelain_sparcs_reveal";
     private const string PodId = "tile_effect.porcelain_sparcs_pod";
 
-    // The disc's reach in tiles, the round's Disc in AirburstRounds.
-    private const int DiscReach = 3;
-
-    // The pod child's height over the prefab's root, as the prefab has it, which is the round's
-    // BurstHeight in AirburstRounds.
-    private const float PodHeight = 20f;
     private const float PodSpin = 90f;
     private const float BobHeight = 0.15f;
 
@@ -63,11 +57,15 @@ public sealed class PorcelainRoundsSystem : JiangyuSystem
     private bool _driverRegistered;
     private bool _driverFailed;
     private bool _podFailed;
+    private Airburst _round;
 
     public override void OnInit()
     {
         Instance = this;
-        Context.Patches.Postfix("Il2CppMenace.Tactical.Projectile", "SetTarget", OnProjectileTarget);
+        // ArcProjectile replaces SetTarget without calling the base one, so both are patched, as
+        // AirburstSystem patches them.
+        foreach (var type in new[] { "Il2CppMenace.Tactical.Projectile", "Il2CppMenace.Tactical.ArcProjectile" })
+            Context.Patches.Postfix(type, "SetTarget", OnProjectileTarget);
         Context.Patches.Postfix("Il2CppMenace.Tactical.TileEffects.TileEffectHandler", "AssignToTile", OnEffectAssigned);
         Context.Patches.Postfix("Il2CppMenace.Tactical.TileEffects.TileEffectHandler", "StartRound", OnEffectRoundStart);
         Context.Patches.Postfix("Il2CppMenace.Tactical.TileEffects.RevealMapTileEffectHandler", "OnRemoved", OnRevealRemoved);
@@ -89,7 +87,11 @@ public sealed class PorcelainRoundsSystem : JiangyuSystem
     {
         _reveals.Clear();
         _pods.Clear();
+        _round = null;
     }
+
+    // The round's Airburst, whose BurstHeight the pod hovers at and whose Disc it marks.
+    private Airburst Round() => _round ??= Airburst.Of(Templates.ById<SkillTemplate>(SparcsId));
 
     // The round's submunition, not the shell AirburstSystem fires with the same skill: its data is
     // the round's own ProjectileData. Its renderers go, so only the shell and then the pod are seen.
@@ -165,6 +167,7 @@ public sealed class PorcelainRoundsSystem : JiangyuSystem
         var mark = Templates.ById<SkillTemplate>(MarkId);
         if (tm == null || centre == null || mark == null)
             return;
+        var reach = Round()?.Disc ?? 0;
         int cx = centre.GetX(), cz = centre.GetZ();
         foreach (var baseFaction in tm.GetFactions())
         {
@@ -179,7 +182,7 @@ public sealed class PorcelainRoundsSystem : JiangyuSystem
                 if (type == FactionType.Neutral || type == FactionType.Civilian)
                     continue;
                 int dx = tile.GetX() - cx, dz = tile.GetZ() - cz;
-                if (dx * dx + dz * dz > DiscReach * DiscReach + 1)
+                if (dx * dx + dz * dz > reach * reach + 1)
                     continue;
                 // Designated Target does not stack: a second Add refreshes the mark already there
                 // and reports a refusal, which is no failure here.
@@ -194,6 +197,7 @@ public sealed class PorcelainRoundsSystem : JiangyuSystem
         if (_pods.Count == 0)
             return;
         var now = Time.time;
+        var height = Round()?.BurstHeight ?? 0f;
         for (var i = _pods.Count - 1; i >= 0; i--)
         {
             try
@@ -207,8 +211,11 @@ public sealed class PorcelainRoundsSystem : JiangyuSystem
                 if (root.childCount == 0)
                     continue;
                 var pod = root.GetChild(0);
-                pod.localPosition = new Vector3(0f, PodHeight + BobHeight * MathF.Sin(now * MathF.PI), 0f);
-                pod.localRotation = Quaternion.Euler(0f, now * PodSpin, 0f);
+                pod.localPosition = new Vector3(0f, height + BobHeight * MathF.Sin(now * MathF.PI), 0f);
+                // A turn about the vertical axis, built here rather than through Quaternion.Euler,
+                // which is a native call.
+                var half = now * PodSpin * MathF.PI / 360f;
+                pod.localRotation = new Quaternion(0f, MathF.Sin(half), 0f, MathF.Cos(half));
             }
             catch (Exception ex)
             {

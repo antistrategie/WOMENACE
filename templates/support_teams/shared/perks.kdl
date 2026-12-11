@@ -8,18 +8,18 @@ clone "PerkTemplate" from="perk.quick_hands" id="perk.wmgfl_support_crew_drill" 
     set "ShortDescription" {
         set "m_DefaultTranslation" "-$1 AP Cost to fire the team's weapon."
         clear "m_Placeholders"
-        append "m_Placeholders" "10"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_support_crew_drill" path="EventHandlers[0].CostDelta" format="magnitude"
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Repeated drilling from Ulrid and Robella turn the once clumsy civilian dolls into formidable angels of death and destruction.
+            Repeated drilling from Ullrid and Robella turns the once clumsy civilian Dolls into formidable angels of death and destruction.
 
 
             <style="Highlight">• -$1 <link="action_points">AP</link> Cost to fire the team's own weapon, whatever it is loaded with. Goes down to a $2 <link="action_points">AP</link> minimum.</style>
             """
         clear "m_Placeholders"
-        append "m_Placeholders" "10"
-        append "m_Placeholders" "10"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_support_crew_drill" path="EventHandlers[0].CostDelta" format="magnitude"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_support_crew_drill" path="EventHandlers[0].CostMin"
     }
     set "Icon" asset="support_teams/perks/crew_drill"
     set "IconDisabled" asset="support_teams/perks/crew_drill_inactive"

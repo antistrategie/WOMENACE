@@ -43,7 +43,7 @@ clone "SkillTemplate" from="offmap.shield_projector" id="offmap.wmgfl_parachute_
         set "m_DefaultTranslation" "Parachute Fairy"
     }
     set "Description" {
-        set "m_DefaultTranslation" "A fairy drops the selected Doll squad or support team anywhere on the map, even into unscouted ground. The landing reduces its <link=\"accuracy\">Accuracy</link> by $1%, Damage by $2% and <link=\"defense\">Defence</link> by $3% for $4 turns."
+        set "m_DefaultTranslation" "A fairy drops the selected Doll squad or Armed Echelon anywhere on the map, even into unscouted ground. The landing reduces its <link=\"accuracy\">Accuracy</link> by $1%, Damage by $2% and <link=\"defense\">Defence</link> by $3% for $4 turns."
         clear "m_Placeholders"
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_drop_shock" path="EventHandlers[1].Properties[0].AmountMult" format="reduction-percent"
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_drop_shock" path="EventHandlers[2].Properties[0].AmountMult" format="reduction-percent"
@@ -51,7 +51,7 @@ clone "SkillTemplate" from="offmap.shield_projector" id="offmap.wmgfl_parachute_
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_drop_shock" path="EventHandlers[0].Lifetime"
     }
     set "ShortDescription" {
-        set "m_DefaultTranslation" "Teleports the selected Doll squad or support team to any tile. <link=\"accuracy\">Accuracy</link> reduced by $1%, Damage by $2% and <link=\"defense\">Defence</link> by $3% for $4 turns."
+        set "m_DefaultTranslation" "Teleports the selected Doll squad or Armed Echelon to any tile. <link=\"accuracy\">Accuracy</link> reduced by $1%, Damage by $2% and <link=\"defense\">Defence</link> by $3% for $4 turns."
         clear "m_Placeholders"
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_drop_shock" path="EventHandlers[1].Properties[0].AmountMult" format="reduction-percent"
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_drop_shock" path="EventHandlers[2].Properties[0].AmountMult" format="reduction-percent"
@@ -158,7 +158,7 @@ clone "SkillTemplate" from="offmap.wmgfl_parachute_fairy" id="offmap.wmgfl_enhan
     }
     set "Uses" 2
     set "Description" {
-        set "m_DefaultTranslation" "A fairy drops the selected Doll squad or support team anywhere on the map, even into unscouted ground. The landing reduces its <link=\"accuracy\">Accuracy</link> by $1%, Damage by $2% and <link=\"defense\">Defence</link> by $3% for $4 turns."
+        set "m_DefaultTranslation" "A fairy drops the selected Doll squad or Armed Echelon anywhere on the map, even into unscouted ground. The landing reduces its <link=\"accuracy\">Accuracy</link> by $1%, Damage by $2% and <link=\"defense\">Defence</link> by $3% for $4 turns."
         clear "m_Placeholders"
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_enhanced_drop_shock" path="EventHandlers[1].Properties[0].AmountMult" format="reduction-percent"
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_enhanced_drop_shock" path="EventHandlers[2].Properties[0].AmountMult" format="reduction-percent"
@@ -166,7 +166,7 @@ clone "SkillTemplate" from="offmap.wmgfl_parachute_fairy" id="offmap.wmgfl_enhan
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_enhanced_drop_shock" path="EventHandlers[0].Lifetime"
     }
     set "ShortDescription" {
-        set "m_DefaultTranslation" "Teleports the selected Doll squad or support team to any tile. <link=\"accuracy\">Accuracy</link> reduced by $1%, Damage by $2% and <link=\"defense\">Defence</link> by $3% for $4 turns."
+        set "m_DefaultTranslation" "Teleports the selected Doll squad or Armed Echelon to any tile. <link=\"accuracy\">Accuracy</link> reduced by $1%, Damage by $2% and <link=\"defense\">Defence</link> by $3% for $4 turns."
         clear "m_Placeholders"
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_enhanced_drop_shock" path="EventHandlers[1].Properties[0].AmountMult" format="reduction-percent"
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_enhanced_drop_shock" path="EventHandlers[2].Properties[0].AmountMult" format="reduction-percent"

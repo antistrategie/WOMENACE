@@ -1,5 +1,5 @@
 clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porcelain_he_grenade" {
-    // Team Porcelain's Load Out boxes. A box goes in the team's special-weapon slot, so its SlotType
+    // Team Porcelain's Loadout boxes. A box goes in the team's special-weapon slot, so its SlotType
     // is InfantrySpecial and it grants no skill of its own. The fire skill it loads and the uses each
     // copy adds are in AmmoLoadout.Boxes. Each icon is GFL2's grenade shells in front of a case, the
     // Basic, Standard or Elite ammo by the box's tier, with the skill it loads in the lower left.
@@ -18,7 +18,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
 
             <style="Highlight">+5 HE Grenade uses
 
-            • Goes in Team Porcelain's Load Out</style>
+            • Goes in Team Porcelain's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -51,7 +51,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
 
             <style="Highlight">+5 HEDP Grenade uses
 
-            • Goes in Team Porcelain's Load Out</style>
+            • Goes in Team Porcelain's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -83,7 +83,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
 
             <style="Highlight">+5 Airburst Grenade uses
 
-            • Goes in Team Porcelain's Load Out</style>
+            • Goes in Team Porcelain's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -111,11 +111,11 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.porc
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Rare 40 mm reconnaissance rounds. The shell climbs over the target and releases a camera pod that drifts down on its rotor, watching the ground below and marking what it sees.
+            Elite 40 mm reconnaissance rounds. The shell climbs over the target and releases a camera pod that drifts down on its rotor, watching the ground below and marking what it sees.
 
             <style="Highlight">+3 SPARCS Round uses
 
-            • Goes in Team Porcelain's Load Out</style>
+            • Goes in Team Porcelain's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -149,7 +149,10 @@ clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="act
         set "m_DefaultTranslation" "HEDP Grenade"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire a burst of 3 dual-purpose grenades over medium distances. Each shaped charge hits a single element with 120 armour penetration, enough to pierce light vehicles. Ignores cover."
+        set "m_DefaultTranslation" "Fire a burst of $1 dual-purpose grenades over medium distances. Each shaped charge hits a single element with $2% more armour penetration, enough to pierce light vehicles. Ignores cover."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.porcelain_hedp_grenade" path="Repetitions"
+        append "m_Placeholders" bind="SkillTemplate" "active.porcelain_hedp_grenade" path="EventHandlers[0].ArmorPenetrationMult" format="bonus-percent"
     }
     set "Icon" asset="porcelain/skills/hedp_grenade"
     set "IconDisabled" asset="porcelain/skills/hedp_grenade_disabled"
@@ -179,7 +182,9 @@ clone "SkillTemplate" from="active.fire_airburst_grenade_launcher_xgr_20" id="ac
         set "m_DefaultTranslation" "Airburst Grenade"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire a burst of 3 programmable airburst grenades over medium distances. Each one explodes above its target and peppers the area around it with fragments. Ignores cover."
+        set "m_DefaultTranslation" "Fire a burst of $1 programmable airburst grenades over medium distances. Each one explodes above its target and peppers the area around it with fragments. Ignores cover."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.porcelain_airburst_grenade" path="Repetitions"
     }
     set "Icon" asset="porcelain/skills/airburst_grenade"
     set "IconDisabled" asset="porcelain/skills/airburst_grenade_disabled"
@@ -229,7 +234,10 @@ clone "SkillTemplate" from="active.fire_airburst_grenade_launcher_xgr_20" id="ac
         set "m_DefaultTranslation" "SPARCS Round"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire a reconnaissance shell that releases a camera pod over the target. The area within 3 tiles of where it lands is revealed for 3 rounds, and every enemy in it is marked as a Designated Target at the start of each of those rounds. Deals no damage."
+        set "m_DefaultTranslation" "Fire a reconnaissance shell that releases a camera pod over the target. The area within $2 tiles of where it lands is revealed for $1 rounds, and every enemy in it is marked as a Designated Target at the start of each of those rounds. Deals no damage."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="RevealMapTileEffect" "tile_effect.porcelain_sparcs_reveal" path="RemoveAfterRounds"
+        append "m_Placeholders" bind="SkillTemplate" "active.porcelain_sparcs_round" path="EventHandlers[2].Disc"
     }
     set "Icon" asset="porcelain/skills/sparcs_round"
     set "IconDisabled" asset="porcelain/skills/sparcs_round_disabled"
@@ -433,6 +441,13 @@ clone "SkillTemplate" from="active.fire_airburst_grenade_launcher_xgr_20" id="ac
         set "ChanceAtCenter" 100
         set "ChancePerTileFromCenter" -100
     }
+    // The launcher's grenade opens high over the aimed tile into the pod, which watches a disc
+    // around it (PorcelainRoundsSystem).
+    append "EventHandlers" type="WOMENACE:Airburst" {
+        set "Shell" ref="SkillTemplate" "active.porcelain_launch_frag_grenade_salvo"
+        set "BurstHeight" 20.0
+        set "Disc" 3
+    }
 }
 
 // The camera's view: vanilla's Show of Force reveal, held for 3 rounds rather than 2.
@@ -461,8 +476,9 @@ clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.porce
     set "Description" {
         set "m_DefaultTranslation" "Choose which loaded ammo the launcher fires."
     }
-    set "Icon" asset="porcelain/items/standard_agl_ammo"
-    set "IconDisabled" asset="porcelain/items/standard_agl_ammo_disabled"
+    // Vanilla's own switch-ammo icon, from the howitzer's Switch Ammo.
+    set "Icon" asset="skill_28"
+    set "IconDisabled" asset="skill_28_inactive"
     set "ActionPointCost" 10
     set "IsLimitedUses" #false
     clear "Tags"

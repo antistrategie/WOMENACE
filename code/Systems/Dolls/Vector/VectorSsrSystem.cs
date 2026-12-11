@@ -9,8 +9,8 @@ namespace WOMENACE.Code;
 // Vector's SSR kit (Banshee's Whisper). Two behaviours live here:
 //
 // 1. The burning-target bonus: any wielder's hits with either of the weapon's
-//    firing modes deal 20% more damage to a target that is already Burning.
-//    Applied in an
+//    firing modes deal more damage to a target that is already Burning, by
+//    the BonusVsBurningMult of the skill's OverburnOnHit. Applied in an
 //    Actor.OnDamageReceived prefix (the same seam MeleeVsFliersSystem uses),
 //    before the receive path applies the DamageInfo, and mirrored into the
 //    hover preview through the handler's IExpectedDamageContributor.
@@ -20,8 +20,9 @@ namespace WOMENACE.Code;
 //    effect.wmgfl_overburn (the OverburnOnHit handler below rides the skill
 //    and gates on SsrImprintSystem.IsOwnerWielding). Overburn lasts as long
 //    as the Burn does. When an Overburned actor dies while Burning, both the
-//    fire and Overburn spread to the healthiest enemy within SpreadRangeTiles
-//    that is not already Burning, so a chain of deaths keeps the fire moving.
+//    fire and Overburn spread to the healthiest enemy within the effect's
+//    OverburnTracker SpreadRange that is not already Burning, so a chain of
+//    deaths keeps the fire moving.
 public sealed class VectorSsrSystem : JiangyuSystem
 {
     // Every skill Banshee's Whisper grants. Both carry the kit: the weapon is
@@ -32,15 +33,14 @@ public sealed class VectorSsrSystem : JiangyuSystem
         "active.vector_ssr_searing",
     ];
 
-    public const float BonusVsBurningMult = 1.2f;
-    public const int SpreadRangeTiles = 2;
-
     private const string OverburnId = "effect.wmgfl_overburn";
 
     private static VectorSsrSystem _instance;
 
-    private readonly HashSet<IntPtr> _skillTemplates = [];
+    // Skill template pointer -> its OverburnOnHit's burning-target multiplier.
+    private readonly Dictionary<IntPtr, float> _burningBonus = [];
     private SkillTemplate _overburn;
+    private int _spreadRange;
     private int _burnElement = -2;
 
     // The Overburn ledger. The engine unlinks a dying actor from its tile
@@ -80,15 +80,27 @@ public sealed class VectorSsrSystem : JiangyuSystem
 
     public override void OnTemplatesApplied()
     {
-        _skillTemplates.Clear();
+        _burningBonus.Clear();
         foreach (var id in SkillIds)
         {
             var template = Templates.ById<SkillTemplate>(id, msg => Context.Log.Warn($"vector ssr: {msg}"));
-            if (template != null)
-                _skillTemplates.Add(template.Pointer);
+            if (Handler<OverburnOnHit>(template) is { } onHit)
+                _burningBonus[template.Pointer] = onHit.BonusVsBurningMult;
+            else if (template != null)
+                Context.Log.Warn($"vector ssr: '{id}' has no OverburnOnHit");
         }
         _overburn = Templates.ById<SkillTemplate>(OverburnId, msg => Context.Log.Warn($"vector ssr: {msg}"));
+        _spreadRange = Handler<OverburnTracker>(_overburn)?.SpreadRange ?? 0;
         _burnElement = ElementsSystem.ElementIndex("Burn");
+    }
+
+    private static T Handler<T>(SkillTemplate template) where T : SkillEventHandlerTemplate
+    {
+        var handlers = template?.EventHandlers;
+        for (var i = 0; handlers != null && i < handlers.Count; i++)
+            if (handlers[i]?.TryCast<T>() is { } handler)
+                return handler;
+        return null;
     }
 
     internal static bool IsBurning(Actor actor)
@@ -150,7 +162,7 @@ public sealed class VectorSsrSystem : JiangyuSystem
         }
     }
 
-    // Banshee's Whisper hits a Burning target 20% harder, whoever wields it.
+    // Banshee's Whisper hits a Burning target harder, whoever wields it.
     // Doubles as an Overburn-ledger tile refresh for direct damage.
     private void OnDamageReceived(PatchInfo info)
     {
@@ -162,12 +174,12 @@ public sealed class VectorSsrSystem : JiangyuSystem
                 entry.LastTile = victim.GetTile() ?? entry.LastTile;
             var skill = (info.Args is { Count: > 1 } ? info.Args[1] : null) as Skill;
             var skillTemplate = skill?.GetTemplate();
-            if (skillTemplate == null || !_skillTemplates.Contains(skillTemplate.Pointer))
+            if (skillTemplate == null || !_burningBonus.TryGetValue(skillTemplate.Pointer, out var bonus))
                 return;
             var damageInfo = (info.Args is { Count: > 2 } ? info.Args[2] : null) as DamageInfo;
             if (damageInfo == null || damageInfo.Damage <= 0 || !IsBurning(victim))
                 return;
-            damageInfo.Damage = Mathf.RoundToInt(damageInfo.Damage * BonusVsBurningMult);
+            damageInfo.Damage = Mathf.RoundToInt(damageInfo.Damage * bonus);
         }
         catch (Exception ex)
         {
@@ -224,7 +236,7 @@ public sealed class VectorSsrSystem : JiangyuSystem
                     if (!candidate.IsAlliedWith(target))
                         continue;
                     var t = candidate.GetTile();
-                    if (t == null || Pierce.Distance(tile, t) > SpreadRangeTiles)
+                    if (t == null || Pierce.Distance(tile, t) > _spreadRange)
                         continue;
                     var hp = RallyBarsSystem.SumHitpoints(candidate);
                     if (!IsBurning(candidate))
@@ -271,13 +283,17 @@ public sealed class VectorSsrSystem : JiangyuSystem
 [JiangyuType("OverburnOnHit")]
 public sealed partial class OverburnOnHit : SkillEventHandlerTemplate
 {
+    public float BonusVsBurningMult = 1.2f;
+
     public override SkillEventHandler Create()
-        => new OverburnOnHitHandler();
+        => new OverburnOnHitHandler { BonusVsBurningMult = BonusVsBurningMult };
 }
 
 [JiangyuType("OverburnOnHitHandler", Interfaces = new[] { typeof(IExpectedDamageContributor) })]
 public sealed partial class OverburnOnHitHandler : SkillEventHandler
 {
+    public float BonusVsBurningMult = 1.2f;
+
     // Fires per target entity per connecting hit. OnTargetHit dispatches
     // actor-wide, so only the carrying skill's own hits apply. No IsAlive
     // gate: a killing blow must still reach the ledger so a finisher on an
@@ -308,7 +324,7 @@ public sealed partial class OverburnOnHitHandler : SkillEventHandler
         }
     }
 
-    // Preview-side mirror of the 20% burning bonus, so the hover number
+    // Preview-side mirror of the burning bonus, so the hover number
     // matches the applied hit against Burning targets.
     public void OnCalculateExpectedDamage(Tile origin, Tile aim, Tile target, Entity defender, int repetition, Skill.ExpectedDamage expected)
     {
@@ -319,7 +335,7 @@ public sealed partial class OverburnOnHitHandler : SkillEventHandler
             var victim = defender?.TryCast<Actor>();
             if (victim == null || !VectorSsrSystem.IsBurning(victim))
                 return;
-            expected.AverageDamage *= VectorSsrSystem.BonusVsBurningMult;
+            expected.AverageDamage *= BonusVsBurningMult;
         }
         catch (Exception ex)
         {
@@ -331,9 +347,12 @@ public sealed partial class OverburnOnHitHandler : SkillEventHandler
 // Rides effect.wmgfl_overburn itself (type="WOMENACE:OverburnTracker"): the
 // per-tick OnUpdate keeps the bearer's death position fresh in the Overburn
 // ledger, covering movement and DoT ticks that never pass the damage prefix.
+// SpreadRange is how many tiles from the death the fire and Overburn reach.
 [JiangyuType("OverburnTracker")]
 public sealed partial class OverburnTracker : SkillEventHandlerTemplate
 {
+    public int SpreadRange = 2;
+
     public override SkillEventHandler Create()
         => new OverburnTrackerHandler();
 }

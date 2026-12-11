@@ -9,7 +9,7 @@ using Jiangyu.Sdk;
 
 namespace WOMENACE.Code;
 
-// The ammo a support team fires in a mission, from the boxes in its Load Out (AmmoLoadout).
+// The ammo a support team fires in a mission, from the boxes in its Loadout (AmmoLoadout).
 //
 // The team's weapon grants every fire skill it can load, its base fire and Switch Ammo. The bar
 // gives a weapon three buttons and skips any skill whose IsHidden is true without using one up
@@ -20,8 +20,9 @@ namespace WOMENACE.Code;
 // - Uses: Skill.OnMissionStarted (0x712020) resets max and current uses from the template, and a
 //   postfix then adds each loaded box's uses to the fire skill it loads.
 // - Switch Ammo: TacticalState.TrySelectSkill is where a click and a hotkey on a skill both go.
-//   For Switch Ammo it opens the panel (AmmoSwitchPanel) and selects nothing. Choosing an ammo
-//   costs the switch skill's AP and redraws the bar.
+//   For Switch Ammo it opens the panel (AmmoSwitchPanel) and selects nothing. While the panel is
+//   open its number keys pick its rows, and the bar's skills that share those keys are skipped.
+//   Choosing an ammo costs the switch skill's AP and redraws the bar.
 //
 // The choice lasts for the mission. A mission loaded from a save starts back on the base fire.
 public sealed class AmmoSwapSystem : JiangyuSystem
@@ -66,7 +67,7 @@ public sealed class AmmoSwapSystem : JiangyuSystem
         }
     }
 
-    // Skill template pointer -> its part in a Load Out. IsHidden runs for every skill on every
+    // Skill template pointer -> its part in a Loadout. IsHidden runs for every skill on every
     // bar redraw, so each template is judged once. OnTemplatesApplied drops the map.
     private readonly Dictionary<IntPtr, Role> _roles = new();
     // Actor pointer -> its ammo this mission. Cleared on every scene change.
@@ -134,9 +135,9 @@ public sealed class AmmoSwapSystem : JiangyuSystem
         return role;
     }
 
-    // The actor's ammo, read from the team's Load Out the first time it is asked for in a
+    // The actor's ammo, read from the team's Loadout the first time it is asked for in a
     // mission. It is kept only once the inventory is readable, so an early ask cannot fix the
-    // mission on an empty Load Out.
+    // mission on an empty Loadout.
     internal Ammo For(Actor actor, SupportTeams.Team team)
     {
         if (actor == null || team == null)
@@ -157,7 +158,7 @@ public sealed class AmmoSwapSystem : JiangyuSystem
         if (readable)
         {
             _actors[actor.Pointer] = ammo;
-            Context.Log.Debug($"load out: '{team.Name}' fields {string.Join(", ", AmmoLoadout.FiresOf(team).Select(f => $"{f} x{ammo.BoxesFor(f)} (+{ammo.BonusFor(f)})"))}");
+            Context.Log.Debug($"loadout: '{team.Name}' fields {string.Join(", ", AmmoLoadout.FiresOf(team).Select(f => $"{f} x{ammo.BoxesFor(f)} (+{ammo.BonusFor(f)})"))}");
         }
         return ammo;
     }
@@ -197,7 +198,7 @@ public sealed class AmmoSwapSystem : JiangyuSystem
             var ammo = For(actor, role.Team);
             if (ammo == null)
             {
-                Context.Log.Warn($"load out: '{role.Id}' started a mission with no actor, so its boxes add no uses");
+                Context.Log.Warn($"loadout: '{role.Id}' started a mission with no actor, so its boxes add no uses");
                 return;
             }
             var bonus = ammo.BonusFor(role.Id);
@@ -205,7 +206,7 @@ public sealed class AmmoSwapSystem : JiangyuSystem
                 return;
             skill.SetMaxUses(skill.GetMaxUses() + bonus);
             skill.SetUses(skill.GetUses() + bonus);
-            Context.Log.Debug($"load out: '{role.Id}' +{bonus} uses from {ammo.BoxesFor(role.Id)} box(es), now {skill.GetUses()}/{skill.GetMaxUses()}");
+            Context.Log.Debug($"loadout: '{role.Id}' +{bonus} uses from {ammo.BoxesFor(role.Id)} box(es), now {skill.GetUses()}/{skill.GetMaxUses()}");
         }
         catch (Exception ex) { ReportOnce("mission-start uses", ex); }
     }
@@ -214,6 +215,13 @@ public sealed class AmmoSwapSystem : JiangyuSystem
     {
         try
         {
+            // A number key picks a row of the open panel, not the bar's skill that shares it.
+            if (_panel.TakeKey())
+            {
+                info.Skip = true;
+                info.Result = false;
+                return;
+            }
             var skill = (info.Args is { Count: > 0 } ? info.Args[0] as Il2CppObjectBase : null)?.TryCast<Skill>();
             var role = RoleOf(skill?.GetTemplate());
             if (role.Kind != Kind.Switch)
@@ -268,7 +276,7 @@ public sealed class AmmoSwapSystem : JiangyuSystem
             Sound.Click();
             _panel.Close();
             Bar()?.UpdateSkills();
-            Context.Log.Debug($"load out: '{ammo.Team.Name}' switched to '{fire}' for {cost} AP");
+            Context.Log.Debug($"loadout: '{ammo.Team.Name}' switched to '{fire}' for {cost} AP");
         }
         catch (Exception ex) { ReportOnce("switch", ex); }
     }
@@ -279,6 +287,6 @@ public sealed class AmmoSwapSystem : JiangyuSystem
     internal void ReportOnce(string what, Exception ex)
     {
         if (_reported.Add(what))
-            Context.Log.Warn($"load out: {what} failed: {ex.GetType().Name}: {ex.Message}");
+            Context.Log.Warn($"loadout: {what} failed: {ex.GetType().Name}: {ex.Message}");
     }
 }

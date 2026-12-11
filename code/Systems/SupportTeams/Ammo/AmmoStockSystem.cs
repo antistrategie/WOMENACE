@@ -5,13 +5,13 @@ using Jiangyu.Sdk;
 
 namespace WOMENACE.Code;
 
-// Makes the boxes in a team's Load Out read as in use. They stay in stock and sit in no
+// Makes the boxes in a team's Loadout read as in use. They stay in stock and sit in no
 // container, so to vanilla they would look free. The guards are those of OTs-14's bay
 // (Ots14BayStockSystem), kept apart so neither feature's rules can change the other's:
 //
 // - The black market's sell list drops loaded boxes, at open and on every draw.
 // - OwnedItems.GetUsers names the team as the user of each loaded box, so the list's used counts
-//   and used-by labels agree with the Load Out.
+//   and used-by labels agree with the Loadout.
 // - OwnedItems.GetUnusedInstance never hands out a loaded box: it gives a free copy instead, or
 //   null when every copy is loaded.
 public sealed class AmmoStockSystem : JiangyuSystem
@@ -38,7 +38,7 @@ public sealed class AmmoStockSystem : JiangyuSystem
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out market open failed: {ex.GetType().Name}: {ex.Message}");
+            Context.Log.Warn($"loadout market open failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -52,7 +52,7 @@ public sealed class AmmoStockSystem : JiangyuSystem
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out market draw filter failed: {ex.GetType().Name}: {ex.Message}");
+            Context.Log.Warn($"loadout market draw filter failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -69,7 +69,7 @@ public sealed class AmmoStockSystem : JiangyuSystem
             removed++;
         }
         if (removed > 0)
-            Context.Log.Debug($"load out: kept {removed} loaded box(es) off the black market ({where})");
+            Context.Log.Debug($"loadout: kept {removed} loaded box(es) off the black market ({where})");
     }
 
     private void OnGetUsers(PatchInfo info)
@@ -90,7 +90,7 @@ public sealed class AmmoStockSystem : JiangyuSystem
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out users report failed: {ex.GetType().Name}: {ex.Message}");
+            Context.Log.Warn($"loadout users report failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -103,11 +103,11 @@ public sealed class AmmoStockSystem : JiangyuSystem
             if (team == null)
                 return;
             info.Result = AmmoLoadout.FreeCopy(result.GetTemplate(), AmmoLoadout.Loadout(Context, team));
-            Context.Log.Debug($"load out: unused-instance lookup redirected off a loaded '{result.GetID()}'");
+            Context.Log.Debug($"loadout: unused-instance lookup redirected off a loaded '{result.GetID()}'");
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out unused-instance guard failed: {ex.GetType().Name}: {ex.Message}");
+            Context.Log.Warn($"loadout unused-instance guard failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

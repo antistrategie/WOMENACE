@@ -77,6 +77,12 @@ clone "SkillTemplate" from="active.fire_heavy_auto_repeater" id="active.wmgfl_ti
         set "m_DefaultTranslation" "Fire a long burst from the rotary cannon."
         clear "m_Placeholders"
     }
+    // Pierce's weight is below Strobe's, so it draws the Titan in from afar without pulling it back
+    // to its own range after a stomp.
+    set "AIConfig" type="InflictDamage" {
+        set "ScoreMult" 0.75
+        set "InfluencesPositioning" #true
+    }
 
     set "ActionPointCost" 60
     set "MuzzleType" enum="MuzzleType" "Muzzle"
@@ -121,8 +127,24 @@ clone "SkillTemplate" from="active.scarecrow_aoe_attack" id="active.wmgfl_titan_
         set "m_DefaultTranslation" "Power Pulse: Strobe"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Release a pulse that hits every enemy within 2 tiles."
+        set "m_DefaultTranslation" "Release a pulse that hits every enemy within $1 tiles."
         clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.wmgfl_titan_strobe" path="CustomAoEShape.Radius"
+    }
+    // Every enemy around the Titan, where Pierce cannot reach.
+    set "CustomAoEShape" type="WOMENACE:TitanRadiusAoEShape" {
+        set "Radius" 2
+        set "AroundUser" #true
+    }
+    set "UseCustomAoEShape" #true
+    set "AoEType" enum="SkillAoEType" "AllTiles"
+    // The AI plans one turn at a time: a move, then an attack it can afford after it. From afar no
+    // stomp fits in one turn, so Pierce draws the Titan in, and from there a short walk plus Strobe
+    // fits the AP. Strobe outweighs Pierce so the stomp wins whenever it can land. The scarecrow
+    // pulse Strobe clones has positioning off, and a config of its own leaves the scarecrow's alone.
+    set "AIConfig" type="InflictDamage" {
+        set "ScoreMult" 2.0
+        set "InfluencesPositioning" #true
     }
 
     set "ActionPointCost" 60
@@ -175,9 +197,18 @@ clone "SkillTemplate" from="active.throw_incendiary_grenade" id="active.wmgfl_ti
         set "m_DefaultTranslation" "Thermal Overload"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire an incendiary shell that hits everything within 2 tiles of the target and sets the area on fire."
+        set "m_DefaultTranslation" "Fire an incendiary shell that hits everything within $1 tiles of the target and sets the area on fire."
         clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.wmgfl_titan_thermal_overload" path="CustomAoEShape.Radius"
     }
+    // GFL2: the target and everything around it, which then burns. TitanAoESystem lets it be
+    // dropped on open ground as well, which the target flags cannot say in KDL.
+    set "CustomAoEShape" type="WOMENACE:TitanRadiusAoEShape" {
+        set "Radius" 2
+        set "AroundUser" #false
+    }
+    set "UseCustomAoEShape" #true
+    set "AoEType" enum="SkillAoEType" "AllTiles"
 
     set "ActionPointCost" 60
     set "IsLimitedUses" #true

@@ -40,7 +40,7 @@ public static class SupportTeams
         public string BodyAsset => Name + "/default/main";
         // The squad type row's icon: the team's skill icon in black and white.
         public string TypeIconAsset => Name + "__unit_type";
-        // A team with a Load Out of ammo boxes in its special-weapon slot (AmmoLoadout) names its
+        // A team with a Loadout of ammo boxes in its special-weapon slot (AmmoLoadout) names its
         // base fire here, the fire skill its weapon shows when no other ammo is chosen. Its
         // weapon also grants active.<name>_switch_ammo, which opens the panel that changes it.
         public string AmmoBaseFire { get; init; }

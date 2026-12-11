@@ -19,9 +19,9 @@ public sealed class ShopCatalogue
     {
         (true, new LocalisedText("WOMENACE::ui/procurement/pieces", "Collapse Pieces"), PieceGroups),
         (true, new LocalisedText("WOMENACE::ui/workshop/weapon_parts", "Weapon Parts"), PartGroups),
-        (true, new LocalisedText("WOMENACE::ui/kalina/support_teams", "Support Teams"), SupportBuyGroups),
+        (true, new LocalisedText("WOMENACE::ui/kalina/support_teams", "Armed Echelons"), SupportBuyGroups),
         (false, new LocalisedText("WOMENACE::ui/kalina/gifts", "Gifts"), GiftGroups),
-        (false, new LocalisedText("WOMENACE::ui/kalina/support_teams", "Support Teams"), SupportSellGroups),
+        (false, new LocalisedText("WOMENACE::ui/kalina/support_teams", "Armed Echelons"), SupportSellGroups),
     };
 
     public IReadOnlyList<Category> Categories { get; }

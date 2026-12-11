@@ -16,7 +16,7 @@ namespace WOMENACE.Code;
 // The unit window hides the armour box and the "Unequip Squad" button for a team, and the weapon
 // box shows the launcher but opens no list. BayEquipUISystem hides the special-weapon box, as it
 // does for Sextans, so the two systems never write the same element. AmmoLoadoutUISystem shows
-// that box again for a team with a Load Out, and its list is cut like any other team slot's
+// that box again for a team with a Loadout, and its list is cut like any other team slot's
 // below.
 //
 // A hidden box is not a locked one. The jy_*_restricted tags only empty the alternatives lists,
@@ -219,7 +219,7 @@ public sealed class SupportTeamEquipSystem : JiangyuSystem
     }
 
     // A team's weapon slot shows the launcher and opens nothing, and its armour slot is hidden.
-    // Its special-weapon slot opens nothing either, unless the team has a Load Out, whose tiles
+    // Its special-weapon slot opens nothing either, unless the team has a Loadout, whose tiles
     // open that slot's list for the team's ammo boxes (AmmoLoadoutUISystem).
     private void OnSlotClick(PatchInfo info)
     {

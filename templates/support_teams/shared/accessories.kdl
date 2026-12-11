@@ -14,8 +14,9 @@ clone "AccessoryTemplate" from="accessory.camouflage_kit" id="accessory.wmgfl_su
         set "m_DefaultTranslation" "Camo Kit"
     }
     set "Description" {
-        set "m_DefaultTranslation" "An arrangement of additional camouflage items like face paint, heat absorbent capes, and foliage suits, laid over the position once the team has dug in. Increases <link=\"concealment\">Concealment</link> by 3 after standing still for a turn. Made for support teams."
+        set "m_DefaultTranslation" "An arrangement of additional camouflage items like face paint, heat absorbent capes, and foliage suits, laid over the position once the team has dug in. Increases <link=\"concealment\">Concealment</link> by $1 after standing still for a turn. Made for Armed Echelons."
         clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_support_camouflage" path="EventHandlers[0].Properties[0].Amount"
     }
     set "Icon" asset="support_teams/items/camouflage_kit"
     set "IconEquipment" asset="support_teams/items/camouflage_kit"
@@ -35,7 +36,7 @@ clone "AccessoryTemplate" from="accessory.nightvision_goggles" id="accessory.wmg
         set "m_DefaultTranslation" "NV Goggles"
     }
     set "Description" {
-        set "m_DefaultTranslation" "A set of powerful night vision goggles that remove all nighttime vision reduction. Made for support teams."
+        set "m_DefaultTranslation" "A set of powerful night vision goggles that remove all nighttime vision reduction. Made for Armed Echelons."
         clear "m_Placeholders"
     }
     set "Icon" asset="support_teams/items/nightvision_goggles"
@@ -54,8 +55,7 @@ clone "AccessoryTemplate" from="accessory.target_designator" id="accessory.wmgfl
         set "m_DefaultTranslation" "Designator"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Marks an infantry squad, vehicle or building for the duration of 2 rounds, even when it moves out of sight. Certain guided weapons and offmap assets can only fire on marked targets. All attacks on marked targets have their <link=\"accuracy\">Accuracy</link> increased by 20%. Made for support teams."
-        clear "m_Placeholders"
+        set "m_DefaultTranslation" "Marks an infantry squad, vehicle or building for the duration of $1 rounds, even when it moves out of sight. Certain guided weapons and offmap assets can only fire on marked targets. All attacks on marked targets have their <link=\"accuracy\">Accuracy</link> increased by $2%. Made for Armed Echelons."
     }
     set "Icon" asset="support_teams/items/target_designator"
     set "IconEquipment" asset="support_teams/items/target_designator"
@@ -66,16 +66,17 @@ clone "AccessoryTemplate" from="accessory.target_designator" id="accessory.wmgfl
 }
 
 clone "AccessoryTemplate" from="accessory.smart_gun_link" id="accessory.wmgfl_support_ballistic_calculator" {
-    // Vanilla's Smart Gun Link under another name and icon: its passive is the flat +10 Accuracy.
+    // Vanilla's Smart Gun Link under another name and icon: its passive multiplies Accuracy by 1.1.
     set "Title" {
-        set "m_DefaultTranslation" "Ballistic Calculator Program"
+        set "m_DefaultTranslation" "Ballistic Calculator"
     }
     set "ShortName" {
         set "m_DefaultTranslation" "Ballistic Calc"
     }
     set "Description" {
-        set "m_DefaultTranslation" "A rugged tablet running a fire control program that works out range, drop and drift for every shot. Increases <link=\"accuracy\">Accuracy</link> by 10%. Made for support teams."
+        set "m_DefaultTranslation" "A rugged tablet running a fire control program that works out range, drop and drift for every shot. Increases <link=\"accuracy\">Accuracy</link> by $1%. Made for Armed Echelons."
         clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_support_ballistic_calculator" path="EventHandlers[0].Properties[0].AmountMult" format="bonus-percent"
     }
     set "Icon" asset="support_teams/items/ballistic_calculator"
     set "IconEquipment" asset="support_teams/items/ballistic_calculator"
@@ -92,7 +93,7 @@ clone "SkillTemplate" from="passive.smart_gun_link" id="passive.wmgfl_support_ba
     // is an effect added once, so a second Ballistic Calculator adds nothing. The "10"
     // placeholder is vanilla's and the effect keeps vanilla's handler, so the text follows it.
     set "Title" {
-        set "m_DefaultTranslation" "Ballistic Calculator Program"
+        set "m_DefaultTranslation" "Ballistic Calculator"
     }
     clear "EventHandlers"
     append "EventHandlers" type="AddSkill" {
@@ -103,7 +104,7 @@ clone "SkillTemplate" from="passive.smart_gun_link" id="passive.wmgfl_support_ba
 }
 
 clone "SkillTemplate" from="passive.smart_gun_link" id="effect.wmgfl_support_ballistic_calculator" {
-    // Smart Gun Link's own +10 Accuracy, hidden because the item's passive already shows it.
+    // Smart Gun Link's own Accuracy bonus, hidden because the item's passive already shows it.
     set "IsHidden" #true
 }
 
@@ -118,8 +119,9 @@ clone "SkillTemplate" from="passive.camouflage_kit" id="passive.wmgfl_support_ca
         set "m_DefaultTranslation" "Camouflage Kit Effect"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Increases <link=\"concealment\">Concealment</link> by 3 after standing still for a turn, effect does not stack."
+        set "m_DefaultTranslation" "Increases <link=\"concealment\">Concealment</link> by $1 after standing still for a turn, effect does not stack."
         clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_support_camouflage" path="EventHandlers[0].Properties[0].Amount"
     }
     set "IsHidden" #true
     clear "EventHandlers"
@@ -137,7 +139,9 @@ clone "SkillTemplate" from="effect.steady_gun" id="effect.wmgfl_support_camoufla
         set "m_DefaultTranslation" "Camouflaged"
     }
     set "Description" {
-        set "m_DefaultTranslation" "The Camouflage Kit is laid over the position: +3 <link=\"concealment\">Concealment</link> while the team stands still."
+        set "m_DefaultTranslation" "+$1 <link=\"concealment\">Concealment</link> after standing still for a turn."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_support_camouflage" path="EventHandlers[0].Properties[0].Amount"
     }
     set "Icon" asset="support_teams/effects/camouflage"
     remove "EventHandlers" index=1

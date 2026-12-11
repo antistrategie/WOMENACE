@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace WOMENACE.Code;
 
-// Shells that burst in the air (AirburstRounds). The first submunition of an airburst skill's
+// Shells that burst in the air (Airburst). The first submunition of an airburst skill's
 // use also fires the shell from the muzzle to a point above the aimed tile, and every
 // submunition starts at that point instead of the muzzle.
 //
@@ -39,7 +39,7 @@ public sealed class AirburstSystem : JiangyuSystem
     private static readonly int ArrayDataOffset = 4 * IntPtr.Size;
 
     // Airburst skill template pointer -> its round and its shell's projectile data.
-    private Dictionary<IntPtr, (AirburstRound Round, BaseProjectileData Shell)> _rounds;
+    private Dictionary<IntPtr, (Airburst Round, BaseProjectileData Shell)> _rounds;
 
     // Skill instance pointer -> the burst of its current use.
     private readonly Dictionary<IntPtr, Burst> _bursts = [];
@@ -85,20 +85,22 @@ public sealed class AirburstSystem : JiangyuSystem
         _shells.Clear();
     }
 
-    private Dictionary<IntPtr, (AirburstRound Round, BaseProjectileData Shell)> Rounds()
+    private Dictionary<IntPtr, (Airburst Round, BaseProjectileData Shell)> Rounds()
     {
         if (_rounds != null)
             return _rounds;
         _rounds = [];
-        foreach (var round in AirburstRounds.All)
+        foreach (var skill in Templates.All<SkillTemplate>())
         {
-            var skill = Templates.ById<SkillTemplate>(round.Skill, message => Context.Log.Warn($"airburst: {message}"));
-            var shell = Templates.ById<SkillTemplate>(round.ShellFrom, message => Context.Log.Warn($"airburst: {message}"))?.ProjectileData;
-            if (skill == null)
+            if (Airburst.Of(skill) is not { } round)
                 continue;
+            var shell = round.Shell?.ProjectileData;
+            if (shell == null)
+                Context.Log.Warn($"airburst: '{skill.GetID()}' has no shell to fire");
             _rounds[skill.Pointer] = (round, shell);
             if (round.Disc > 0)
                 AssignDisc(skill, round.Disc);
+            Context.Log.Debug($"airburst: '{skill.GetID()}' bursts {round.BurstHeight} up, disc {round.Disc}");
         }
         return _rounds;
     }
@@ -130,9 +132,9 @@ public sealed class AirburstSystem : JiangyuSystem
     }
 
     // The airburst skill a submunition belongs to, or null for any other projectile.
-    private Skill AirburstSkill(Projectile projectile, out AirburstRound round, out BaseProjectileData shell)
+    private Skill AirburstSkill(Projectile projectile, out Airburst round, out BaseProjectileData shell)
     {
-        round = default;
+        round = null;
         shell = null;
         var skill = projectile?.m_Skill;
         var template = skill?.GetTemplate();
@@ -167,7 +169,7 @@ public sealed class AirburstSystem : JiangyuSystem
 
     // Starts a burst: the shell leaves the muzzle, where the first submunition was spawned, for
     // the point above the aimed tile.
-    private Burst Fire(Projectile first, Skill skill, AirburstRound round, BaseProjectileData shell, Vector3 aim)
+    private Burst Fire(Projectile first, Skill skill, Airburst round, BaseProjectileData shell, Vector3 aim)
     {
         var ground = skill.GetLastTargetTile()?.GetPos() ?? aim;
         var burst = new Burst

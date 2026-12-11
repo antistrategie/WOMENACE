@@ -11,13 +11,13 @@ using UnityEngine.UIElements;
 
 namespace WOMENACE.Code;
 
-// The Load Out on a support team's unit window, on the armoury and mission-prep screens alike.
+// The Loadout on a support team's unit window, on the armoury and mission-prep screens alike.
 //
-// The team's special-weapon slot is retitled LOAD OUT and a row of four square tiles covers its
+// The team's special-weapon slot is retitled LOADOUT and a row of four square tiles covers its
 // pickable area, each showing its box's icon, name and the uses it adds. The row follows the
 // weapons bay's equip surface (BayEquipUISystem): a tile opens vanilla's own list for the
 // special-weapon slot, which for a team lists only its ammo boxes (SupportTeamEquipSystem cuts
-// it), and a row picked while a tile is open goes to the Load Out and never to the slot. A free
+// it), and a row picked while a tile is open goes to the Loadout and never to the slot. A free
 // copy of the picked box is found, so a second copy of a box can fill a second tile. A right
 // click empties a tile.
 //
@@ -63,7 +63,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
 
     // BayEquipUISystem hides the special-weapon box of every team and puts back the box's vanilla
     // header for anyone but OTs-14, from the same window postfixes as this one, in an order
-    // neither controls. So a team with a Load Out is shown and titled a frame later, once both
+    // neither controls. So a team with a Loadout is shown and titled a frame later, once both
     // postfixes have run, and its header text is put back here for a plain leader.
     private int _showEpoch;
     private string _vanillaHeader;
@@ -80,7 +80,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
                 return;
             }
             UI.Find(window, UiSelector.Name(RowName))?.SetVisible(false);
-            // OTs-14's header is the bay's to write, and a team without a Load Out has no box.
+            // OTs-14's header is the bay's to write, and a team without a Loadout has no box.
             if (SupportTeams.Of(leader) == null && Affinity.CharacterTag(leader) != Bay.CharacterTag)
             {
                 var label = HeaderLabel(FindSpecialSlot(window));
@@ -90,7 +90,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out ui: update failed: {ex.Message}");
+            Context.Log.Warn($"loadout ui: update failed: {ex.Message}");
         }
     }
 
@@ -111,7 +111,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
             {
                 // The bay has put the vanilla text back by now, so this is never its own title.
                 _vanillaHeader ??= label.text;
-                label.text = Locale.Text("WOMENACE::ui/load_out", "LOAD OUT") + $" X{AmmoLoadout.SlotCount}";
+                label.text = Locale.Text("WOMENACE::ui/load_out", "LOADOUT") + $" X{AmmoLoadout.SlotCount}";
             }
             var row = UI.Find(window, UiSelector.Name(RowName));
             if (row == null || row.parent != slot.parent)
@@ -126,7 +126,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out ui: showing the Load Out failed: {ex.Message}");
+            Context.Log.Warn($"loadout ui: showing the Loadout failed: {ex.Message}");
         }
     }
 
@@ -197,22 +197,13 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
             selected.SetVisible(false);
             tile.Add(selected);
 
-            var uses = new Label { name = "Uses", pickingMode = PickingMode.Ignore };
-            uses.style.position = new StyleEnum<Position>(Position.Absolute);
+            var uses = CornerLabel("Uses", UsesColour);
             uses.style.left = new StyleLength(5f);
-            uses.style.top = new StyleLength(3f);
-            uses.style.fontSize = new StyleLength(10f);
-            uses.style.color = new StyleColor(UsesColour);
-            uses.style.paddingLeft = new StyleLength(0f);
-            uses.style.paddingTop = new StyleLength(0f);
             tile.Add(uses);
 
-            var number = new Label($"{i + 1:00}") { name = "Num", pickingMode = PickingMode.Ignore };
-            number.style.position = new StyleEnum<Position>(Position.Absolute);
-            number.style.top = new StyleLength(4f);
+            var number = CornerLabel("Num", DimColour);
+            number.text = $"{i + 1:00}";
             number.style.right = new StyleLength(5f);
-            number.style.fontSize = new StyleLength(9f);
-            number.style.color = new StyleColor(DimColour);
             tile.Add(number);
 
             var name = new Label { name = "ItemName", pickingMode = PickingMode.Ignore };
@@ -250,6 +241,20 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
             row.Add(tile);
         }
         return row;
+    }
+
+    // A label on the tile's top line. The uses and the slot number share one size and no margin
+    // or padding, so a label's default spacing never puts them on different lines.
+    private static Label CornerLabel(string name, Color colour)
+    {
+        var label = new Label { name = name, pickingMode = PickingMode.Ignore };
+        label.style.position = new StyleEnum<Position>(Position.Absolute);
+        label.style.top = new StyleLength(4f);
+        label.style.fontSize = new StyleLength(10f);
+        label.style.color = new StyleColor(colour);
+        label.style.marginLeft = label.style.marginRight = label.style.marginTop = label.style.marginBottom = new StyleLength(0f);
+        label.style.paddingLeft = label.style.paddingRight = label.style.paddingTop = label.style.paddingBottom = new StyleLength(0f);
+        return label;
     }
 
     private Tooltip TileTooltip(VisualElement window, int slotIndex)
@@ -327,7 +332,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
         // answering a right click on an empty-looking tile.
         var pruned = AmmoLoadout.Prune(Context, team);
         if (pruned > 0)
-            Context.Log.Debug($"load out: cleared {pruned} slot(s) of '{team.Name}' whose box is no longer owned");
+            Context.Log.Debug($"loadout: cleared {pruned} slot(s) of '{team.Name}' whose box is no longer owned");
         var slots = AmmoLoadout.LoadoutOrNull(Context, team) ?? new string[AmmoLoadout.SlotCount];
         for (var i = 0; i < AmmoLoadout.SlotCount && i < row.childCount; i++)
         {
@@ -364,7 +369,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
             var (equipment, slot) = Vanilla(window);
             if (equipment == null || slot == null)
             {
-                Context.Log.Warn("load out ui: the unit window has no equipment panel or special-weapon slot to open a list for");
+                Context.Log.Warn("loadout ui: the unit window has no equipment panel or special-weapon slot to open a list for");
                 return;
             }
             Sound.Click();
@@ -381,7 +386,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out ui: tile click failed: {ex.Message}");
+            Context.Log.Warn($"loadout ui: tile click failed: {ex.Message}");
         }
     }
 
@@ -405,11 +410,11 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
                 equipment.HideEquipmentAlternatives();
             equipment.OnEquipmentSlotLeftClick(slot);
             if (!ListOpen(equipment))
-                Context.Log.Warn("load out ui: vanilla did not open its list for the special-weapon slot");
+                Context.Log.Warn("loadout ui: vanilla did not open its list for the special-weapon slot");
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out ui: opening the list failed: {ex.GetType().Name}: {ex.Message}");
+            Context.Log.Warn($"loadout ui: opening the list failed: {ex.GetType().Name}: {ex.Message}");
         }
         yield return null;
         for (var frame = 0; epoch == _pickEpoch; frame++)
@@ -448,7 +453,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out ui: marking the held row failed: {ex.Message}");
+            Context.Log.Warn($"loadout ui: marking the held row failed: {ex.Message}");
         }
     }
 
@@ -466,11 +471,11 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out ui: clearing a tile failed: {ex.Message}");
+            Context.Log.Warn($"loadout ui: clearing a tile failed: {ex.Message}");
         }
     }
 
-    // A row of vanilla's list picked for a team with a Load Out. The row is a kind of box, and
+    // A row of vanilla's list picked for a team with a Loadout. The row is a kind of box, and
     // the copy that goes to the tile is one no unit holds and no slot has.
     private void OnAlternativePicked(PatchInfo info)
     {
@@ -491,7 +496,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
             }
             if (row.GetItemSlotType() != ItemSlot.InfantrySpecial)
                 return;
-            // The team's special-weapon slot is the Load Out and never holds an item itself, so
+            // The team's special-weapon slot is the Loadout and never holds an item itself, so
             // vanilla's handler does not run for it, whatever comes of the pick.
             info.Skip = true;
             if (!ours)
@@ -503,7 +508,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
             if (free == null || !AmmoLoadout.TrySetSlot(Context, team, _pickSlot, free, out error))
             {
                 Sound.RightClick();
-                Context.Log.Debug($"load out: pick refused: {error}");
+                Context.Log.Debug($"loadout: pick refused: {error}");
                 return;
             }
             Sound.Click();
@@ -512,7 +517,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"load out ui: pick failed: {ex.GetType().Name}: {ex.Message}");
+            Context.Log.Warn($"loadout ui: pick failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

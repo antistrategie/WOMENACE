@@ -95,7 +95,7 @@ clone "WeaponTemplate" from="specialweapon.tripod_auto_grenade_launcher" id="wea
     // A team's own kit comes with the team, never from the black market.
     set "BlackMarketMaxQuantity" 0
     append "Tags" "jy_no_sell"
-    // The fire skills come first, the base salvo and then each one a Load Out box loads, so the
+    // The fire skills come first, the base salvo and then each one a Loadout box loads, so the
     // one AmmoSwapSystem shows takes the weapon's first button. The deploy skill and the
     // encumbrance stay as the K-GMW has them, and Switch Ammo comes last.
     clear "SkillsGranted"
@@ -116,7 +116,9 @@ clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="act
         set "m_DefaultTranslation" "HE Grenade"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire a burst of 3 high-explosive grenades over medium distances. Can inflict heavy damage on multiple unarmoured targets and ignores cover."
+        set "m_DefaultTranslation" "Fire a burst of $1 high-explosive grenades over medium distances. Can inflict heavy damage on multiple unarmoured targets and ignores cover."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.porcelain_launch_frag_grenade_salvo" path="Repetitions"
     }
     set "Icon" asset="weapon/porcelain/SkillIcon"
     set "IconDisabled" asset="weapon/porcelain/SkillIconDisabled"
@@ -138,7 +140,7 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.porcelain" {
     append "Tags" "wmgfl_team_porcelain"
     append "Tags" "jy_armor_restricted"
     append "Tags" "jy_weapon_restricted"
-    // No jy_special_restricted: the special-weapon slot is the team's Load Out, and its list
+    // No jy_special_restricted: the special-weapon slot is the team's Loadout, and its list
     // keeps only the team's ammo boxes (SupportTeamEquipSystem).
     append "Tags" "jy_vehicle_restricted"
 

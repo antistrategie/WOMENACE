@@ -92,7 +92,7 @@ clone "WeaponTemplate" from="specialweapon.rmc_rocket_launcher_tier2_L31" id="we
     // A team's own kit comes with the team, never from the black market.
     set "BlackMarketMaxQuantity" 0
     append "Tags" "jy_no_sell"
-    // The fire skills come first, the base rocket and then each one a Load Out box loads, so the
+    // The fire skills come first, the base rocket and then each one a Loadout box loads, so the
     // one AmmoSwapSystem shows takes the weapon's first button. Switch Ammo comes last.
     clear "SkillsGranted"
     append "SkillsGranted" "active.limonad_launch_rocket"
@@ -119,7 +119,7 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.limonad" {
     append "Tags" "wmgfl_team_limonad"
     append "Tags" "jy_armor_restricted"
     append "Tags" "jy_weapon_restricted"
-    // No jy_special_restricted: the special-weapon slot is the team's Load Out, and its list
+    // No jy_special_restricted: the special-weapon slot is the team's Loadout, and its list
     // keeps only the team's ammo boxes (SupportTeamEquipSystem).
     append "Tags" "jy_vehicle_restricted"
 

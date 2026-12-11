@@ -15,12 +15,13 @@ clone "PerkTemplate" from="perk.gostepriimstvo_babushki" id="perk.wmgfl_limonad_
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Tarkhun swears it is lemonade. Citro swears it is lemonade. Bakhmaro swears it is lemonade. Yet somehow there is still a gentle fragance in the air.
+            Tarkhun swears it is lemonade. Citro swears it is lemonade. Bakhmaro swears it is lemonade. Yet somehow there is still a gentle fragrance in the air.
 
 
             <style="Highlight">• ACTIVATE: Drink "Lemonade".
               - +$1 <link="action_points">AP</link>.
               - Adds a stack of Tipsy: -$3% <link="accuracy">Accuracy</link> per stack until the end of the mission.
+
 
             ** $2 drinks per mission. **</style>
             """

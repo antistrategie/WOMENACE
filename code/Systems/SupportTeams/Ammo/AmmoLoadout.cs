@@ -4,7 +4,7 @@ using Jiangyu.Sdk;
 
 namespace WOMENACE.Code;
 
-// A support team's Load Out: four ammo boxes held in its special-weapon slot. A box is owned
+// A support team's Loadout: four ammo boxes held in its special-weapon slot. A box is owned
 // equipment that stays in stock, like a weapon in OTs-14's bay, so a slot holds the box's item
 // guid and the loadout survives saves through Context.State.
 //
@@ -152,7 +152,7 @@ public static class AmmoLoadout
     }
 
     // An owned box by guid, or null when it is gone or some unit has it equipped. A box is never
-    // equipped through the Load Out, so an equipped one got there another way and is not the
+    // equipped through the Loadout, so an equipped one got there another way and is not the
     // loadout's.
     public static Item ResolveItem(string guid)
     {
@@ -194,7 +194,7 @@ public static class AmmoLoadout
         error = null;
         if (team?.HasAmmoLoadout != true)
         {
-            error = "that team has no Load Out";
+            error = "that team has no Loadout";
             return false;
         }
         if (slot < 0 || slot >= SlotCount)
@@ -228,7 +228,7 @@ public static class AmmoLoadout
         var other = SlottedBy(guid);
         if (other != null && other != team)
         {
-            error = $"that box is in {other.Name}'s Load Out";
+            error = $"that box is in {other.Name}'s Loadout";
             return false;
         }
         return true;
@@ -242,7 +242,7 @@ public static class AmmoLoadout
         return true;
     }
 
-    // The team whose Load Out holds the box, or null.
+    // The team whose Loadout holds the box, or null.
     public static SupportTeams.Team SlottedBy(string guid)
     {
         if (string.IsNullOrEmpty(guid) || Context == null)
@@ -258,7 +258,7 @@ public static class AmmoLoadout
         return null;
     }
 
-    // Set by each of the Load Out's systems at init, for the lookups that run without a context
+    // Set by each of the Loadout's systems at init, for the lookups that run without a context
     // of their own.
     internal static ModContext Context;
 }

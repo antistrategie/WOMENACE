@@ -6,12 +6,12 @@ using Jiangyu.Sdk;
 
 namespace WOMENACE.Code;
 
-// Dev verbs for a support team's Load Out (AmmoLoadout), invoked over the dev-loader bridge, for
+// Dev verbs for a support team's Loadout (AmmoLoadout), invoked over the dev-loader bridge, for
 // example: verb "AmmoVerbs.Give" --args '["accessory.porcelain_hedp_grenade", 2]' --mutate.
 [DevVerb]
 public static class AmmoVerbs
 {
-    // Hires every team with a Load Out that is not hired yet and adds copies of each of its boxes
+    // Hires every team with a Loadout that is not hired yet and adds copies of each of its boxes
     // to the inventory, for testing all the teams at once.
     [MutatingVerb]
     public static object Setup(int count = 4)
@@ -42,7 +42,7 @@ public static class AmmoVerbs
     {
         var leaders = roster.m_HiredLeaders;
         for (var i = 0; i < leaders.Count; i++)
-            if (leaders[i]?.GetTemplate()?.GetID() == leaderId)
+            if (leaders[i]?.LeaderTemplate?.GetID() == leaderId)
                 return true;
         return false;
     }
@@ -64,7 +64,7 @@ public static class AmmoVerbs
         return new { boxId, added };
     }
 
-    // Puts a free copy of the box into a slot of the team's Load Out, or empties the slot when
+    // Puts a free copy of the box into a slot of the team's Loadout, or empties the slot when
     // boxId is empty.
     [MutatingVerb]
     public static object Slot(string team, int slot, string boxId = "")
@@ -72,7 +72,7 @@ public static class AmmoVerbs
         var context = AmmoLoadout.Context;
         var target = SupportTeams.All.FirstOrDefault(t => t.Name == team);
         if (context == null || target == null)
-            return new { error = context == null ? "load out not initialised" : $"no team '{team}'" };
+            return new { error = context == null ? "loadout not initialised" : $"no team '{team}'" };
         Item item = null;
         if (!string.IsNullOrEmpty(boxId))
         {
@@ -86,13 +86,13 @@ public static class AmmoVerbs
             : new { error };
     }
 
-    // The team's Load Out, slot by slot, and what it adds to each fire skill.
+    // The team's Loadout, slot by slot, and what it adds to each fire skill.
     public static object Show(string team)
     {
         var context = AmmoLoadout.Context;
         var target = SupportTeams.All.FirstOrDefault(t => t.Name == team);
         if (context == null || target == null)
-            return new { error = context == null ? "load out not initialised" : $"no team '{team}'" };
+            return new { error = context == null ? "loadout not initialised" : $"no team '{team}'" };
         var slots = AmmoLoadout.LoadoutOrNull(context, target) ?? new string[AmmoLoadout.SlotCount];
         var boxes = slots.Select(guid => AmmoLoadout.BoxOf(AmmoLoadout.ResolveItem(guid))).ToArray();
         return new

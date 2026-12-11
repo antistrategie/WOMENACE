@@ -6,9 +6,9 @@ using Jiangyu.Sdk;
 
 namespace WOMENACE.Code;
 
-// Team Limonad's Load Out rounds need a condition and an AoE shape of the mod's own, which KDL
-// cannot author into their Odin fields, so this system sets them once templates are applied. It
-// also keeps the Thermobaric Rocket's fire off the ground around a building.
+// Team Limonad's Loadout rounds. The Thermobaric Rocket's condition and the Beehive Round's cone
+// are the mod's own types, which their templates name in KDL. This system keeps the Thermobaric
+// Rocket's fire off the ground around a building.
 //
 // Thermobaric Rocket (active.limonad_thermobaric_rocket): its ChangePropertyConditional handler
 // raises ElementsHit for this skill alone, and the handler's Condition is an
@@ -23,41 +23,10 @@ namespace WOMENACE.Code;
 public sealed class LimonadRoundsSystem : JiangyuSystem
 {
     private const string ThermobaricId = "active.limonad_thermobaric_rocket";
-    private const string BeehiveId = "active.limonad_beehive_round";
-
-    // The Beehive's cone: 6 tiles long and 45 degrees either side of the line to the aimed tile.
-    private const int ConeLength = 6;
-    private const float ConeHalfAngle = 45f;
 
     public override void OnInit()
     {
         Context.Patches.Prefix("Il2CppMenace.Tactical.Skills.Effects.SpawnTileEffectHandler", "OnApply", OnSpawnTileEffect);
-    }
-
-    public override void OnTemplatesApplied()
-    {
-        InstallThermobaricCondition();
-        InstallBeehiveCone();
-    }
-
-    private void InstallThermobaricCondition()
-    {
-        try
-        {
-            var handlers = Templates.ById<SkillTemplate>(ThermobaricId)?.EventHandlers;
-            for (var i = 0; handlers != null && i < handlers.Count; i++)
-            {
-                if (handlers[i]?.TryCast<ChangePropertyConditional>() is not { } change)
-                    continue;
-                change.Condition = new InsideBuildingCondition().Cast<ITacticalCondition>();
-                return;
-            }
-            Context.Log.Warn($"limonad rounds: {ThermobaricId} has no ChangePropertyConditional handler");
-        }
-        catch (Exception ex)
-        {
-            Context.Log.Warn($"limonad rounds: thermobaric condition failed: {ex.GetType().Name}: {ex.Message}");
-        }
     }
 
     // Args: Actor user, Tile userTile, Tile targetTile, Tile centerTargetTile, Element, bool isHit.
@@ -80,26 +49,6 @@ public sealed class LimonadRoundsSystem : JiangyuSystem
     }
 
     private static Tile TileArg(PatchInfo info, int index) => (info.Args[index] as Il2CppSystem.Object)?.TryCast<Tile>();
-
-    private void InstallBeehiveCone()
-    {
-        try
-        {
-            var template = Templates.ById<SkillTemplate>(BeehiveId);
-            if (template == null)
-            {
-                Context.Log.Warn($"limonad rounds: {BeehiveId} not found");
-                return;
-            }
-            template.CustomAoEShape = new ConeAoEShape { Length = ConeLength, HalfAngle = ConeHalfAngle }.Cast<ICustomAoEShape>();
-            template.UseCustomAoEShape = true;
-            template.AoEType = SkillAoEType.AllTiles;
-        }
-        catch (Exception ex)
-        {
-            Context.Log.Warn($"limonad rounds: beehive cone failed: {ex.GetType().Name}: {ex.Message}");
-        }
-    }
 }
 
 // A building, by the game's own StructureType, which takes in watchtowers (ContainerType Tower) as

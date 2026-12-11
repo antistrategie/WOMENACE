@@ -1,5 +1,5 @@
 clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limonad_heat_rocket" {
-    // Team Limonad's Load Out boxes. A box goes in the team's special-weapon slot, so its SlotType
+    // Team Limonad's Loadout boxes. A box goes in the team's special-weapon slot, so its SlotType
     // is InfantrySpecial and it grants no skill of its own. The fire skill it loads and the uses
     // each copy adds are in AmmoLoadout.Boxes. Each icon is GFL2's rockets in front of a case, the
     // Basic, Standard or Elite ammo by the box's tier, with the skill it loads in the lower left.
@@ -18,7 +18,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limo
 
             <style="Highlight">+5 HEAT Rocket uses
 
-            • Goes in Team Limonad's Load Out</style>
+            • Goes in Team Limonad's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -51,7 +51,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limo
 
             <style="Highlight">+5 Thermobaric Rocket uses
 
-            • Goes in Team Limonad's Load Out</style>
+            • Goes in Team Limonad's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -83,7 +83,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limo
 
             <style="Highlight">+3 Beehive Round uses
 
-            • Goes in Team Limonad's Load Out</style>
+            • Goes in Team Limonad's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -111,11 +111,11 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.limo
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Rare 105 mm tandem-charge rockets. A small precursor charge sets off reactive armour, and the main charge follows through the gap it leaves.
+            Elite 105 mm tandem-charge rockets. A small precursor charge sets off reactive armour, and the main charge follows through the gap it leaves.
 
             <style="Highlight">+3 Tandem HEAT Rocket uses
 
-            • Goes in Team Limonad's Load Out</style>
+            • Goes in Team Limonad's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -153,7 +153,9 @@ clone "SkillTemplate" from="active.shoot_rocket_flamethrower" id="active.limonad
         set "m_DefaultTranslation" "Thermobaric Rocket"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire a thermobaric rocket that sets the target area ablaze and sets hit vehicles and buildings on fire. Ignores the cover of buildings, forests and towers. A unit inside a building or tower is hit on up to 9 elements instead of 3 and is set <link=\"wmgfl_burn\">Burning</link>. A rocket aimed at a building bursts inside it and sets no ground around it ablaze."
+        set "m_DefaultTranslation" "Fire a thermobaric rocket that sets the target area ablaze and sets hit vehicles and buildings on fire. Ignores the cover of buildings, forests and towers. A unit inside a building or tower is hit on $1 more elements and is set <link=\"wmgfl_burn\">Burning</link>. A rocket aimed at a building bursts inside it and sets no ground around it ablaze."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.limonad_thermobaric_rocket" path="EventHandlers[8].Properties[0].Amount"
     }
     set "Icon" asset="limonad/skills/thermobaric_rocket"
     set "IconDisabled" asset="limonad/skills/thermobaric_rocket_disabled"
@@ -190,11 +192,12 @@ clone "SkillTemplate" from="active.shoot_rocket_flamethrower" id="active.limonad
         set "Event" enum="AddEvent" "OnUse"
         set "SkillToAdd" "effect.wmgfl_burn"
     }
-    // 3 elements become 9 against a unit inside a building or tower. ChangePropertyConditional adds
-    // to the attacker's own numbers for this skill and hands its condition the unit hit, where
+    // More elements against a unit inside a building or tower. ChangePropertyConditional adds to
+    // the attacker's own numbers for this skill and hands its condition the unit hit, where
     // ChangePropertyTarget changes the defender's and hands its condition no target at all.
     append "EventHandlers" type="ChangePropertyConditional" {
         set "Event" enum="EventType" "OnThisSkillUsed"
+        set "Condition" type="WOMENACE:InsideBuildingCondition" {}
         append "Properties" {
             set "PropertyType" enum="EntityPropertyType" "ElementsHit"
             set "Amount" 6
@@ -207,8 +210,8 @@ clone "SkillTemplate" from="active.shoot_rocket_flamethrower" id="active.limonad
 
 // Beehive Round: a canister of flechettes, fired as a shotgun blast. The clone keeps the shotgun's
 // tracers and multi-pellet impacts on every tile hit, and takes the launcher's own muzzle blast and
-// firing sound. Its AoE is a cone from the launcher, 6 tiles deep and 45 degrees either side of the aim
-// (LimonadRoundsSystem). Each unit in the cone is hit on up to 9 elements. Damage falls from 50 at
+// firing sound. Its AoE is a cone from the launcher (ConeAoEShape). Each unit in the cone is hit on
+// up to 9 elements. Damage falls from 50 at
 // the first tile to 25 at the sixth and penetration from 100 to 40, both counting each tile away
 // from IdealRange. Point blank, that kills a full Alien Warrior squad (4 elements of 40 hitpoints
 // behind 90 armour, with cover not counted next to the launcher). At the sixth tile it still kills
@@ -218,7 +221,10 @@ clone "SkillTemplate" from="active.fire_combat_shotgun_tier_1" id="active.limona
         set "m_DefaultTranslation" "Beehive Round"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire a canister of flechettes that sprays a cone 6 tiles deep. Hits every unit in the cone on up to 9 elements, with heavy suppression. Damage and armour penetration fall off with each tile of distance."
+        set "m_DefaultTranslation" "Fire a canister of flechettes that sprays a cone $1 tiles deep. Hits every unit in the cone on up to $2 elements, with heavy suppression. Damage and armour penetration fall off with each tile of distance."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.limonad_beehive_round" path="CustomAoEShape.Length"
+        append "m_Placeholders" bind="SkillTemplate" "active.limonad_beehive_round" path="EventHandlers[0].ElementsHit"
     }
     set "Icon" asset="limonad/skills/beehive_round"
     set "IconDisabled" asset="limonad/skills/beehive_round_disabled"
@@ -252,6 +258,13 @@ clone "SkillTemplate" from="active.fire_combat_shotgun_tier_1" id="active.limona
     set "ScatterChance" 0
     set "IsImpactOnlyOnAOECenterTile" #false
     set "IsDecalOnlyOnAOECenterTile" #false
+    // The flechettes spread out from the launcher towards the aimed tile, 45 degrees either side.
+    set "CustomAoEShape" type="WOMENACE:ConeAoEShape" {
+        set "Length" 6
+        set "HalfAngle" 45.0
+    }
+    set "UseCustomAoEShape" #true
+    set "AoEType" enum="SkillAoEType" "AllTiles"
     // Damage 50 and penetration 100 at the first tile, less 5 damage and 12 penetration a tile, and
     // armour damage 33. The shotgun's 10% of maximum hitpoints and its share of the target's
     // elements are dropped, so the numbers above are the whole hit.
@@ -279,7 +292,9 @@ clone "SkillTemplate" from="active.launch_rocket" id="active.limonad_tandem_heat
         set "m_DefaultTranslation" "Tandem HEAT Rocket"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire a tandem-charge rocket. Its precursor charge sets off reactive armour ahead of the main charge, so E.R.A. cannot stop it. Deals 20% more damage, armour penetration and armour damage than the HEAT Rocket."
+        set "m_DefaultTranslation" "Fire a tandem-charge rocket. Its precursor charge sets off reactive armour ahead of the main charge, so E.R.A. cannot stop it. Deals $1% more damage, armour penetration and armour damage than the HEAT Rocket."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.limonad_tandem_heat_rocket" path="EventHandlers[0].DamageMult" format="bonus-percent"
     }
     set "Icon" asset="limonad/skills/tandem_heat_rocket"
     set "IconDisabled" asset="limonad/skills/tandem_heat_rocket_disabled"
@@ -311,8 +326,9 @@ clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.limon
     set "Description" {
         set "m_DefaultTranslation" "Choose which loaded ammo the launcher fires."
     }
-    set "Icon" asset="limonad/items/standard_rpg_ammo"
-    set "IconDisabled" asset="limonad/items/standard_rpg_ammo_disabled"
+    // Vanilla's own switch-ammo icon, from the howitzer's Switch Ammo.
+    set "Icon" asset="skill_28"
+    set "IconDisabled" asset="skill_28_inactive"
     set "ActionPointCost" 10
     set "IsLimitedUses" #false
     clear "Tags"

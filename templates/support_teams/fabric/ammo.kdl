@@ -1,5 +1,5 @@
 clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabric_he_round" {
-    // Team Fabric's Load Out boxes. A box goes in the team's special-weapon slot, so its SlotType
+    // Team Fabric's Loadout boxes. A box goes in the team's special-weapon slot, so its SlotType
     // is InfantrySpecial and it grants no skill of its own. The fire skill it loads and the uses
     // each copy adds are in AmmoLoadout.Boxes. Each icon is GFL2's ammo in front of a case, the
     // Basic, Standard or Elite ammo by the box's tier, with the skill it loads in the lower left.
@@ -18,7 +18,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
 
             <style="Highlight">+5 HE Round uses
 
-            • Goes in Team Fabric's Load Out</style>
+            • Goes in Team Fabric's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -51,7 +51,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
 
             <style="Highlight">+3 White Phosphorus Round uses
 
-            • Goes in Team Fabric's Load Out</style>
+            • Goes in Team Fabric's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -83,7 +83,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
 
             <style="Highlight">+5 Guided Mortar Round uses
 
-            • Goes in Team Fabric's Load Out</style>
+            • Goes in Team Fabric's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -111,11 +111,11 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.fabr
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Rare non-lethal indirect-fire munitions. Each round bursts high over the target area and scatters a cluster of flashbang submunitions across it.
+            Elite non-lethal indirect-fire munitions. Each round bursts high over the target area and scatters a cluster of flashbang submunitions across it.
 
             <style="Highlight">+3 NL-IDFM Round uses
 
-            • Goes in Team Fabric's Load Out</style>
+            • Goes in Team Fabric's Loadout</style>
             """
         clear "m_Placeholders"
     }
@@ -146,7 +146,9 @@ clone "SkillTemplate" from="active.launch_mortar_smoke" id="active.fabric_white_
         set "m_DefaultTranslation" "White Phosphorus Round"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire a white phosphorus shell that fills a 3x3 area with burning smoke for 2 rounds. Units under the burst are set alight, and the smoke blocks line of sight and keeps everyone inside it <link=\"wmgfl_burn\">Burning</link>."
+        set "m_DefaultTranslation" "Fire a white phosphorus shell that fills a 3x3 area with burning smoke for $1 rounds. Units under the burst are set alight, and the smoke blocks line of sight and keeps everyone inside it <link=\"wmgfl_burn\">Burning</link>."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="ApplyStatusEffectTileEffect" "tile_effect.fabric_white_phosphorus" path="RemoveAfterRounds"
     }
     set "Icon" asset="fabric/skills/white_phosphorus_round"
     set "IconDisabled" asset="fabric/skills/white_phosphorus_round_disabled"
@@ -280,7 +282,10 @@ clone "SkillTemplate" from="offmap.cluster_strike" id="active.fabric_nl_idfm_rou
         set "m_DefaultTranslation" "NL-IDFM Round"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Fire a non-lethal shell that bursts over the target area and drops 14 flashbangs across it. Each flashbang deals 200 <link=\"suppression\">Suppression</link> to the units on the tile it lands on and stuns them."
+        set "m_DefaultTranslation" "Fire a non-lethal shell that bursts over the target area and drops $1 flashbangs across it. Each flashbang deals $2 <link=\"suppression\">Suppression</link> to the units on the tile it lands on and stuns them."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.fabric_nl_idfm_round" path="Repetitions"
+        append "m_Placeholders" bind="SkillTemplate" "active.fabric_nl_idfm_round" path="EventHandlers[0].Suppression"
     }
     set "Icon" asset="fabric/skills/nl_idfm_round"
     set "IconDisabled" asset="fabric/skills/nl_idfm_round_disabled"
@@ -571,6 +576,12 @@ clone "SkillTemplate" from="offmap.cluster_strike" id="active.fabric_nl_idfm_rou
             set "z" 1.0
         }
     }
+    // The mortar's frag shell bursts over the aimed tile and the flashbangs land on a disc around it.
+    append "EventHandlers" type="WOMENACE:Airburst" {
+        set "Shell" ref="SkillTemplate" "active.launch_medium_mortar_frag"
+        set "BurstHeight" 10.0
+        set "Disc" 3
+    }
 }
 
 // Switch Ammo, which opens the panel that changes the fire skill the weapon shows
@@ -584,8 +595,9 @@ clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.fabri
     set "Description" {
         set "m_DefaultTranslation" "Choose which loaded ammo the mortar fires."
     }
-    set "Icon" asset="fabric/items/standard_mortar_ammo"
-    set "IconDisabled" asset="fabric/items/standard_mortar_ammo_disabled"
+    // Vanilla's own switch-ammo icon, from the howitzer's Switch Ammo.
+    set "Icon" asset="skill_28"
+    set "IconDisabled" asset="skill_28_inactive"
     set "ActionPointCost" 10
     set "IsLimitedUses" #false
     clear "Tags"

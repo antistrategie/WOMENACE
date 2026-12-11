@@ -117,7 +117,7 @@ public sealed class SupportTeamPerkSystem : JiangyuSystem
     }
 }
 
-// A shot of a team's own weapon: an attack, or a fire skill its Load Out can switch to. The
+// A shot of a team's own weapon: an attack, or a fire skill its Loadout can switch to. The
 // SPARCS Round is no attack, because it rolls no hit, and still counts. Switch Ammo and Set Up come
 // from the same weapon and are neither, so they keep their cost.
 [JiangyuType("SupportWeaponAttackFilter", Interfaces = new[] { typeof(ISkillFilter) })]
@@ -163,6 +163,11 @@ public sealed partial class SupportWeaponAttackFilter : Il2CppSystem.Object
 // count, which a mid-mission save keeps, so MaxDrinks is a cap for the whole mission while the
 // skill's own uses are a budget the game refills every turn. The uses are set back to the
 // drinks left at each turn start, and IsUsable holds the cap if a refill lands after that.
+//
+// A drink can take the team past its maximum AP. Actor.SetActionPoints caps AP at the maximum
+// (RVA 0x677FC0), so a drink sets them uncapped and raises the maximum by what goes over it until
+// the turn ends, as vanilla's GainActionPointsHandler does. Without the raise, the next AP the
+// team spends would cap them back.
 [JiangyuType("Lemonade")]
 public sealed partial class Lemonade : SkillEventHandlerTemplate
 {
@@ -181,6 +186,9 @@ public sealed partial class LemonadeHandler : SkillEventHandler
     public int MaxDrinks = 3;
     public SkillTemplate Tipsy;
 
+    // What the drinks have raised the maximum AP by this turn.
+    private int _raisedMax;
+
     public override bool IsUsable()
     {
         try
@@ -193,9 +201,38 @@ public sealed partial class LemonadeHandler : SkillEventHandler
         }
     }
 
-    public override void OnMissionStarted() => SyncUses();
+    public override void OnMissionStarted()
+    {
+        _raisedMax = 0;
+        SyncUses();
+    }
 
     public override void OnTurnStart() => SyncUses();
+
+    // The raise comes off the current properties as well, since nothing may rebuild them before
+    // the next turn fills the team's AP from its maximum.
+    public override void OnTurnEnd()
+    {
+        if (_raisedMax == 0)
+            return;
+        try
+        {
+            var properties = GetActor()?.GetCurrentProperties();
+            if (properties != null)
+                properties.ActionPoints -= _raisedMax;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"lemonade: maximum AP reset failed: {ex.GetType().Name}: {ex.Message}");
+        }
+        _raisedMax = 0;
+    }
+
+    public override void OnUpdate(EntityProperties properties)
+    {
+        if (_raisedMax > 0 && properties != null)
+            properties.ActionPoints += _raisedMax;
+    }
 
     public override void OnRoundStart() => SyncUses();
 
@@ -206,7 +243,16 @@ public sealed partial class LemonadeHandler : SkillEventHandler
             var actor = _user ?? GetActor();
             if (actor == null)
                 return;
-            actor.SetActionPoints(actor.GetActionPoints() + ActionPoints, false);
+            var points = actor.GetActionPoints() + ActionPoints;
+            var properties = actor.GetCurrentProperties();
+            var over = properties == null ? 0 : points - properties.GetActionPoints();
+            if (over > 0)
+            {
+                _raisedMax += over;
+                properties.ActionPoints += over;
+            }
+            actor.SetActionPointsUnsafe(points);
+            actor.MarkMovementTilesAsDirty();
             AddDrink(actor);
         }
         catch (Exception ex)
@@ -306,7 +352,7 @@ public sealed partial class SpotterDamageHandler : SkillEventHandler
     public float DamageBonus = 0.15f;
     public int Radius = 5;
 
-    private IntPtr _builtSkill;
+    private Skill _builtSkill;
     private bool _builtSpotted;
 
     public override void OnBeforeAnySkillUsed(Skill _skill, Tile _fromTile, Tile _targetTile, EntityProperties _properties, Entity _overrideTargetEntity)
@@ -316,7 +362,7 @@ public sealed partial class SpotterDamageHandler : SkillEventHandler
             if (_skill == null || !_skill.IsAttack() || _properties == null)
                 return;
             var target = _overrideTargetEntity?.GetTile() ?? _targetTile;
-            _builtSkill = _skill.Pointer;
+            _builtSkill = _skill;
             _builtSpotted = HasSpotter(GetActor(), target);
             if (_builtSpotted)
                 _properties.DamageMult *= 1f + DamageBonus;
@@ -334,7 +380,7 @@ public sealed partial class SpotterDamageHandler : SkillEventHandler
     {
         try
         {
-            if (_builtSpotted && _skill != null && _skill.Pointer == _builtSkill && _skill.IsAttack())
+            if (_builtSpotted && _skill != null && _skill.Pointer == _builtSkill?.Pointer && _skill.IsAttack())
                 ParentSkill?.TriggerDisplayText(GetActor());
         }
         catch (Exception ex)

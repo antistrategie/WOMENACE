@@ -94,7 +94,7 @@ clone "WeaponTemplate" from="specialweapon.tripod_medium_mortar_80mm" id="weapon
     // A team's own kit comes with the team, never from the black market.
     set "BlackMarketMaxQuantity" 0
     append "Tags" "jy_no_sell"
-    // The fire skills come first, the team's own frag shell and then each one a Load Out box
+    // The fire skills come first, the team's own frag shell and then each one a Loadout box
     // loads, so the one AmmoSwapSystem shows takes the weapon's first button. The deploy skill
     // and the encumbrance stay as the M8 has them, and Switch Ammo comes last.
     clear "SkillsGranted"
@@ -108,7 +108,7 @@ clone "WeaponTemplate" from="specialweapon.tripod_medium_mortar_80mm" id="weapon
 }
 
 // The HE Round, the mortar's frag shell with the team's own uses and skill icon. It is the team's
-// base fire, which Load Out box I adds uses to. A clone, so vanilla's M8 keeps its own. Every
+// base fire, which Loadout box I adds uses to. A clone, so vanilla's M8 keeps its own. Every
 // ImpactOnSurface entry stays as cloned (the preloader indexes all 14).
 clone "SkillTemplate" from="active.launch_medium_mortar_frag" id="active.fabric_launch_mortar_frag" {
     set "Title" {
@@ -127,7 +127,7 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.fabric" {
     append "Tags" "wmgfl_team_fabric"
     append "Tags" "jy_armor_restricted"
     append "Tags" "jy_weapon_restricted"
-    // No jy_special_restricted: the special-weapon slot is the team's Load Out, and its list
+    // No jy_special_restricted: the special-weapon slot is the team's Loadout, and its list
     // keeps only the team's ammo boxes (SupportTeamEquipSystem).
     append "Tags" "jy_vehicle_restricted"
 
