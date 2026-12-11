@@ -542,7 +542,7 @@ public sealed partial class StrategyDiorama
     // The level in large figures, how far along it is to the next, and a bar of the same.
     private void ShowAffinityLevel(VisualElement affinity, BaseUnitLeader leader)
     {
-        var key = Affinity.KeyFor(leader);
+        var key = Affinity.AffinityKeyFor(leader);
         if (key == 0)
             return;
         var points = Affinity.PointsFor(Context, key);
@@ -569,6 +569,9 @@ public sealed partial class StrategyDiorama
         return tab;
     }
 
+    // Loadout (0) is everyone's, Appearance (1) a doll's, and Affinity (2) a doll's or a team's.
+    private static bool TabOpen(int tab, bool doll, bool team) => tab == 0 || doll || (team && tab == 2);
+
     // Shows the chosen tab and fills it for the window's current leader. Runs again whenever the
     // window takes a leader.
     private void RefreshSquadPanel(VisualElement window)
@@ -580,17 +583,18 @@ public sealed partial class StrategyDiorama
             if (tabs == null)
                 return;
             var leader = Affinity.LeaderOf(window);
-            // A doll of ours has outfits and affinity. Anyone else has the loadout alone.
-            // The chosen tab is kept for the next doll: only what shows changes.
-            var ours = Affinity.KeyFor(leader) != 0;
+            // A doll of ours has outfits and affinity, a support team affinity alone, and anyone
+            // else the loadout alone. The chosen tab is kept for the next doll: only what shows changes.
+            var doll = Affinity.KeyFor(leader) != 0;
+            var team = !doll && Affinity.AffinityKeyFor(leader) != 0;
             // Mission preparation has the loadout alone, with no tabs over it: outfits and affinity
             // are the Squads screen's.
-            var tab = ours && !_staging.SquadPanelInPrep ? _staging.SquadTab : 0;
+            var tab = TabOpen(_staging.SquadTab, doll, team) && !_staging.SquadPanelInPrep ? _staging.SquadTab : 0;
             tabs.style.display = _staging.SquadPanelInPrep ? DisplayStyle.None : StyleKeyword.Null;
             for (var i = 0; i < tabs.childCount; i++)
             {
                 tabs.ElementAt(i).EnableInClassList("wui-utab--on", i == tab);
-                tabs.ElementAt(i).EnableInClassList("wui-utab--off", i > 0 && !ours);
+                tabs.ElementAt(i).EnableInClassList("wui-utab--off", !TabOpen(i, doll, team));
             }
             for (var i = 0; i < column.childCount; i++)
             {

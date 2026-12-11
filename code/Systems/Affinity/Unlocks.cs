@@ -34,10 +34,14 @@ public static class Unlocks
         // A vehicle item granted to the shared inventory at this level. Items lists the vehicle item
         // ids. Once granted it is a normal armoury item, equippable by any pilot-capable unit.
         Vehicle,
+        // An accessory granted once to the shared inventory at this level. Items lists the
+        // accessory ids. A support team's ammo boxes are granted this way.
+        Accessory,
     }
 
     // These features declare reward IDs in Entry.Items. SSR weapons derive their IDs from Calibration.
-    public static bool UsesItemIds(Feature feature) => feature is Feature.Vehicle or Feature.Mech or Feature.SpecialWeapon;
+    public static bool UsesItemIds(Feature feature)
+        => feature is Feature.Vehicle or Feature.Mech or Feature.SpecialWeapon or Feature.Accessory;
 
     // One unlock at a level: its gameplay Feature (if any), the data that feature needs, and the
     // popover Title for that level. Title is a LocalisedText (explicit translation key + English) so
@@ -150,6 +154,26 @@ public static class Unlocks
         {
             new Entry { Level = 7, Feature = Feature.SpecialWeapon, Items = new[] { "specialweapon.asteria_railgun" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_asteria/lv7", "Special Weapon: Particle Cannon") },
         },
+        // A support team is keyed by its own tag (SupportTeams.Team.Tag): box II at level 3, box III
+        // at 5 and box IV, its Elite box, at 7.
+        ["wmgfl_team_porcelain"] = new[]
+        {
+            new Entry { Level = 3, Feature = Feature.Accessory, Items = new[] { "accessory.porcelain_hedp_grenade" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_porcelain/lv3", "Ammo: HEDP Grenade Box") },
+            new Entry { Level = 5, Feature = Feature.Accessory, Items = new[] { "accessory.porcelain_airburst_grenade" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_porcelain/lv5", "Ammo: Airburst Grenade Box") },
+            new Entry { Level = 7, Feature = Feature.Accessory, Items = new[] { "accessory.porcelain_sparcs_round" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_porcelain/lv7", "Ammo: SPARCS Round Box") },
+        },
+        ["wmgfl_team_limonad"] = new[]
+        {
+            new Entry { Level = 3, Feature = Feature.Accessory, Items = new[] { "accessory.limonad_thermobaric_rocket" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_limonad/lv3", "Ammo: Thermobaric Rocket Box") },
+            new Entry { Level = 5, Feature = Feature.Accessory, Items = new[] { "accessory.limonad_beehive_round" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_limonad/lv5", "Ammo: Beehive Round Box") },
+            new Entry { Level = 7, Feature = Feature.Accessory, Items = new[] { "accessory.limonad_tandem_heat_rocket" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_limonad/lv7", "Ammo: Tandem HEAT Rocket Box") },
+        },
+        ["wmgfl_team_fabric"] = new[]
+        {
+            new Entry { Level = 3, Feature = Feature.Accessory, Items = new[] { "accessory.fabric_white_phosphorus_round" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_fabric/lv3", "Ammo: White Phosphorus Round Box") },
+            new Entry { Level = 5, Feature = Feature.Accessory, Items = new[] { "accessory.fabric_guided_mortar_round" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_fabric/lv5", "Ammo: Guided Mortar Round Box") },
+            new Entry { Level = 7, Feature = Feature.Accessory, Items = new[] { "accessory.fabric_nl_idfm_round" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_fabric/lv7", "Ammo: NL-IDFM Round Box") },
+        },
         ["wmgfl_alva"] = new[]
         {
             new Entry { Level = 2, Feature = Feature.Skins, Armors = new[] { "armor.alva_antje" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_alva/lv2", "Outfit: Antje") },
@@ -179,6 +203,15 @@ public static class Unlocks
             if (entry.Feature is Feature.Vehicle or Feature.Mech && level >= entry.Level)
                 foreach (var id in entry.Items)
                     yield return (id, entry.Feature == Feature.Mech);
+    }
+
+    // The accessory ids a character has unlocked at this level (every Accessory entry at or below it).
+    public static IEnumerable<string> UnlockedAccessories(string characterTag, int level)
+    {
+        foreach (var entry in EntriesFor(characterTag))
+            if (entry.Feature == Feature.Accessory && level >= entry.Level)
+                foreach (var id in entry.Items)
+                    yield return id;
     }
 
     // The named weapon ids a character has unlocked at this level (every SpecialWeapon entry at or

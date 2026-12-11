@@ -155,6 +155,9 @@ public sealed class CalibrationSystem : JiangyuSystem
     // affinity climbs.
     private IEnumerable<AffinityTooltip.Reward> ComponentRewards(AffinityTooltip.Info info)
     {
+        // A support team has no calibratable weapon.
+        if (SupportTeams.OfTag(info.CharacterTag) != null)
+            yield break;
         var normalName = ComponentName(Calibration.WeaponIdFor(info.CharacterTag));
         foreach (var lvl in Calibration.NormalComponentLevels)
             yield return new AffinityTooltip.Reward(lvl, normalName, AffinityTooltip.RewardKind.Component);

@@ -366,11 +366,13 @@ public sealed class AffinitySystem : JiangyuSystem
 
     // Fill the popover for the window's leader: the header level, then one row per affinity level
     // (1..max) carrying that level's rewards. Returns false (no popover) when the window is not one
-    // of ours or the doll earns nothing at any level.
+    // of ours or the doll earns nothing at any level. A support team is handed to the providers
+    // under its own tag, with no speaker tags, so only its own provider has rows for it.
     internal bool Populate(VisualElement popover, VisualElement window)
     {
-        var speakerTags = Affinity.OurSpeakerTags(Affinity.LeaderOf(window));
-        var characterTag = Affinity.ParseCharacterTag(speakerTags);
+        var leader = Affinity.LeaderOf(window);
+        var speakerTags = Affinity.OurSpeakerTags(leader);
+        var characterTag = Affinity.ParseCharacterTag(speakerTags) ?? SupportTeams.Of(leader)?.Tag;
         var key = Affinity.KeyForTag(characterTag);
         if (key == 0)
             return false;
@@ -476,7 +478,7 @@ public sealed class AffinitySystem : JiangyuSystem
         if (badge == null)
             return;
 
-        var key = Affinity.KeyFor(window);
+        var key = Affinity.AffinityKeyFor(window);
         badge.SetVisible(key != 0);
 
         if (key == 0)
@@ -511,7 +513,8 @@ public sealed class AffinitySystem : JiangyuSystem
             if (owned == null)
                 return;
 
-            var characterTag = Affinity.CharacterTag(leader);
+            // A support team's unlocks are kept under its own tag.
+            var characterTag = Affinity.CharacterTag(leader) ?? SupportTeams.Of(leader)?.Tag;
             var grantedWeapons = Context.State.Get<AffinityState>().ForLeader(key).GrantedWeaponIds;
 
             foreach (var id in Unlocks.UnlockedWeapons(characterTag, level))
@@ -561,6 +564,23 @@ public sealed class AffinitySystem : JiangyuSystem
                 if (!alreadyGranted)
                     grantedVehicles.Add(id);
             }
+
+            var grantedAccessories = Context.State.Get<AffinityState>().ForLeader(key).GrantedAccessoryIds;
+            foreach (var id in Unlocks.UnlockedAccessories(characterTag, level))
+            {
+                if (grantedAccessories.Contains(id))
+                    continue;
+                var template = Templates.ById<AccessoryTemplate>(id);
+                if (template == null)
+                {
+                    Context.Log.Warn($"affinity: accessory '{id}' not found");
+                    continue;
+                }
+                if (owned.AddItem(template, false, false) == null)
+                    continue;
+                grantedAccessories.Add(id);
+                Context.Log.Info($"affinity: granted accessory '{id}' (level {level})");
+            }
         }
         catch (Exception ex) { Context.Log.Warn($"affinity: unlock failed: {ex.Message}"); }
     }
@@ -590,7 +610,7 @@ public sealed class AffinitySystem : JiangyuSystem
     {
         var button = UI.Find(window, UiSelector.Name("gift-open"));
         if (button != null)
-            button.SetVisible(Affinity.KeyFor(window) != 0);
+            button.SetVisible(Affinity.AffinityKeyFor(window) != 0);
     }
 
     private static int PercentBetween(int value, int floor, int ceiling)
@@ -651,7 +671,7 @@ public sealed class AffinitySystem : JiangyuSystem
         if (modal != null)
             BindModalFields(modal);
 
-        var key = Affinity.KeyFor(window);
+        var key = Affinity.AffinityKeyFor(window);
         if (key == 0 || _modalRoot == null || _grid == null)
             return;
 

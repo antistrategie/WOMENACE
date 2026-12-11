@@ -16,6 +16,9 @@ namespace WOMENACE.Code;
 // pool. The game's own RefillSquaddies machinery picks the body and
 // CreateElementFromSquaddie fields it, so save-side bookkeeping matches the
 // vanilla mid-combat reinforcement perk.
+//
+// A support team is a valid target too. Its one element is the whole crew, so it
+// takes no dummy, and only the skill's AddSkill handler (the Defence buff) lands.
 [JiangyuType("ReinforceSquaddie")]
 public sealed partial class ReinforceSquaddie : SkillEventHandlerTemplate
 {
@@ -29,7 +32,7 @@ public sealed partial class ReinforceSquaddieHandler : SkillEventHandler
     {
         try
         {
-            return PickSquaddie(_targetTile, out _, out _) != Squaddies.INVALID_SQUADDIE_ID;
+            return IsTeamTarget(_targetTile) || PickSquaddie(_targetTile, out _, out _) != Squaddies.INVALID_SQUADDIE_ID;
         }
         catch (Exception ex)
         {
@@ -71,6 +74,12 @@ public sealed partial class ReinforceSquaddieHandler : SkillEventHandler
         {
             Log.Warn($"reinforce fairy: use failed: {ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    private static bool IsTeamTarget(Tile tile)
+    {
+        var actor = TileActors.ActorOn(tile)?.TryCast<UnitActor>();
+        return actor != null && actor.IsAlive() && SupportTeams.IsTeam(actor.GetLeader());
     }
 
     // Choose who steps in on the given tile, without mutating anything: a

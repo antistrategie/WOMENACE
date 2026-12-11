@@ -102,6 +102,17 @@ public static class SupportTeams
         return false;
     }
 
+    // The accessories every team may take (tagged wmgfl_support_item), in id order.
+    public static List<Il2CppMenace.Items.AccessoryTemplate> SharedItems()
+    {
+        var items = new List<Il2CppMenace.Items.AccessoryTemplate>();
+        foreach (var template in Templates.All<Il2CppMenace.Items.AccessoryTemplate>())
+            if (HasTag(template?.Tags, SupportItemTag))
+                items.Add(template);
+        items.Sort((a, b) => string.CompareOrdinal(a.GetID(), b.GetID()));
+        return items;
+    }
+
     private static bool HasTag(Il2CppSystem.Collections.Generic.List<Il2CppMenace.Tags.TagTemplate> tags, string id)
     {
         if (tags == null)
@@ -141,6 +152,8 @@ public static class SupportTeams
     };
 
     private static readonly Dictionary<string, Team> BySquadId = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, Team> ByLeaderId = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, Team> ByTag = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Team> ByLockedItemId = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Team> ByRifleSkillId = new(StringComparer.Ordinal);
 
@@ -149,6 +162,8 @@ public static class SupportTeams
         foreach (var team in All)
         {
             BySquadId[team.SquadId] = team;
+            ByLeaderId[team.LeaderId] = team;
+            ByTag[team.Tag] = team;
             ByLockedItemId[team.WeaponId] = team;
             ByLockedItemId[team.ArmorId] = team;
             if (team.HasRifle)
@@ -163,10 +178,12 @@ public static class SupportTeams
     private static readonly Dictionary<IntPtr, Team> SquadByTemplate = new();
     private static readonly Dictionary<IntPtr, Team> LockedByTemplate = new();
     private static readonly Dictionary<IntPtr, Team> RifleBySkillTemplate = new();
+    private static readonly Dictionary<IntPtr, Team> LeaderByTemplate = new();
 
     public static void ClearCache()
     {
         SquadByTemplate.Clear();
+        LeaderByTemplate.Clear();
         LockedByTemplate.Clear();
         RifleBySkillTemplate.Clear();
     }
@@ -194,6 +211,20 @@ public static class SupportTeams
         }
         catch (Exception ex) { return Failed("entity lookup", ex); }
     }
+
+    // A leader template (squad_leader.<name>), which is what a leader's attributes know it by.
+    public static Team Of(UnitLeaderTemplate template)
+    {
+        try
+        {
+            return template == null ? null : Lookup(template, static t => t.GetID() ?? t.name, ByLeaderId, LeaderByTemplate);
+        }
+        catch (Exception ex) { return Failed("leader template lookup", ex); }
+    }
+
+    // The team whose own tag (wmgfl_team_<name>) this is, or null.
+    public static Team OfTag(string tag)
+        => tag != null && ByTag.TryGetValue(tag, out var team) ? team : null;
 
     public static bool IsTeam(BaseUnitLeader leader) => Of(leader) != null;
 

@@ -114,6 +114,9 @@ public sealed class WeaponProficiencySystem : JiangyuSystem
     {
         if (leader == null)
             return 0;
+        // A support team's accuracy is its affinity's, whatever it fires (SupportTeamAffinity).
+        if (SupportTeams.Of(leader) is { } team)
+            return SupportTeamAffinity.AccuracyForLevel(SupportTeamAffinity.LevelFor(Context, team));
         var tags = Affinity.OurSpeakerTags(leader);
         var dollClass = WeaponClasses.ClassFromTags(tags);
         if (dollClass == WeaponClass.None)

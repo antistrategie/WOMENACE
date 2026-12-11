@@ -101,6 +101,25 @@ public static class Affinity
         catch { return 0; }
     }
 
+    // The key affinity itself is kept under: a Doll's, or a support team's under its own tag
+    // (wmgfl_team_<name>). KeyFor stays the Dolls' alone, because every Doll system (calibration,
+    // outfits, weapon skins, the form swap) reads a non-zero KeyFor as "this is a Doll". Only the
+    // affinity points, the gift flyout, the level shown and the team bonus read this one.
+    public static int AffinityKeyFor(BaseUnitLeader leader)
+    {
+        var key = KeyFor(leader);
+        if (key != 0)
+            return key;
+        var team = SupportTeams.Of(leader);
+        return team == null ? 0 : KeyForTag(team.Tag);
+    }
+
+    public static int AffinityKeyFor(VisualElement window)
+    {
+        try { return AffinityKeyFor(LeaderOf(window)); }
+        catch { return 0; }
+    }
+
     // The leader currently bound to a UnitWindow, or null.
     public static BaseUnitLeader LeaderOf(VisualElement window)
     {
@@ -193,4 +212,5 @@ public sealed class LeaderState
     public int Affinity { get; set; }
     public List<string> GrantedWeaponIds { get; set; } = [];
     public List<string> GrantedVehicleIds { get; set; } = [];
+    public List<string> GrantedAccessoryIds { get; set; } = [];
 }

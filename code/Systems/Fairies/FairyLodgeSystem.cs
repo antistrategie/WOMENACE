@@ -65,16 +65,17 @@ public sealed class FairyLodgeSystem : JiangyuSystem
             var granted = 0;
             for (var i = 0; i < deployed.Count; i++)
             {
+                // A Doll or a support team: both keep affinity.
                 var leader = deployed[i]?.GetUnitLeader();
-                var tag = Affinity.CharacterTag(leader);
-                if (tag == null)
+                var key = Affinity.AffinityKeyFor(leader);
+                if (key == 0)
                     continue;
-                affinity.ForLeader(Affinity.KeyFor(leader)).Affinity += perDoll;
+                affinity.ForLeader(key).Affinity += perDoll;
                 granted++;
-                Context.Log.Debug($"fairy lodge: +{perDoll} affinity for {tag}");
+                Context.Log.Debug($"fairy lodge: +{perDoll} affinity for {Affinity.CharacterTag(leader) ?? SupportTeams.Of(leader)?.Tag}");
             }
             if (granted > 0)
-                Context.Log.Info($"fairy lodge: {granted} deployed Doll(s) gained +{perDoll} affinity from {modules} installed module(s)");
+                Context.Log.Info($"fairy lodge: {granted} deployed Doll(s) and support team(s) gained +{perDoll} affinity from {modules} installed module(s)");
         }
         catch (Exception ex)
         {

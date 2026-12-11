@@ -74,13 +74,14 @@ public sealed partial class ParachuteJumpHandler : SkillEventHandler
     }
 
     // The squad that jumps is the one the player has selected, and the fairy serves our
-    // Dolls only (the wmgfl speaker tag marks them).
+    // Dolls (the wmgfl speaker tag marks them) and support teams.
     private static Actor ActiveDoll()
     {
         var actor = TacticalManager.Get()?.GetActiveActor();
         var unit = actor?.TryCast<UnitActor>();
         if (unit == null || !actor.IsAlive())
             return null;
-        return Affinity.CharacterTag(unit.GetLeader()) != null ? actor : null;
+        var leader = unit.GetLeader();
+        return Affinity.CharacterTag(leader) != null || SupportTeams.IsTeam(leader) ? actor : null;
     }
 }
