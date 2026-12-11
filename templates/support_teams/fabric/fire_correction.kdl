@@ -1,0 +1,46 @@
+clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_fabric_fire_correction" {
+    // Fire Correction, Fabric's starting perk. The SpotterDamage handler
+    // (code/Systems/SupportTeams/SupportTeamPerks.cs) adds the damage when an ally stands near
+    // the target. Buff's ImmuneToEncumbrance flag lifts the mortar's encumbrance, and the fire
+    // skills still need the mortar set up.
+    set "Title" {
+        set "m_DefaultTranslation" "Fire Correction"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "+$1% DMG vs. targets with an Ally within $2 tiles. Removes \"encumbered\" effect."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_fabric_fire_correction" path="EventHandlers[0].DamageBonus" format="percent"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_fabric_fire_correction" path="EventHandlers[0].Radius"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            "Fifty left, add twenty-five, fire for effect." A mortar crew is only as good as the voice on the other end of the radio.
+
+
+            <style="Highlight">• +$1% damage against a target with an Ally within $2 tiles of it.
+            • Removes "encumbered" effect from heavy armor and weapons. The mortar still needs to be set up.</style>
+            """
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_fabric_fire_correction" path="EventHandlers[0].DamageBonus" format="percent"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_fabric_fire_correction" path="EventHandlers[0].Radius"
+    }
+
+    set "Icon" asset="support_teams/perks/fire_correction"
+    set "IconDisabled" asset="support_teams/perks/fire_correction_inactive"
+    set "PerkIcon" asset="support_teams/perks/fire_correction"
+
+    clear "EventHandlers"
+    append "EventHandlers" type="WOMENACE:SpotterDamage" {
+        set "DamageBonus" 0.15
+        set "Radius" 5
+    }
+    append "EventHandlers" type="SetEntityFlag" {
+        set "Flag" enum="EntityFlags" "ImmuneToEncumbrance"
+    }
+    // Raised by SpotterDamage when a shot gets the bonus.
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "Triggered"
+        set "LocaKey" "wmgfl_fabric_fire_correction"
+        set "DefaultText" "Fire Correction!"
+    }
+}

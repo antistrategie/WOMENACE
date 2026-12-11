@@ -1,0 +1,27 @@
+clone "PerkTemplate" from="perk.quick_hands" id="perk.wmgfl_support_crew_drill" {
+    // Crew Drill, the tier 4 perk every support team's tree shares. Quick Hands' own
+    // ChangeActionPointCost, with its skill filter swapped by SupportTeamPerkSystem for the fire
+    // skills of the teams' own weapons, so Switch Ammo and accessories keep their cost.
+    set "Title" {
+        set "m_DefaultTranslation" "Crew Drill"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "-$1 AP Cost to fire the team's weapon."
+        clear "m_Placeholders"
+        append "m_Placeholders" "10"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Repeated drilling from Ulrid and Robella turn the once clumsy civilian dolls into formidable angels of death and destruction.
+
+
+            <style="Highlight">• -$1 <link="action_points">AP</link> Cost to fire the team's own weapon, whatever it is loaded with. Goes down to a $2 <link="action_points">AP</link> minimum.</style>
+            """
+        clear "m_Placeholders"
+        append "m_Placeholders" "10"
+        append "m_Placeholders" "10"
+    }
+    set "Icon" asset="support_teams/perks/crew_drill"
+    set "IconDisabled" asset="support_teams/perks/crew_drill_inactive"
+    set "PerkIcon" asset="support_teams/perks/crew_drill"
+}

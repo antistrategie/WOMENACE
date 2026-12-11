@@ -53,7 +53,12 @@ clone "ArmorTemplate" from="armor.player_fatigues" id="armor.fabric_default" {
         set "m_DefaultTranslation" "The crew's own field gear, restyled on a budget from what they pick up after each battle."
     }
     append "OnlyEquipableBy" "wmgfl_team_fabric"
+    // A team's own kit comes with the team, never from the black market.
+    set "BlackMarketMaxQuantity" 0
     append "Tags" "jy_no_sell"
+    // Two accessory slots, one more than the fatigues it is cloned from. Armour grants the
+    // slots when worn (ArmorTemplate.OnEquip), and index 3 is ItemSlot.InfantryAccessory.
+    set "ItemSlots" index=3 2
 }
 
 // The Kingpost M8 Medium Mortar's stats, deploy step and encumbrance, as the team's main weapon.
@@ -72,6 +77,9 @@ clone "WeaponTemplate" from="specialweapon.tripod_medium_mortar_80mm" id="weapon
     set "SlotType" enum="ItemSlot" "InfantryWeapon"
     set "Model" #null
     set "ModelSecondary" #null
+    // The 80 mm mortar reaches 14 tiles. The team reaches 15, which every fire skill but the
+    // Guided Mortar Round (25, its own) takes from the weapon.
+    set "MaxRange" 15
 
     set "Icon" asset="weapon/fabric/Icon"
     set "IconEquipment" asset="weapon/fabric/IconEquipment"
@@ -79,6 +87,12 @@ clone "WeaponTemplate" from="specialweapon.tripod_medium_mortar_80mm" id="weapon
     set "IconSkillBar" asset="weapon/fabric/IconSkillBar"
     set "IconSkillBarDisabled" asset="weapon/fabric/IconSkillBarDisabled"
     append "OnlyEquipableBy" "wmgfl_team_fabric"
+    // Every team weapon deploys for the same 50 supplies.
+    set "DeployCosts" {
+        set "m_Supplies" 50
+    }
+    // A team's own kit comes with the team, never from the black market.
+    set "BlackMarketMaxQuantity" 0
     append "Tags" "jy_no_sell"
     // The fire skills come first, the team's own frag shell and then each one a Load Out box
     // loads, so the one AmmoSwapSystem shows takes the weapon's first button. The deploy skill
@@ -163,6 +177,19 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.fabric" {
     set "UnitDescription" {
         set "m_DefaultTranslation" "A trio who pay close attention to their clothing and constantly chase fashion trends. Its members are the leader Chiffon, the loader Cashmere and the gunner Taffeta. While they love fashion and stylish things, the Doll Community is just too low on resources. Thus, they have chosen to pursue the path of \"budget fashion\". This is also why they hurry to clean up the battlefield after each battle, so they can find supplies to make accessories and clothing."
     }
+
+    // Every team stands on J.G. Wetteroth's attributes (squad_leader.wetteroth), with Toughness
+    // raised from 40 to 60 for a crew of three in one element.
+    set "InitialAttributes" index=0 63
+    set "InitialAttributes" index=1 75
+    set "InitialAttributes" index=2 60
+    set "InitialAttributes" index=3 60
+    set "InitialAttributes" index=4 40
+    set "InitialAttributes" index=5 10
+    set "InitialAttributes" index=6 40
+    set "FixedSupplyCost" 100
+    set "InitialPerk" "perk.wmgfl_fabric_fire_correction"
+    set "PerkTrees" index=0 "perk_tree.fabric"
 
     set "Slot" asset="fabric/slot"
     set "SlotInactive" asset="fabric/slot_inactive"

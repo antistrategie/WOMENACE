@@ -10,10 +10,10 @@ clone "ConversationEffectsTemplate" from="ce.event_story_honorguard_mock" id="ce
     }
 }
 
-// Team Fabric joins through the Backbone, as Weiwu does, one trust level before her. Weiwu's
-// event needs FACTION_UNBENT_TRUST_LEVEL >= 2 + unlocked_honor_guards, so this one needs
-// 1 + unlocked_honor_guards. It does not raise unlocked_honor_guards itself, so the team never
-// delays a vanilla Honor Guard.
+// Team Fabric joins through the Backbone, as Weiwu does, once that faction's trust reaches level 3
+// and six operations have been played, which puts the event after the rogue army. The level is a
+// flat 3, not counted from unlocked_honor_guards, and the event does not raise
+// unlocked_honor_guards itself, so the team never delays a vanilla Honor Guard.
 clone "ConversationTemplate" from="event_story_honorguard_backbone" id="event_wmgfl_team_fabric" {
     set "Comment" "Team Fabric, an Armed Echelon, joins through Backbone trust."
     set "Path" "Story/event_wmgfl_team_fabric"
@@ -21,10 +21,10 @@ clone "ConversationTemplate" from="event_story_honorguard_backbone" id="event_wm
     set "EventSettings" index=0 {
         set "Message" "ARMED ECHELON"
         set "Title" "ARMED ECHELON"
-        set "ReqOpsPlayed" 1
+        set "ReqOpsPlayed" 6
     }
     set "Condition" {
-        set "ExpressionStr" "FACTION_UNBENT_TRUST_LEVEL >= 1+ unlocked_honor_guards"
+        set "ExpressionStr" "FACTION_UNBENT_TRUST_LEVEL >= 3"
     }
     // The nodes keep vanilla's order: the unlock effect, Hayflick's line and the highlighted
     // hire line. The counter action is gone, and every node has its own Guid. Hayflick speaks

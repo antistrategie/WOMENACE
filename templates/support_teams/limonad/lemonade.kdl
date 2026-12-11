@@ -1,0 +1,69 @@
+clone "PerkTemplate" from="perk.gostepriimstvo_babushki" id="perk.wmgfl_limonad_lemonade" {
+    // "Lemonade", Limonad's starting perk, closer to a vodka martini than to lemonade.
+    // Gostepriimstvo Babushki's shape (a no-AP active the team uses on itself) with its handlers
+    // replaced by the Lemonade handler (code/Systems/SupportTeams/SupportTeamPerks.cs), which gives
+    // the AP, counts the drinks for the whole mission by Tipsy's stacks and keeps the skill's uses
+    // at the drinks left.
+    set "Title" {
+        set "m_DefaultTranslation" "\"Lemonade\""
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Drink \"Lemonade\": +$1 AP, and a stack of Tipsy for the rest of the mission. $2 drinks per mission."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_limonad_lemonade" path="EventHandlers[1].ActionPoints"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_limonad_lemonade" path="EventHandlers[1].MaxDrinks"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Tarkhun swears it is lemonade. Citro swears it is lemonade. Bakhmaro swears it is lemonade. Yet somehow there is still a gentle fragance in the air.
+
+
+            <style="Highlight">• ACTIVATE: Drink "Lemonade".
+              - +$1 <link="action_points">AP</link>.
+              - Adds a stack of Tipsy: -$3% <link="accuracy">Accuracy</link> per stack until the end of the mission.
+
+            ** $2 drinks per mission. **</style>
+            """
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_limonad_lemonade" path="EventHandlers[1].ActionPoints"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_limonad_lemonade" path="EventHandlers[1].MaxDrinks"
+        append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_limonad_tipsy" path="EventHandlers[0].AccuracyPenaltyPerStack" format="percent"
+    }
+
+    set "Icon" asset="support_teams/perks/lemonade"
+    set "IconDisabled" asset="support_teams/perks/lemonade_inactive"
+    set "PerkIcon" asset="support_teams/perks/lemonade"
+
+    set "Uses" 3
+
+    clear "EventHandlers"
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "OnUse"
+        set "LocaKey" "wmgfl_limonad_lemonade"
+        set "DefaultText" "\"Lemonade\"!"
+    }
+    append "EventHandlers" type="WOMENACE:Lemonade" {
+        set "ActionPoints" 50
+        set "MaxDrinks" 3
+        set "Tipsy" ref="SkillTemplate" "effect.wmgfl_limonad_tipsy"
+    }
+}
+
+// The drinks so far. One status whose stack count is the drinks, taken off at the mission's end.
+clone "SkillTemplate" from="effect.bleeding" id="effect.wmgfl_limonad_tipsy" {
+    set "Icon" asset="support_teams/effects/tipsy"
+    set "Title" {
+        set "m_DefaultTranslation" "Tipsy"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "This team has had some \"Lemonade\". -$1% <link=\"accuracy\">Accuracy</link> per stack until the end of the mission."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_limonad_tipsy" path="EventHandlers[0].AccuracyPenaltyPerStack" format="percent"
+    }
+    set "IsStacking" #false
+    set "IsRemovedAfterCombat" #true
+    clear "EventHandlers"
+    append "EventHandlers" type="WOMENACE:Tipsy" {
+        set "AccuracyPenaltyPerStack" 0.1
+    }
+}

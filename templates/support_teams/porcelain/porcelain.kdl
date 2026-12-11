@@ -54,7 +54,12 @@ clone "ArmorTemplate" from="armor.player_fatigues" id="armor.porcelain_default" 
         set "m_DefaultTranslation" "The crew's own field gear, kept neat and pressed between kung fu films and mala hotpot."
     }
     append "OnlyEquipableBy" "wmgfl_team_porcelain"
+    // A team's own kit comes with the team, never from the black market.
+    set "BlackMarketMaxQuantity" 0
     append "Tags" "jy_no_sell"
+    // Two accessory slots, one more than the fatigues it is cloned from. Armour grants the
+    // slots when worn (ArmorTemplate.OnEquip), and index 3 is ItemSlot.InfantryAccessory.
+    set "ItemSlots" index=3 2
 }
 
 // The MK9MOD2 K-GMW's stats, deploy step and encumbrance, as the team's main weapon.
@@ -83,6 +88,12 @@ clone "WeaponTemplate" from="specialweapon.tripod_auto_grenade_launcher" id="wea
     set "IconSkillBar" asset="weapon/porcelain/IconSkillBar"
     set "IconSkillBarDisabled" asset="weapon/porcelain/IconSkillBarDisabled"
     append "OnlyEquipableBy" "wmgfl_team_porcelain"
+    // Every team weapon deploys for the same 50 supplies.
+    set "DeployCosts" {
+        set "m_Supplies" 50
+    }
+    // A team's own kit comes with the team, never from the black market.
+    set "BlackMarketMaxQuantity" 0
     append "Tags" "jy_no_sell"
     // The fire skills come first, the base salvo and then each one a Load Out box loads, so the
     // one AmmoSwapSystem shows takes the weapon's first button. The deploy skill and the
@@ -180,6 +191,19 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.porcelain"
     set "UnitDescription" {
         set "m_DefaultTranslation" "A trio that extols the virtues of firepower. Its members are the leader Celadon, the loader Blanc and the operator Sancai. As adherents of firepower supremacy, they actively applied to operate an automatic grenade launcher, a weapon that could drench the battlefield in explosions. They are very enthusiastic about fighting."
     }
+
+    // Every team stands on J.G. Wetteroth's attributes (squad_leader.wetteroth), with Toughness
+    // raised from 40 to 60 for a crew of three in one element.
+    set "InitialAttributes" index=0 63
+    set "InitialAttributes" index=1 75
+    set "InitialAttributes" index=2 60
+    set "InitialAttributes" index=3 60
+    set "InitialAttributes" index=4 40
+    set "InitialAttributes" index=5 10
+    set "InitialAttributes" index=6 40
+    set "FixedSupplyCost" 100
+    set "InitialPerk" "perk.wmgfl_porcelain_firepower"
+    set "PerkTrees" index=0 "perk_tree.porcelain"
 
     set "Slot" asset="porcelain/slot"
     set "SlotInactive" asset="porcelain/slot_inactive"

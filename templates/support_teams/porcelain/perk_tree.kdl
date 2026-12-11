@@ -1,0 +1,41 @@
+clone "PerkTreeTemplate" from="perk_tree.sy" id="perk_tree.porcelain" {
+    // Every team shares tier 1, Fortify at tier 2 and Crew Drill at tier 4. The rest suits the
+    // team's weapon.
+    clear "Perks"
+    append "Perks" {
+        set "Skill" "perk.new_tricks"
+        set "Tier" 1
+    }
+    append "Perks" {
+        set "Skill" "perk.athletic"
+        set "Tier" 1
+    }
+    append "Perks" {
+        set "Skill" "perk.solid_grouping"
+        set "Tier" 1
+    }
+    append "Perks" {
+        set "Skill" "perk.fortify"
+        set "Tier" 2
+    }
+    append "Perks" {
+        set "Skill" "perk.minimize_silhouette"
+        set "Tier" 2
+    }
+    append "Perks" {
+        set "Skill" "perk.steady_gun"
+        set "Tier" 3
+    }
+    append "Perks" {
+        set "Skill" "perk.berserk"
+        set "Tier" 3
+    }
+    append "Perks" {
+        set "Skill" "perk.shooting_gallery"
+        set "Tier" 4
+    }
+    append "Perks" {
+        set "Skill" "perk.wmgfl_support_crew_drill"
+        set "Tier" 4
+    }
+}
