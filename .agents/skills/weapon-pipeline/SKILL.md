@@ -120,7 +120,7 @@ The `asset="weapon/<name>/main"` KDL ref points at this prefab.
 
 ## 4. Icons
 
-A WeaponTemplate takes five icons, all flat side renders of the weapon's own model:
+A WeaponTemplate takes five icons, all painted from a lit side render of the weapon's own model:
 
 | Icon | Size |
 |---|---|
@@ -128,7 +128,22 @@ A WeaponTemplate takes five icons, all flat side renders of the weapon's own mod
 | `IconEquipment`, `IconEquipmentDisabled` | 912×318 |
 | `IconSkillBar`, `IconSkillBarDisabled` | 465×111 |
 
-`scripts/weapon/weapon_icons.py <name>` renders all five from `unity/Assets/Authored/weapon/<name>/raw.glb` through `render_weapon.py` and writes them to `assets/sprites/weapon/<name>/`. A disabled icon is its enabled one in grey at 55% brightness, as the game's own are. The asset names become `weapon/<name>/Icon` etc in KDL.
+`scripts/weapon/weapon_icons.py <name>` makes all five from `unity/Assets/Authored/weapon/<name>/` and writes them to `assets/sprites/weapon/<name>/`. The asset names become `weapon/<name>/Icon` etc in KDL. An Armed Echelon's weapon takes its team's name and is drawn from the team's installed default state, as the support-team skill describes.
+
+The game's own weapon icons are painted: dark, with bright edges, thin near-black ink on the outline and panel seams, and restrained colour. Two scripts imitate them:
+
+- `render_icon_passes.py` (Blender, Cycles) lights the model in its own d, n and rmo textures from `materials.json`. A normal map is read as GFL2's AG packing or as an ordinary one by which of its red and alpha varies. A high key leaves flat sides dark and the shading's rounded edges catch it. The render is a multilayer EXR with depth, the shading normal and the smooth geometric normal.
+- `paint_icon.py` draws ink where the depth steps and where the normals turn sharply, runs a rim round the silhouette, and grades the colour toward the game's values. A model whose median brightness falls below the game's darkest icons is lifted to that floor.
+
+The render is posed and framed from the asset alone:
+
+- Only meshes wearing a material in `materials.json` are drawn, which leaves out a bare helper mesh in the GLB.
+- A weapon whose `controller.json` has a `Fire` state is drawn in the clip of the state that fires, as it stands when it shoots.
+- A weapon modelled standing up (its longest extent not along its forward axis) is laid along its length in its mesh's own frame, seen from whichever side puts its `muzzle` empty to the right.
+
+Weapons share one scale, 1000 pixels per metre on the 912 icon and 440 on the 465, which draws an assault rifle as long as the game's own. A weapon too long for the frame is fitted to it, as the game's snipers are, and none is drawn shorter than 400 and 176 pixels, which keeps a pistol readable. The 144 catalogue icon is a close crop of the 912 render, 0.24 m of weapon turned 33 degrees muzzle up, centred on its busiest stretch of detail. A disabled icon is its enabled one in grey at 55% brightness, as the game's own are.
+
+A team's weapon is a heavy weapon, longer than the frame at that scale. It is fitted to the frame by its length and kept to the frame's top, so a tripod taller than the frame runs off the icon's foot, as the game's tripod weapons do. Its catalogue icon shows 0.36 m of it.
 
 A Doll weapon's calibration component (`commodity.wmgfl_component_<name>` in her `weapon_ranks.kdl`) has an icon of its own: the weapon's outline as line art, in the workshop icons' cream, or in the interface's gold for an SSR weapon (a name ending `_ssr`). `scripts/weapon/component_icon.py <name>` draws it to `assets/sprites/weapon/<name>/component.png`, and the component sets `Icon` to `weapon/<name>/component`.
 
@@ -261,7 +276,9 @@ A skill's visuals are plain prefab references on the SkillTemplate, so a beam we
 scripts/
 ├── bake_weapon.py                    Blender preprocessor (shared across weapons)
 ├── render_weapon.py                  Renders the weapon to a transparent PNG
-├── weapon_icons.py                   The WeaponTemplate's five icons, from render_weapon.py
+├── render_icon_passes.py             Lit render and passes for the painted icons
+├── paint_icon.py                     Paints an icon from those passes
+├── weapon_icons.py                   The WeaponTemplate's five painted icons
 ├── component_icon.py                 The calibration component's line-art icon
 └── .config/<weapon>.json             Per-weapon config (gitignored)
 

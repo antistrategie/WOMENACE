@@ -7,16 +7,17 @@
 
 Everything a team needs from the client is named in teams/<team>/team.json: the archives its crew,
 weapon, props and clips sit in, what to export from them, the art its sprites are made from, and
-where its weapon is rendered from. Its animation states are in teams/<team>/states.json. This
+how its weapon is drawn for its icons. Its animation states are in teams/<team>/states.json. This
 script runs the steps in order, each one reading what the step before it wrote in the work folder:
 
     cut       the team's archives, decrypted, into <work>/bundles
     export    each object with its clips to FBX (asexport, on AssetStudioMod), into <work>/export
     art       the 2D art (whole team, skill icon, faction logo, items), into <work>/art
     states    the per-state takes (build_team_states.py in Blender), into <work>/states
-    render    a side render of the weapon (scripts/weapon/render_weapon.py in Blender), into <work>/art
-    sprites   the portraits, badges and icons (make_team_sprites.py), into assets/
+    sprites   the portraits, badges, skill and item icons (make_team_sprites.py), into assets/
     install   the state FBXs and the crew's textures into unity/Assets/Authored/<team>/default
+    icons     the weapon's painted icons from the installed weapon (scripts/weapon/weapon_icons.py,
+              in Blender), into assets/sprites/weapon/<team>
 
 after which the Unity bake builds the prefab (WOMENACE.Editor.BuildSupportTeam.Build -team <team>).
 
@@ -80,29 +81,6 @@ def states(team, work, args):
     run([args.blender, "--background", "--factory-startup", "--python", HERE / "build_team_states.py", "--", spec, work])
 
 
-def render(team, work, args):
-    r = team["weapon_render"]
-    w, h = r["size"]
-    # Studio light with cavity, and a margin of an eighth of the weapon's length each side, which
-    # leaves make_team_sprites.py room to straighten a weapon that runs at an angle to its axes.
-    cmd = [args.blender, "--background", "--factory-startup", "--python", REPO / "scripts" / "weapon" / "render_weapon.py",
-           "--", "--fbx", work / r["fbx"], "--diffuse", work / r["diffuse"], "--lod0-only",
-           "--mode", "studio", "--padding", "0.125", "--width", w, "--height", h,
-           "--out", work / "art" / "weapon_render.png"]
-    if r.get("hide_groups"):
-        cmd += ["--hide-groups", ",".join(r["hide_groups"])]
-    if r.get("fold"):
-        # The fold parts the prop as the states do, so it takes their split rules with it, and a
-        # folded weapon is framed by the fold rather than by an axis.
-        spec = json.loads((HERE / "teams" / team["team"] / "states.json").read_text())
-        fold = work / "art" / "weapon_fold.json"
-        fold.write_text(json.dumps({"fold": r["fold"], "split": spec.get("split", [])}))
-        cmd += ["--fold", fold]
-    else:
-        cmd += ["--axis", r["axis"]]
-    run(cmd)
-
-
 def art_png(work, name):
     return work / "art" / f"{name}.png"
 
@@ -110,12 +88,7 @@ def art_png(work, name):
 def sprites(team, work, args):
     s = team["sprites"]
     cmd = ["uv", "run", HERE / "make_team_sprites.py", "--team", team["team"], "--whole", art_png(work, s["whole"]),
-           "--heads", *s["heads"], "--lead", str(s["lead"]), "--front-outline", *s["front_outline"], "--logo", art_png(work, s["logo"]), "--icon", art_png(work, s["icon"]),
-           "--weapon-render", work / "art" / "weapon_render.png"]
-    if s.get("straighten") is False:
-        cmd += ["--no-straighten"]
-    if s.get("weapon_zoom"):
-        cmd += ["--weapon-zoom", str(s["weapon_zoom"])]
+           "--heads", *s["heads"], "--lead", str(s["lead"]), "--front-outline", *s["front_outline"], "--logo", art_png(work, s["logo"]), "--icon", art_png(work, s["icon"])]
     if s.get("items"):
         cmd += ["--item", *[f"{n}={art_png(work, a)}" for n, a in s["items"].items()]]
     run(cmd)
@@ -134,9 +107,14 @@ def install(team, work, args):
     print(f"textures -> {dest / 'textures'}")
 
 
+def icons(team, work, args):
+    run(["uv", "run", "--with", "openexr", "--with", "numpy", "--with", "opencv-python-headless",
+         "python", REPO / "scripts" / "weapon" / "weapon_icons.py", "--blender", args.blender, team["team"]])
+
+
 # In the order they run. Each step reads what the one before it wrote.
-STEPS = {"cut": cut, "export": export, "art": art, "states": states, "render": render, "sprites": sprites,
-         "install": install}
+STEPS = {"cut": cut, "export": export, "art": art, "states": states, "sprites": sprites,
+         "install": install, "icons": icons}
 
 
 def main():
@@ -145,7 +123,7 @@ def main():
     ap.add_argument("--work", type=Path, required=True, help="scratch folder for the steps' outputs")
     ap.add_argument("--bundles", help="the client's AssetBundles_Windows folder (cut, art)")
     ap.add_argument("--assetstudio", help="AssetStudioMod's folder, holding AssetStudio.dll (export)")
-    ap.add_argument("--blender", default="blender", help="Blender's executable (states, render)")
+    ap.add_argument("--blender", default="blender", help="Blender's executable (states, icons)")
     ap.add_argument("--steps", default=",".join(STEPS), help=f"comma-separated, from {', '.join(STEPS)}")
     args = ap.parse_args()
 

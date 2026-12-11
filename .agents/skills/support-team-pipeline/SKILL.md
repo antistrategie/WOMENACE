@@ -72,20 +72,23 @@ any of them alone. The steps, in order:
 2. `export`: each object with its clips to FBX through `asexport`, into `<work>/export`.
 3. `art`: the 2D art into `<work>/art`.
 4. `states`: `build_team_states.py` bakes one take per state into `<work>/states` (see 3).
-5. `render`: `scripts/weapon/render_weapon.py` renders the weapon's side for its icons, from
-   `weapon_render` in `team.json` (`fbx`, `diffuse`, `size`, and `axis`, the side it is seen from
-   once its length lies along X). `hide_groups` leaves pieces out by their vertex group, for
-   loose parts the scene keeps beside the weapon at rest, which would otherwise frame with it. A
-   weapon that stands at rest is drawn folded for carrying, as vanilla draws its standing heavy
-   weapons, by a `fold` block in place of `axis` (the renderer's header documents its keys): it
-   parts the prop with the `split` rules of `states.json`, folds the legs onto the body and
-   frames the base to the left with the body rising.
-6. `sprites`: `make_team_sprites.py` writes every sprite into `assets/` (see 5).
-7. `install`: the state FBXs and the crew's textures into `unity/Assets/Authored/<team>/default`,
+5. `sprites`: `make_team_sprites.py` writes the portraits, badges, skill and item icons into
+   `assets/` (see 5).
+6. `install`: the state FBXs and the crew's textures into `unity/Assets/Authored/<team>/default`,
    less `install.skip_textures`. That list holds what the export writes beside the crew that the
    Unity bake does not use: textures the client's materials reference but the Doll shaders take
    from elsewhere (a prop's rmo, the shared ramp), and another team's texture a crew material in
    the client points at (`c_AGL01_MemberA_slg_hair_spc`, beside the crew's own hair map).
+7. `icons`: `scripts/weapon/weapon_icons.py <team>` paints the weapon's icons from the installed
+   default state, as a Doll weapon's are (weapon-pipeline skill). `weapon_render` in `team.json`
+   names the weapon's armature (`prop`) and the side it is seen from once its length lies along
+   X (`axis`). `hide_groups` leaves pieces out by their vertex group, for loose parts the scene
+   keeps beside the weapon at rest, which would otherwise frame with it. A team that sets its
+   weapon up (an `IdleDeployed` state) has it stand as in that idle. A weapon that stands at rest
+   is drawn folded for carrying, as vanilla draws its standing heavy weapons, by a `fold` block in
+   place of `axis` (`scripts/weapon/render_weapon.py`'s header documents its keys): it parts the
+   prop with the `split` rules of `states.json`, folds the legs onto the body and frames the base
+   to the left with the body rising.
 
 An FBX export differs from the last one in its creation date and object ids, so a rerun shows the
 FBXs as changed even when nothing in them is.
@@ -330,7 +333,8 @@ the crew hold whatever stance they are in.
 
 ## 5. Sprites
 
-`make_team_sprites.py` makes the whole set from the art (`sprites` in `team.json`):
+`make_team_sprites.py` makes the team's sprites from its art (`sprites` in `team.json`), all but
+the weapon's icons (the `icons` step):
 
 - Bark and slot: the leader's face, cut as a Doll's bark is, from a head box per member
   (`heads`, left to right, in the whole-team art) and the leader's place among them (`lead`).
@@ -340,10 +344,6 @@ the crew hold whatever stance they are in.
   Trace the outline on the art with a grid over it, and check the stand image after.
 - Emblem: the skill icon over the faction logo in white with a black outline. The badges follow
   as for a Doll (`scripts/doll/make_doll_sprites.py`).
-- Weapon icons from the render, straightened by its measured angle. Disabled icons are flat grey.
-  A weapon that stands at rest keeps the render's own angle with `"straighten": false` in
-  `sprites`, and `"weapon_zoom"` draws it larger than its icon box, up to the box's width, so a
-  tall base is cut at the card's edges and the weapon's body fills its length.
 - `unit_type`: the skill icon in white with black edges for the unit window's squad type.
 - `SkillIcon`: the skill icon for the fire skill. `--item <name>=<art>` makes an item's icons.
 

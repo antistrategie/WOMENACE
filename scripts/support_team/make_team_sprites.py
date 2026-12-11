@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy", "opencv-python-headless"]
 # ///
-"""Make an Armed Echelon's portrait, badge, weapon, skill and item sprites from its GFL2 art.
+"""Make an Armed Echelon's portrait, badge, skill and item sprites from its GFL2 art.
 
 A team is its crew of Dolls in one piece of art (the client's `Support_Whole_GuildWar_<Team>`,
 2048x2048, transparent background), with one --heads box per Doll from left to right, --lead
@@ -32,21 +32,12 @@ The skill bar icon is the skill icon itself, and each --item is an accessory's i
     sprites/<team>/items/<name>.png                 186x186
     sprites/<team>/items/<name>_disabled.png        flat grey
 
-The weapon icons come from a side render of the team's weapon (--weapon-render, from
-scripts/weapon/render_weapon.py as prepare_team.py's render step runs it), straightened by the
-weapon's measured angle:
-
-    sprites/weapon/<team>/IconEquipment.png         912x318
-    sprites/weapon/<team>/IconEquipmentDisabled.png flat grey
-    sprites/weapon/<team>/IconSkillBar.png          465x111
-    sprites/weapon/<team>/IconSkillBarDisabled.png  flat grey
-    sprites/weapon/<team>/Icon.png                  144x144
+The weapon's own icons are painted from its model by scripts/weapon/weapon_icons.py.
 
 prepare_team.py runs this as its `sprites` step with the team's team.json. By hand:
     uv run scripts/support_team/make_team_sprites.py --team <team> \\
         --whole Support_Whole_GuildWar_<Team>.png --heads <x,y,size> ... --lead <n> --front-outline <x,y> ... \\
-        --logo Img_Guild_Faction_Logo_<n>.png --icon Skill_<Team>_Active.png \\
-        --weapon-render weapon_render.png [--item <name>=<art.png> ...]
+        --logo Img_Guild_Faction_Logo_<n>.png --icon Skill_<Team>_Active.png [--item <name>=<art.png> ...]
 """
 
 import argparse
@@ -112,13 +103,7 @@ TYPE_ICON_GREY_SATURATION = 60
 TYPE_ICON_EDGE = 2
 TYPE_ICON_OUTLINE = 3
 
-WEAPON_ICONS = {
-    # name: (size, (x0, x1, y0, y1) box the weapon fits inside, measured on the roster's icons)
-    "IconEquipment": ((912, 318), (41, 870, 57, 260)),
-    "IconSkillBar": ((465, 111), (26, 438, 4, 106)),
-    "Icon": ((144, 144), (0, 143, 30, 113)),
-}
-# A disabled icon is the weapon in flat grey, this share of its luminance.
+# A disabled icon is the art in flat grey, this share of its luminance.
 DISABLED_GAIN = 0.54
 
 # A skill's icon on the skill bar, drawn as the mod's other skill icons are: the art's light in
@@ -251,53 +236,6 @@ def unit_type_icon(icon):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def straighten(render):
-    """Turn the weapon so its long axis is level, and cut it to its outline."""
-    a = render[..., 3]
-    ys, xs = np.where(a > 40)
-    pts = np.column_stack([xs, ys]).astype(np.float32)
-    mean = pts.mean(0)
-    _, _, vt = np.linalg.svd(pts - mean, full_matrices=False)
-    angle = np.degrees(np.arctan2(vt[0][1], vt[0][0]))
-    if angle > 90:
-        angle -= 180
-    elif angle < -90:
-        angle += 180
-    m = cv2.getRotationMatrix2D((float(mean[0]), float(mean[1])), angle, 1.0)
-    pre = render.astype(np.float32)
-    pre[..., :3] *= pre[..., 3:4] / 255
-    pre = cv2.warpAffine(pre, m, (render.shape[1], render.shape[0]), flags=cv2.INTER_LANCZOS4, borderValue=0)
-    pre = np.clip(pre, 0, 255)
-    alpha = pre[..., 3:4]
-    rgb = np.where(alpha > 0, pre[..., :3] / np.maximum(alpha / 255, 1e-6), 0)
-    out = np.dstack([np.clip(rgb, 0, 255), alpha]).astype(np.uint8)
-    ys, xs = np.where(out[..., 3] > 12)
-    print(f"weapon straightened by {angle:.2f} degrees")
-    return out[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-
-
-def trimmed(render):
-    """Cut the weapon to its outline at the render's own angle."""
-    ys, xs = np.where(render[..., 3] > 12)
-    return render[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-
-
-def weapon_icons(weapon, zoom=1.0):
-    """The weapon fitted into each icon's box. `zoom` scales it past that fit, up to the box's
-    width, so a weapon drawn tall at one end (a mortar's base plate) is cut at the icon's top and
-    bottom and its length fills the card."""
-    out = {}
-    for name, ((w, h), (x0, x1, y0, y1)) in WEAPON_ICONS.items():
-        s = min(zoom * min((x1 - x0) / weapon.shape[1], (y1 - y0) / weapon.shape[0]), (x1 - x0) / weapon.shape[1])
-        fitted = doll.fit(weapon, weapon.shape[1] * s, weapon.shape[0] * s)
-        icon = doll.over(np.zeros((h, w, 4), np.uint8), fitted, (x0 + x1) / 2, (y0 + y1) / 2)
-        out[name] = icon
-        if name != "Icon":
-            lum = np.clip(doll.luminance(icon.astype(np.float32)) * DISABLED_GAIN, 0, 255).astype(np.uint8)
-            out[name + "Disabled"] = np.dstack([lum, lum, lum, icon[..., 3]])
-    return out
-
-
 def skill_icons(icon):
     """The team's skill icon as its fire skill's icon on the skill bar, and the disabled one."""
     w, h = SKILL_ICON_SIZE
@@ -346,11 +284,6 @@ def main():
     ap.add_argument("--lead", type=int, required=True, help="the leader's place in --heads, from 0")
     ap.add_argument("--logo", required=True, help="the faction's logo (Img_Guild_Faction_Logo_<n>.png)")
     ap.add_argument("--icon", required=True, help="the team's active skill icon (Skill_<Team>_Active.png)")
-    ap.add_argument("--weapon-render", help="side render of the team's weapon on a transparent background")
-    ap.add_argument("--weapon-zoom", type=float, default=1.0,
-                    help="scale the weapon past its icon box, up to the box's width (the rest is cut)")
-    ap.add_argument("--no-straighten", action="store_true",
-                    help="keep the render's own angle (a weapon that stands, such as a deployed mortar)")
     ap.add_argument("--emblem-out", help="also save the composed emblem here, for review")
     ap.add_argument("--item", nargs="+", default=[], metavar="NAME=PATH",
                     help="an accessory's art, written as sprites/<team>/items/<NAME>.png and <NAME>_disabled.png")
@@ -390,11 +323,6 @@ def main():
         icon, disabled = item_icons(doll.load_rgba(path))
         write(sprites / "items" / f"{name}.png", icon)
         write(sprites / "items" / f"{name}_disabled.png", disabled)
-
-    if args.weapon_render:
-        render = doll.load_rgba(args.weapon_render)
-        for name, im in weapon_icons(trimmed(render) if args.no_straighten else straighten(render), args.weapon_zoom).items():
-            write(doll.ASSETS / "sprites" / "weapon" / args.team / f"{name}.png", im)
 
 
 if __name__ == "__main__":

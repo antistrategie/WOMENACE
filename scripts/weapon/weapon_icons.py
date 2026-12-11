@@ -1,69 +1,80 @@
-"""Render a Doll weapon's icon set from its model, as the other weapons' are.
+"""Paint a weapon's icon set from its model, in the manner of the game's own icons.
 
-Each icon is a flat side render from render_weapon.py. A disabled icon is its
-enabled one in grey at the brightness the game's own disabled icons have.
+Each wide icon is a lit side render from render_icon_passes.py, painted by paint_icon.py. Weapons
+are drawn at one scale, so a pistol is smaller than a rifle as the game draws its own: an assault
+rifle is about as long as the game's assault rifles. A weapon too long for the frame is fitted to
+it, and a pistol is drawn no shorter than a floor. The square catalogue icon is a close crop of the
+equipment icon's render. A disabled icon is its enabled one in grey at the brightness the game's own
+disabled icons have.
 
 Run as:
-    uv run --with pillow --with numpy python scripts/weapon/weapon_icons.py <name>...
+    uv run --with openexr --with numpy --with opencv-python-headless \\
+        python scripts/weapon/weapon_icons.py [--blender <blender executable>] <name>...
 
-Each <name> is a folder under unity/Assets/Authored/weapon/ with a raw.glb, and
-the icons are written to assets/sprites/weapon/<name>/.
+Each <name> is a folder under unity/Assets/Authored/weapon/ with a raw.glb and materials.json, or
+an Armed Echelon's team under scripts/support_team/teams/. The icons are written to
+assets/sprites/weapon/<name>/. A team's weapon is a heavy weapon, too long for the frame at the
+common scale, and is fitted to the frame by its length: a mount taller than the frame runs off its
+foot, as the game draws its tripod weapons, and its catalogue icon shows a wider stretch of it.
 """
 
+import argparse
+import json
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-import numpy as np
-from PIL import Image
+import paint_icon
 
 ROOT = Path(__file__).resolve().parents[2]
-# name: (width, height, padding, whether it has a disabled twin)
+TEAMS = ROOT / "scripts/support_team/teams"
+# The icon is rendered at this multiple of its size and scaled down.
+SUPERSAMPLE = 2
+# name: (width, height, pixels per metre, least length in pixels, padding)
 ICONS = {
-    "IconEquipment": (912, 318, 0.08, True),
-    "IconSkillBar": (465, 111, 0.08, True),
+    "IconEquipment": (912, 318, 1000.0, 400.0, 0.014),
+    "IconSkillBar": (465, 111, 440.0, 176.0, 0.01),
 }
-# The square catalogue icon is rendered large and scaled down, as its edges
-# would otherwise stair-step at 144 pixels.
-SQUARE = 144
-SQUARE_UP = 8
 DISABLED_BRIGHTNESS = 0.55
 
 
-def render(glb: Path, out: Path, width: int, height: int, padding: float | None = None) -> Image.Image:
-    cmd = ["blender", "--background", "--python", str(ROOT / "scripts/weapon/render_weapon.py"), "--",
-           "--glb", str(glb), "--out", str(out), "--width", str(width), "--height", str(height),
-           "--view", "side", "--mode", "flat"]
-    if padding is not None:
-        cmd += ["--padding", str(padding)]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
-    return Image.open(out).convert("RGBA")
+def render(name: str, tmp: Path, width: int, height: int, px_per_m: float, min_px: float, padding: float,
+           blender: str):
+    exr = tmp / f"{name}_{width}x{height}.exr"
+    s = SUPERSAMPLE
+    if (TEAMS / name).is_dir():
+        source = ["--team", name, "--foot-off"]
+    else:
+        source = ["--weapon", str(ROOT / "unity/Assets/Authored/weapon" / name),
+                  "--px-per-m", str(px_per_m * s), "--min-px", str(min_px * s)]
+    cmd = [blender, "--background", "--python", str(ROOT / "scripts/weapon/render_icon_passes.py"), "--",
+           *source, "--out", str(exr), "--width", str(width * s), "--height", str(height * s),
+           "--padding", str(padding)]
+    run = subprocess.run(cmd, capture_output=True, text=True)
+    if run.returncode or not exr.exists():
+        raise SystemExit(f"{name} {width}x{height} did not render:\n{run.stdout[-3000:]}\n{run.stderr[-3000:]}")
+    m_per_px = json.loads(exr.with_suffix(".json").read_text())["m_per_px"]
+    return paint_icon.paint(exr, m_per_px, s), m_per_px
 
 
-def disabled(icon: Image.Image) -> Image.Image:
-    rgba = np.asarray(icon).astype(np.float64)
-    grey = (rgba[:, :, :3] @ [0.299, 0.587, 0.114]) * DISABLED_BRIGHTNESS
-    out = np.dstack([grey, grey, grey, rgba[:, :, 3]])
-    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
-
-
-def main(names: list[str]) -> None:
+def main(names: list[str], blender: str) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         for name in names:
-            glb = ROOT / "unity/Assets/Authored/weapon" / name / "raw.glb"
             dest = ROOT / "assets/sprites/weapon" / name
-            for icon, (w, h, padding, has_disabled) in ICONS.items():
-                image = render(glb, Path(tmp) / f"{name}_{icon}.png", w, h, padding)
-                image.save(dest / f"{icon}.png")
-                if has_disabled:
-                    disabled(image).save(dest / f"{icon}Disabled.png")
-            square = render(glb, Path(tmp) / f"{name}_Icon.png", SQUARE * SQUARE_UP, SQUARE * SQUARE_UP)
-            square.resize((SQUARE, SQUARE), Image.LANCZOS).save(dest / "Icon.png")
+            for icon, (w, h, px_per_m, min_px, padding) in ICONS.items():
+                painted, m_per_px = render(name, Path(tmp), w, h, px_per_m, min_px, padding, blender)
+                image = paint_icon.fit(painted, w, h)
+                paint_icon.save(image, dest / f"{icon}.png")
+                paint_icon.save(paint_icon.disabled(image, DISABLED_BRIGHTNESS), dest / f"{icon}Disabled.png")
+                if icon == "IconEquipment":
+                    span = paint_icon.HEAVY_SQUARE_SPAN_M if (TEAMS / name).is_dir() else paint_icon.SQUARE_SPAN_M
+                    paint_icon.save(paint_icon.catalogue_square(painted, m_per_px, span), dest / "Icon.png")
             print(dest.relative_to(ROOT))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        raise SystemExit(__doc__)
-    main(sys.argv[1:])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("names", nargs="+", help="weapon folders or team names")
+    ap.add_argument("--blender", default="blender", help="Blender's executable")
+    args = ap.parse_args()
+    main(args.names, args.blender)
