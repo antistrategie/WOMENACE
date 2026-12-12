@@ -76,6 +76,8 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         public Transform Member;
         public Transform RootM;
         public Transform Prop;
+        public Transform Wrist;
+        public NVector3 RestGrip;
 
         // muzzle2 on the rifle's tip and the stand-in the skill fires from, set together.
         public Transform Tip;
@@ -99,11 +101,8 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         public float CurrentYaw;
         public float YawVelocity;
 
-        // Saved pre-offset and post-offset local transforms for Member and Prop. Unity's runtime
-        // Animator skips constant curves (Member's armature object is static across all states),
-        // so a transform it did not write this frame still holds last frame's turn. Checking
-        // whether the Animator overwrote each transform at the top of LateUpdate restores those
-        // before the turn is applied again, and Member and Prop stay turned across Update.
+        // Keep the turn through Update. LateUpdate removes it only from channels the Animator
+        // did not write, using the local values read back after placement.
         public bool Applied;
         public Vector3 PreMemberPos;
         public Quaternion PreMemberRot;
@@ -299,7 +298,7 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
                 pose.YawVelocity = 0f;
             }
             pose.Animator.Update(0f);
-            ApplyPose(pose, new Frame(pose.PrefabRoot));
+            ApplyPose(pose, new Frame(pose.PrefabRoot), blending: false);
         }
         catch (Exception ex) { Context.Log.Warn($"support team rifle: OnUse prefix failed: {ex.Message}"); }
     }
@@ -443,6 +442,7 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         if (tip == null)
             Context.Log.Warn($"support team rifle: '{team.Name}' missing muzzle node '{team.Rifle.MuzzleName}' under '{team.Rifle.PropNode}'");
 
+        var wrist = SceneQuery.FindNamed(member, "Wrist_R");
         var anchor = new Frame(root).ToLocal(N(rootM.position));
         anchor.Y = 0f;
 
@@ -457,6 +457,8 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
             Member = member,
             RootM = rootM,
             Prop = prop,
+            Wrist = wrist,
+            RestGrip = wrist != null && tip != null ? new Frame(tip).ToLocal(N(wrist.position)) : default,
             Tip = tip,
             Muzzle = tip != null ? StandIn(root, tip) : null,
             AnchorLocalXZ = anchor,
@@ -499,8 +501,7 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
                     continue;
                 }
 
-                // Restore any constant-curve root transform that the Animator skipped this frame
-                // before reading Root_M or deciding whether to tear down the pose.
+                // Read Root_M only after removing any surviving part of the previous turn.
                 Revert(pose, onlyUnchanged: true);
 
                 // Abort immediately if the squad starts moving so running never drags an aimed pose.
@@ -534,6 +535,8 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
                 var targetWeight = active ? 1f : 0f;
                 var targetYaw = active && pose.HasTarget ? DesiredRelativeYaw(pose, root) : 0f;
 
+                // This frame's bones use the previous weight. SetLayerWeight affects the next evaluation.
+                var blending = pose.Weight is > 0f and < 1f;
                 pose.Weight = MoveTowards(pose.Weight, targetWeight, (active ? BlendInRate : BlendOutRate) * dt);
                 pose.CurrentYaw = SmoothDampAngle(pose.CurrentYaw, targetYaw, ref pose.YawVelocity, TurnSmoothTime, MaxTurnSpeedDeg, dt);
                 pose.Animator.SetLayerWeight(pose.RifleLayer, pose.Weight);
@@ -545,7 +548,7 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
                     continue;
                 }
 
-                ApplyPose(pose, root);
+                ApplyPose(pose, root, blending);
             }
             catch (Exception ex)
             {
@@ -592,7 +595,7 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
     // Translates the rifle member and her rifle prop from the Animator's evaluated XZ back onto
     // her stance's standing XZ anchor, pivots both about that vertical axis by CurrentYaw, and
     // puts the stand-in muzzle on the turned muzzle2.
-    private static void ApplyPose(RiflePose pose, Frame root)
+    private static void ApplyPose(RiflePose pose, Frame root, bool blending)
     {
         pose.PreMemberPos = pose.Member.localPosition;
         pose.PreMemberRot = pose.Member.localRotation;
@@ -605,8 +608,20 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         var anchor = root.ToWorld(pose.AnchorLocalXZ);
         var turned = MathF.Abs(pose.CurrentYaw) > 0.01f;
         var turn = turned ? NQuaternion.CreateFromAxisAngle(NVector3.UnitY, pose.CurrentYaw * DegToRad) : NQuaternion.Identity;
+        // The arm blends through several joints while the prop blends from its own root.
+        // The authored holds differ by up to 3.4 cm at the wrist, but halfway through
+        // the Idle to RifleAim blend those independent paths separate by 24 cm.
+        var propShift = shift;
+        if (blending && pose.Wrist != null && pose.Tip != null)
+        {
+            const float gripSlack = 0.035f;
+            var drift = N(pose.Wrist.position) - new Frame(pose.Tip).ToWorld(pose.RestGrip);
+            var distance = drift.Length();
+            if (distance > gripSlack)
+                propShift += drift * (1f - gripSlack / distance);
+        }
         Place(pose.Member, shift, anchor, turned, turn);
-        Place(pose.Prop, shift, anchor, turned, turn);
+        Place(pose.Prop, propShift, anchor, turned, turn);
         if (pose.Muzzle is not null)
             pose.Muzzle.SetPositionAndRotation(pose.Tip.position, pose.Tip.rotation);
 
@@ -630,11 +645,20 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         t.SetPositionAndRotation(U(position), U(rotation));
     }
 
-    private static bool SameTransform(Transform t, NVector3 pos, NQuaternion rot)
-        => (N(t.localPosition) - pos).LengthSquared() < 1e-8f && MathF.Abs(NQuaternion.Dot(N(t.localRotation), rot)) > 0.999999f;
+    // Porcelain's Man clip animates Blanc's armature position, but its rotation is constant
+    // across the controller. Unity rewrites the position alone even in SetUp. Testing both
+    // together would accumulate the turn on Blanc while her prop follows the animation.
+    private static void RestoreChannels(Transform t, Vector3 position, Quaternion rotation,
+        NVector3 appliedPosition, NQuaternion appliedRotation, bool onlyUnchanged)
+    {
+        if (t == null)
+            return;
+        if (!onlyUnchanged || N(t.localPosition) == appliedPosition)
+            t.localPosition = position;
+        if (!onlyUnchanged || N(t.localRotation) == appliedRotation)
+            t.localRotation = rotation;
+    }
 
-    // Puts Member and Prop back where the Animator left them. With onlyUnchanged, a transform the
-    // Animator has written since the turn was applied keeps what it wrote.
     private static void Revert(RiflePose pose, bool onlyUnchanged)
     {
         if (!pose.Applied)
@@ -642,10 +666,8 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
         pose.Applied = false;
         try
         {
-            if (pose.Member != null && (!onlyUnchanged || SameTransform(pose.Member, pose.AppliedMemberPos, pose.AppliedMemberRot)))
-                pose.Member.SetLocalPositionAndRotation(pose.PreMemberPos, pose.PreMemberRot);
-            if (pose.Prop != null && (!onlyUnchanged || SameTransform(pose.Prop, pose.AppliedPropPos, pose.AppliedPropRot)))
-                pose.Prop.SetLocalPositionAndRotation(pose.PrePropPos, pose.PrePropRot);
+            RestoreChannels(pose.Member, pose.PreMemberPos, pose.PreMemberRot, pose.AppliedMemberPos, pose.AppliedMemberRot, onlyUnchanged);
+            RestoreChannels(pose.Prop, pose.PrePropPos, pose.PrePropRot, pose.AppliedPropPos, pose.AppliedPropRot, onlyUnchanged);
         }
         catch { }
     }
@@ -686,7 +708,8 @@ public sealed class SupportTeamRifleSystem : JiangyuSystem
             output = goal;
             velocity = 0f;
         }
-        return output;
+        // A turn across the wrap can settle at 360 instead of zero and keep the pose alive.
+        return DeltaAngle(0f, output);
     }
 
     private static NVector3 N(Vector3 v) => new(v.x, v.y, v.z);
