@@ -48,6 +48,9 @@ public sealed partial class StrategyDiorama
             case VanillaUi.Screens.ShipUpgrades:
                 LayOutOci(root);
                 break;
+            case VanillaUi.Screens.OperationResult:
+                LayOutReport(root);
+                break;
         }
     }
 

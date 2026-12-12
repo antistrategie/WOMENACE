@@ -34,16 +34,17 @@ public sealed partial class StrategyDiorama
     {
         VanillaUi.Screens.MissionSelect, VanillaUi.Screens.SystemMap, VanillaUi.Screens.Armory, VanillaUi.Screens.Hiring,
         VanillaUi.Screens.BlackMarket, VanillaUi.Screens.Workshop, VanillaUi.Screens.ShipUpgrades,
-        VanillaUi.Screens.OperationSelect, VanillaUi.Screens.MissionPrep,
+        VanillaUi.Screens.OperationSelect, VanillaUi.Screens.MissionPrep, VanillaUi.Screens.OperationResult,
     };
 
     // A screen's own actions on the bottom bar: the vanilla buttons the two actions press, their
-    // labels, whether the lesser one is a retreat or a loss, the vanilla label that names what they
-    // act on, and whether the main one goes out through the bars.
+    // labels (none for the words on the vanilla button), whether the lesser one is a retreat or a
+    // loss, the vanilla label that names what they act on, and whether the main one goes out
+    // through the bars.
     private readonly record struct ShellActions(string Primary, LocalisedText PrimaryLabel,
         string Secondary, LocalisedText SecondaryLabel, bool SecondaryDanger, string Info, bool ThroughBars);
 
-    private static ShellActions? ActionsFor(string screenName, bool onOperations) => screenName switch
+    private ShellActions? ActionsFor(string screenName, bool onOperations) => screenName switch
     {
         VanillaUi.Screens.MissionSelect when onOperations => new(VanillaUi.Elements.PlanMissionButton, new LocalisedText("WOMENACE::ui/shell/plan_mission", "PLAN MISSION"),
             VanillaUi.Elements.AbortButton, new LocalisedText("WOMENACE::ui/shell/abort_operation", "ABORT OPERATION"), true, VanillaUi.Elements.MissionName, false),
@@ -51,8 +52,12 @@ public sealed partial class StrategyDiorama
             VanillaUi.Elements.CloseButton, new LocalisedText("WOMENACE::ui/shell/back", "BACK"), false, VanillaUi.Elements.OperationNameRow, false),
         VanillaUi.Screens.MissionPrep => new(VanillaUi.Elements.StartMissionButton, new LocalisedText("WOMENACE::ui/shell/start_mission", "START MISSION"),
             VanillaUi.Elements.AbortButton, new LocalisedText("WOMENACE::ui/shell/back", "BACK"), false, null, true),
+        VanillaUi.Screens.OperationResult => new(ReportForward(), default, VanillaUi.Elements.ReportBack, default, false, null, false),
         _ => null,
     };
+
+    // The report's actions stand under its column, side by side, with nothing between them.
+    private static bool ActsUnderColumn(string screenName) => screenName == VanillaUi.Screens.OperationResult;
 
     private static readonly LocalisedText OpsRoom = new LocalisedText("WOMENACE::ui/shell/ops_room", "OPS ROOM");
     private static readonly LocalisedText WeaponRoom = new LocalisedText("WOMENACE::ui/shell/weapon_room", "WEAPON ROOM");
@@ -75,13 +80,15 @@ public sealed partial class StrategyDiorama
         VanillaUi.Screens.ShipUpgrades => new(OpsRoom, new LocalisedText("WOMENACE::ui/shell/oci", "O.C.I.")),
         VanillaUi.Screens.OperationSelect => new(OpsRoom, new LocalisedText("WOMENACE::ui/shell/operations_title", "OPERATIONS")),
         VanillaUi.Screens.MissionPrep => new(OpsRoom, new LocalisedText("WOMENACE::ui/shell/mission_prep", "DEPLOYMENT")),
+        VanillaUi.Screens.OperationResult => new(OpsRoom, new LocalisedText("WOMENACE::ui/shell/operation_report", "OPERATION REPORT")),
         _ => new(OpsRoom, default),
     };
 
     // A screen that is stepped into and backed out of (an operation's briefing, mission
-    // preparation) has its own two actions along the bottom and no destinations.
+    // preparation, the operation's report) has its own two actions along the bottom and no
+    // destinations.
     private static bool ShowsDestinations(string screenName) =>
-        screenName is not (VanillaUi.Screens.OperationSelect or VanillaUi.Screens.MissionPrep);
+        screenName is not (VanillaUi.Screens.OperationSelect or VanillaUi.Screens.MissionPrep or VanillaUi.Screens.OperationResult);
     // The running operation's name, as mission select's header shows it.
     private string _operationName;
     private const string ShellUxml = "diorama/shell";
@@ -533,11 +540,20 @@ public sealed partial class StrategyDiorama
 
     private void ClickVanilla(string name)
     {
-        var button = name != null && _shellRoot != null ? UI.Find(_shellRoot, UiSelector.Name(name))?.TryCast<InteractiveElement>() : null;
+        var button = VanillaButton(name);
         if (button == null || !button.IsInteractable())
             return;
         button.OnClicked(MouseButton.LeftMouse);
     }
+
+    private InteractiveElement VanillaButton(string name) =>
+        name != null && _shellRoot != null ? UI.Find(_shellRoot, UiSelector.Name(name))?.TryCast<InteractiveElement>() : null;
+
+    private bool VanillaUsable(string name) => VanillaButton(name)?.IsInteractable() ?? false;
+
+    // An action's label: the shell's own, or the words on the vanilla button it presses.
+    private string ActionLabel(LocalisedText label, string vanilla) =>
+        label.HasText ? label.Resolve() : VanillaText(vanilla).ToUpperInvariant();
 
     private bool _actionThroughBars;
 
@@ -557,23 +573,21 @@ public sealed partial class StrategyDiorama
     {
         var actions = ActionsFor(screenName, onOperations);
         Show("wm-shell-actions", actions != null);
-        UI.Find(_shell, UiSelector.Name("wm-shell-actions"))?.EnableInClassList("wui-act-row--raised", ShowsDestinations(screenName));
+        var row = UI.Find(_shell, UiSelector.Name("wm-shell-actions"));
+        row?.EnableInClassList("wui-act-row--raised", ShowsDestinations(screenName));
+        row?.EnableInClassList("wui-act-row--column", ActsUnderColumn(screenName));
         PlaceActions();
         _actionPrimary = actions?.Primary;
         _actionSecondary = actions?.Secondary;
         _actionThroughBars = actions?.ThroughBars ?? false;
         if (actions is not { } a || _shellRoot == null)
             return;
-        SetText("wm-act-primary-label", a.PrimaryLabel.Resolve());
-        SetText("wm-act-secondary-label", a.SecondaryLabel.Resolve());
+        SetText("wm-act-primary-label", ActionLabel(a.PrimaryLabel, a.Primary));
+        SetText("wm-act-secondary-label", ActionLabel(a.SecondaryLabel, a.Secondary));
         UI.Find(_shell, UiSelector.Name("wm-act-secondary"))?.EnableInClassList("wui-act--danger", a.SecondaryDanger);
         SetText("wm-act-info", a.Info != null ? VanillaText(a.Info).ToUpperInvariant() : "");
         foreach (var (element, vanilla) in new[] { ("wm-act-primary", a.Primary), ("wm-act-secondary", a.Secondary) })
-        {
-            var button = UI.Find(_shellRoot, UiSelector.Name(vanilla))?.TryCast<InteractiveElement>();
-            var usable = button != null && button.IsInteractable();
-            UI.Find(_shell, UiSelector.Name(element))?.EnableInClassList("wui-act--off", !usable);
-        }
+            UI.Find(_shell, UiSelector.Name(element))?.EnableInClassList("wui-act--off", !VanillaUsable(vanilla));
     }
 
     private readonly List<(VisualElement Child, VisualElement After)> _shellOrder = new();
@@ -744,6 +758,9 @@ public sealed partial class StrategyDiorama
                 var operations = HomeScreens.Contains(_policyScreen) && _homeView == HomeView.Operations;
                 if (ActionsFor(_policyScreen, operations) != null)
                     RefreshActions(_policyScreen, operations);
+                // The report's lists are filled in after the screen opens, and its page turns.
+                if (ReportWindow() is { } report)
+                    DressReport(report);
             }
             // Messages arrive after the screen opens and are read while it shows.
             if ((recount -= UnityEngine.Time.unscaledDeltaTime) <= 0f)
@@ -1071,7 +1088,9 @@ public sealed partial class StrategyDiorama
             if (_homeView == HomeView.Operations)
                 back = () => SetHomeView(HomeView.Home);
         }
-        else if (_policyScreen != VanillaUi.Screens.MissionPrep && ActionsFor(_policyScreen, false) is { SecondaryDanger: false } actions)
+        // Where the way back cannot be taken (the report's first page), Escape opens the menu.
+        else if (_policyScreen != VanillaUi.Screens.MissionPrep && ActionsFor(_policyScreen, false) is { SecondaryDanger: false } actions
+            && VanillaUsable(actions.Secondary))
             back = () => ClickVanilla(actions.Secondary);
         if (back == null)
             return false;

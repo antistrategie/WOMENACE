@@ -153,6 +153,14 @@
    they act on is named by the view itself. */
 .wui-act-row--raised { position: absolute; left: 32px; right: 32px; bottom: 78px; }
 .wui-act-row--raised .wui-act-info { visibility: hidden; }
+/* Under a column at the frame's right (the operation report), the actions stand side by side,
+   as tall as each other and together as wide as the column's contents, with nothing between them. */
+.wui-act-row--column { justify-content: flex-end; }
+.wui-act-row--column .wui-act-info { display: none; }
+.wui-act-row--column .wui-act { width: 210px; min-width: 0; height: 51px; flex-shrink: 0; margin-right: 7px; }
+.wui-act-row--column .wui-primary { width: 210px; min-width: 0; height: 51px; }
+.wui-act-row--column .wui-primary__inner { padding: 0 8px; }
+.wui-act-row--column .wui-primary__label { font-size: 13px; letter-spacing: 1.3px; }
 
 /* Vanilla's own buttons for those actions go */
 .wm-view-operations > #MissionDetailsWindow > #MissionWindow #Buttons { display: none; }
@@ -305,6 +313,16 @@
 /* Mission preparation's loadout bar sits on the bottom bar and goes with its contents when it shuts */
 .wm-shell-on > #SuppliesPanel { transition-property: opacity; transition-duration: 0.15s; }
 .wm-shell-on > #SuppliesPanel.wm-covered { opacity: 0; }
+
+/* ---- The operation report: vanilla's column on the shell's shade. The colours vanilla sets
+   inline are set by code (StrategyDiorama.Report), these are the rest ---- */
+.wm-report #DescriptionLabel { color: var(--ink-body); }
+.wm-report #OperationStatusLabel { letter-spacing: 0.8px; }
+.wm-report LabeledCategory .category-label { letter-spacing: 1.2px; }
+.wm-report OperationResultMission #MissionNameLabel { letter-spacing: 0.5px; }
+.wm-report OperationResultRewardSlot #NameLabel { letter-spacing: 0.5px; }
+.wm-report OperationResultRewardSlot .text-button { background-image: none; background-color: rgb(0, 0, 0); border-width: 0.64px; border-color: var(--line-strong); }
+.wm-report OperationResultRewardSlot .text-button:hover { border-color: var(--gold); }
 
 /* ---- Squads: vanilla's armoury as the roster, the room and the squad panel ---- */
 /* A row of equal tabs over a list */

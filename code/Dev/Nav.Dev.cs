@@ -25,6 +25,18 @@ public static class Nav
         return new { ok = leader != null, hired = roster.m_HiredLeaders.Count };
     }
 
+    // Open the operation report for the running operation, or the one just finished, as vanilla
+    // does when an operation ends. Its Continue ends the operation.
+    [MutatingVerb]
+    public static object OperationReport()
+    {
+        var operation = StrategyState.Get()?.GetCurrentOrPreviousOperation();
+        if (operation == null)
+            return new { error = "no running or finished operation" };
+        OperationResultUIScreen.Open(operation);
+        return new { ok = true };
+    }
+
     // Put a leader on the list of who can be hired, by template id (e.g. "squad_leader.klukai_foot").
     [MutatingVerb]
     public static object Hirable(string templateId)

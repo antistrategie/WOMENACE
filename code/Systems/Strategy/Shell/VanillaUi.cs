@@ -298,6 +298,48 @@ internal static class VanillaUi
         // A window's backing, by class, and a dialog's confirm button.
         internal const string WindowBackgroundClass = "window-background";
         internal const string YesButton = "YesButton";
+        // The operation report: its window, the blur behind it, its row of buttons and the three
+        // buttons, which the shell's actions press.
+        internal const string ReportWindow = "OperationWindow";
+        internal const string ReportBlur = "BackgroundBlur";
+        internal const string ReportButtons = "Buttons";
+        internal const string ReportBack = "BackButton";
+        internal const string ReportNext = "NextButton";
+        internal const string ReportContinue = "ContinueButton";
+        // The operation's type and planet over the headline, and a section's caption (by type)
+        // with the short rule before its words and the long one after.
+        internal const string ReportBreadcrumb = "MissionTypePlanetLabel";
+        internal const string SectionCaption = "LabeledCategory";
+        internal const string CaptionTick = "HorizontalLine1";
+        internal const string CaptionRule = "HorizontalLine2";
+        // A mission's row (by type): its box, the box's two rows, the shading over the upper one,
+        // and the cell of what the mission earned beside the box.
+        internal const string ReportMission = "OperationResultMission";
+        internal const string ReportMissionBox = "MissionDetails";
+        internal const string ReportMissionUpper = "UpperRow";
+        internal const string ReportMissionLower = "LowerRow";
+        internal const string ReportMissionShade = "Gradient";
+        internal const string ReportMissionEarned = "Rewards";
+        // The totals: the three resources by name, a resource's icon and amount, and the
+        // client's trust (by type) with its backing, its faction's icon, its caption and its level.
+        internal const string ReportPromotion = "PromotionPointsReward";
+        internal const string ReportOci = "OciPointsReward";
+        internal const string ReportAuthority = "AuthorityReward";
+        internal const string ReportTotalIcon = "Icon";
+        internal const string ReportTotalAmount = "Amount";
+        internal const string ReportTrust = "StoryFactionTrustReward";
+        internal const string ReportTrustBacking = "Background";
+        internal const string ReportTrustIcon = "Icon";
+        internal const string ReportTrustCaption = "TrustLabel";
+        internal const string ReportTrustLevel = "RotatedLevelContainer";
+        // A reward on offer (by type): its box, the shading vanilla lays over it, and the box's
+        // labels by name, the one left unnamed being the reward's description.
+        internal const string ReportReward = "OperationResultRewardSlot";
+        internal const string ReportRewardBox = "MainPanel";
+        internal const string ReportRewardShade = "Gradient";
+        internal const string ReportRewardSelected = "Selected";
+        // Both pages' scroll views, by class.
+        internal const string ReportScrollClass = "operation-result-scroll-view";
     }
 
     internal readonly record struct Target(string Type, string Method);
