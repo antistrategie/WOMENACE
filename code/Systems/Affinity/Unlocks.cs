@@ -174,6 +174,12 @@ public static class Unlocks
             new Entry { Level = 5, Feature = Feature.Accessory, Items = new[] { "accessory.fabric_guided_mortar_round" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_fabric/lv5", "Ammo: Guided Mortar Round Box") },
             new Entry { Level = 7, Feature = Feature.Accessory, Items = new[] { "accessory.fabric_nl_idfm_round" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_fabric/lv7", "Ammo: NL-IDFM Round Box") },
         },
+        ["wmgfl_team_falconer"] = new[]
+        {
+            new Entry { Level = 3, Feature = Feature.Accessory, Items = new[] { "accessory.falconer_loitering_ambush" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_falconer/lv3", "Payload: Loitering Ambush Box") },
+            new Entry { Level = 5, Feature = Feature.Accessory, Items = new[] { "accessory.falconer_mine_dispenser" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_falconer/lv5", "Payload: Mine Dispenser Box") },
+            new Entry { Level = 7, Feature = Feature.Accessory, Items = new[] { "accessory.falconer_drone_swarm" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_falconer/lv7", "Payload: Drone Swarm Box") },
+        },
         ["wmgfl_alva"] = new[]
         {
             new Entry { Level = 2, Feature = Feature.Skins, Armors = new[] { "armor.alva_antje" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_alva/lv2", "Outfit: Antje") },

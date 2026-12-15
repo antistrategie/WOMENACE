@@ -73,8 +73,8 @@ public static class AmmoLoadout
         new("fabric", "accessory.fabric_nl_idfm_round", "active.fabric_nl_idfm_round", 3, Tier.Elite),
 
         new("falconer", "accessory.falconer_direct_strike", new[] { "active.falconer_direct_strike", "active.falconer_direct_strike_fpv" }, 5, Tier.Basic),
-        new("falconer", "accessory.falconer_loitering_ambush", "active.falconer_loitering_ambush", 4, Tier.Standard),
-        new("falconer", "accessory.falconer_mine_dispenser", "active.falconer_mine_dispenser", 4, Tier.Standard),
+        new("falconer", "accessory.falconer_loitering_ambush", "active.falconer_loitering_ambush", 5, Tier.Standard),
+        new("falconer", "accessory.falconer_mine_dispenser", "active.falconer_mine_dispenser", 3, Tier.Standard),
         new("falconer", "accessory.falconer_drone_swarm", new[] { "active.falconer_swarm_harassment", "active.falconer_swarm_coordinated_strike" }, 3, Tier.Elite),
     };
 

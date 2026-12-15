@@ -1,0 +1,41 @@
+clone "PerkTreeTemplate" from="perk_tree.sy" id="perk_tree.falconer" {
+    // Every team shares tier 1 and Fortify at tier 2. Tiers 3 and 4 tailor Team Falconer to
+    // sustained drone reconnaissance, payload delivery and extra crate capacity.
+    clear "Perks"
+    append "Perks" {
+        set "Skill" "perk.new_tricks"
+        set "Tier" 1
+    }
+    append "Perks" {
+        set "Skill" "perk.athletic"
+        set "Tier" 1
+    }
+    append "Perks" {
+        set "Skill" "perk.solid_grouping"
+        set "Tier" 1
+    }
+    append "Perks" {
+        set "Skill" "perk.fortify"
+        set "Tier" 2
+    }
+    append "Perks" {
+        set "Skill" "perk.minimize_silhouette"
+        set "Tier" 2
+    }
+    append "Perks" {
+        set "Skill" "perk.directed_fire"
+        set "Tier" 3
+    }
+    append "Perks" {
+        set "Skill" "perk.grind_down"
+        set "Tier" 3
+    }
+    append "Perks" {
+        set "Skill" "perk.finisher"
+        set "Tier" 4
+    }
+    append "Perks" {
+        set "Skill" "perk.wmgfl_support_efficient_packing"
+        set "Tier" 4
+    }
+}

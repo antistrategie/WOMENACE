@@ -9,6 +9,9 @@ internal static class VehicleModels
     public const string SinbreakerErwinConstruct = "construct.voymastina_mech_erwin";
     // Springfield's summon, spawned by her Path of Protection perk.
     public const string Taryz = "player_springfield_taryz";
+    public const string FalconerUav = "player_falconer_uav";
+    public const string FalconerLoiterDrone = "player_falconer_loiter_drone";
+    public const string FalconerSwarmDrone = "player_falconer_swarm_drone";
     public const string TitanSupport = "enemy.wmgfl_titan_support";
     public const string Oljefat = "enemy.wmgfl_oljefat";
 
@@ -18,6 +21,7 @@ internal static class VehicleModels
         SinbreakerErwin or SinbreakerErwinConstruct => "voymastina_mech/erwin/main",
         Sinner => "koleda_car/default/main",
         Taryz => "springfield/taryz/main",
+        FalconerUav or FalconerLoiterDrone or FalconerSwarmDrone => "falconer/uav/main",
         TitanSupport => "titan/support/main",
         Oljefat => "oljefat/default/main",
         _ => null,

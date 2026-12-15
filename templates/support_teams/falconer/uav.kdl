@@ -1,0 +1,186 @@
+clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_falconer_observer" {
+    // Observer, Falconer's starting perk. Grants the two-mode UAV deploy, move, high-altitude
+    // climb toggle and live GCS camera feed skills at mission start.
+    set "Title" {
+        set "m_DefaultTranslation" "Observer"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Launches Falconer's tactical UAV with low-level recon and high-altitude GCS camera feed ($1 target mark per round)."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_falconer_observer" path="EventHandlers[4].MaxMarksPerTurn"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Encrypted datalinks tie Corva's coax-rotor UAV directly to Gleda's ground control station.
+
+
+            <style="Highlight">• ACTIVATE: Deploy Falconer UAV (2 uses per mission). Move freely at low altitude like a standard recon drone.
+            • High Altitude Mode (10 AP): Ascends straight up to high altitude and locks movement, enabling Gleda's live gimbal camera feed.
+            • Camera Feed (40 AP): Opens full-screen EO/IR gimbal vision over the battlefield and lets the operator manually mark up to $1 enemy per round.</style>
+            """
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_falconer_observer" path="EventHandlers[4].MaxMarksPerTurn"
+    }
+
+    set "Icon" asset="support_teams/perks/observer"
+    set "IconDisabled" asset="support_teams/perks/observer_inactive"
+    set "PerkIcon" asset="support_teams/perks/observer"
+
+    clear "EventHandlers"
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnMissionStart"
+        set "SkillToAdd" "active.falconer_deploy_uav"
+    }
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnMissionStart"
+        set "SkillToAdd" "active.falconer_uav_command_move"
+    }
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnMissionStart"
+        set "SkillToAdd" "active.falconer_uav_high_altitude"
+    }
+    append "EventHandlers" type="AddSkill" {
+        set "Event" enum="AddEvent" "OnMissionStart"
+        set "SkillToAdd" "active.falconer_uav_camera_feed"
+    }
+    append "EventHandlers" type="WOMENACE:FalconerOverwatch" {
+        set "Uav" "player_falconer_uav"
+        set "Deploy" "active.falconer_deploy_uav"
+        set "FirstDeploy" "effect.falconer_uav_deployed"
+        set "Spent" "effect.falconer_uav_spent"
+        set "MaxMarksPerTurn" 1
+    }
+}
+
+clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.falconer_deploy_uav" {
+    set "IsRemovedAfterCombat" #true
+    set "Title" {
+        set "m_DefaultTranslation" "Deploy UAV"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Launch Corva's coax-rotor UAV to a nearby tile. Can operate at low altitude for movement or climb to high altitude for the GCS camera feed."
+        clear "m_Placeholders"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Deploys Falconer UAV."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="falconer/skills/deploy_uav"
+    set "IconDisabled" asset="falconer/skills/deploy_uav_disabled"
+    set "EventHandlers" index=0 {
+        set "EntityToSpawn" "player_falconer_uav"
+    }
+    append "EventHandlers" type="LimitUsability" {
+        append "NotUsableIfActorHasSkill" "effect.falconer_uav_spent"
+    }
+}
+
+clone "SkillTemplate" from="active.recon_skybot_command_move" id="active.falconer_uav_command_move" {
+    set "Title" {
+        set "m_DefaultTranslation" "Move UAV"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Reposition the active UAV while it is hovering at low altitude."
+        clear "m_Placeholders"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Moves Falconer UAV."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="falconer/skills/move_uav"
+    set "IconDisabled" asset="falconer/skills/move_uav_disabled"
+    set "IsRemovedAfterCombat" #true
+}
+
+clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.falconer_uav_high_altitude" {
+    set "Title" {
+        set "m_DefaultTranslation" "High-Altitude Climb"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Toggle high-altitude hover (55 m). Locks UAV horizontal movement while aloft and unlocks the live GCS camera feed."
+        clear "m_Placeholders"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Toggle UAV high-altitude mode."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="falconer/skills/uav_high_altitude"
+    set "IconDisabled" asset="falconer/skills/uav_high_altitude_disabled"
+    set "IsRemovedAfterCombat" #true
+    set "ActionPointCost" 10
+    set "IsLimitedUses" #false
+    set "Uses" 0
+    set "AnimationType" enum="AnimationType" "None"
+    clear "Tags"
+    clear "EventHandlers"
+}
+
+clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.falconer_uav_camera_feed" {
+    set "Title" {
+        set "m_DefaultTranslation" "GCS Camera Feed"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Open the live EO/IR gimbal camera feed from the high-altitude UAV to review battlefield vision and manually mark up to 1 enemy per round."
+        clear "m_Placeholders"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Open live UAV gimbal camera feed."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="falconer/skills/uav_camera_feed"
+    set "IconDisabled" asset="falconer/skills/uav_camera_feed_disabled"
+    set "IsRemovedAfterCombat" #true
+    set "ActionPointCost" 40
+    set "IsLimitedUses" #false
+    set "Uses" 0
+    set "AnimationType" enum="AnimationType" "None"
+    clear "Tags"
+    clear "EventHandlers"
+}
+
+clone "EntityTemplate" from="player_recon_falcon_skybot" id="player_falconer_uav" {
+    set "Title" {
+        set "m_DefaultTranslation" "Falconer UAV"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Corva's tandem coax-rotor drone, linked directly to Gleda's laptop terminal."
+    }
+    set "Badge" asset="falconer/uav_badge"
+    set "MovementType" "movement_type.falconer_uav"
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "ScaleOffsetSquadLeader" 0.0
+    set "Properties" {
+        set "DefenseMult" 1.8
+        set "Concealment" 4
+    }
+}
+
+clone "MovementType" from="movement_type.recon_skybot" id="movement_type.falconer_uav" {
+    set "TurnSpeed" 360.0
+    set "TurnSpeedSlow" 360.0
+    set "TurnSpeedCrawl" 360.0
+    set "TurnInPlaceBeforeMovement" #true
+}
+
+clone "SkillTemplate" from="effect.reduced_ap_after_transport" id="effect.falconer_uav_deployed" {
+    set "Title" {
+        set "m_DefaultTranslation" "UAV Deployed"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Falconer has deployed their UAV once this mission."
+    }
+    clear "EventHandlers"
+}
+
+clone "SkillTemplate" from="effect.reduced_ap_after_transport" id="effect.falconer_uav_spent" {
+    set "Title" {
+        set "m_DefaultTranslation" "UAV Expended"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Falconer has no UAV launches remaining this mission."
+    }
+    clear "EventHandlers"
+}

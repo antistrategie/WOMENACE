@@ -1,0 +1,462 @@
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falconer_direct_strike" {
+    // Team Falconer's Loadout boxes. Each box fits into InfantrySpecial and adds payload uses via
+    // AmmoLoadout.Boxes. The Elite Drone Swarm box unlocks both Swarm modes side-by-side sharing one pool.
+    set "Title" {
+        set "m_DefaultTranslation" "Direct Strike Drone Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Direct Strike"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Basic FPV strike drones packed with shaped-charge warheads. Supports both automated Direct Strike and manual first-person FPV flight.
+
+            <style="Highlight">+5 Direct Strike uses (shared between Auto and FPV Manual)
+
+            • Goes in Team Falconer's Loadout</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="falconer/items/direct_strike"
+    set "IconEquipment" asset="falconer/items/direct_strike"
+    set "IconEquipmentDisabled" asset="falconer/items/direct_strike_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 10
+    }
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "Tags" "jy_no_sell"
+    append "OnlyEquipableBy" "wmgfl_team_falconer"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falconer_loitering_ambush" {
+    set "Title" {
+        set "m_DefaultTranslation" "Loitering Ambush Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Loiter Ambush"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Standard "Waiter" loitering munitions that hold position over an objective and dive automatically on the next enemy squad moving inside the watch zone.
+
+            <style="Highlight">+5 Loitering Ambush uses
+
+            • Goes in Team Falconer's Loadout</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="falconer/items/loitering_ambush"
+    set "IconEquipment" asset="falconer/items/loitering_ambush"
+    set "IconEquipmentDisabled" asset="falconer/items/loitering_ambush_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 15
+    }
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "Tags" "jy_no_sell"
+    append "OnlyEquipableBy" "wmgfl_team_falconer"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falconer_mine_dispenser" {
+    set "Title" {
+        set "m_DefaultTranslation" "Mine Dispenser Drone Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Mine Dispenser"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Standard coaxial dispenser drones carrying compact scatterable anti-personnel mines to deny approaches and choke points.
+
+            <style="Highlight">+3 Mine Dispenser uses
+
+            • Goes in Team Falconer's Loadout</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="falconer/items/mine_dispenser"
+    set "IconEquipment" asset="falconer/items/mine_dispenser"
+    set "IconEquipmentDisabled" asset="falconer/items/mine_dispenser_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 15
+    }
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "Tags" "jy_no_sell"
+    append "OnlyEquipableBy" "wmgfl_team_falconer"
+    clear "SkillsGranted"
+}
+
+clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falconer_drone_swarm" {
+    set "Title" {
+        set "m_DefaultTranslation" "Drone Swarm Box"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Drone Swarm"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Elite containerised drone swarm crates launching multiple linked micro-drones in either area Harassment or focused Coordinated Strike patterns.
+
+            <style="Highlight">+3 Drone Swarm uses (shared between Harassment and Coordinated Strike)
+
+            • Goes in Team Falconer's Loadout</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "SlotType" enum="ItemSlot" "InfantrySpecial"
+    set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
+    set "Icon" asset="falconer/items/drone_swarm"
+    set "IconEquipment" asset="falconer/items/drone_swarm"
+    set "IconEquipmentDisabled" asset="falconer/items/drone_swarm_disabled"
+    set "DeployCosts" {
+        set "m_Supplies" 20
+    }
+    set "BlackMarketMaxQuantity" 0
+    clear "Tags"
+    append "Tags" "jy_no_sell"
+    append "OnlyEquipableBy" "wmgfl_team_falconer"
+    clear "SkillsGranted"
+}
+
+clone "EntityTemplate" from="player_recon_falcon_skybot" id="player_falconer_loiter_drone" {
+    set "Title" {
+        set "m_DefaultTranslation" "Loitering Ambush Drone"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "High-concealment coaxial loitering munition. Watches a 3-tile grid radius for up to 5 rounds, then lifts off and dives into any hostile unit that enters or ends its turn inside the ambush zone (100 Damage, 135 Armour Penetration, 70 Armour Damage, up to 3 Elements, 28 Suppression)."
+    }
+    set "Badge" asset="falconer/uav_badge"
+    set "MovementType" "movement_type.falconer_uav"
+    set "CanAlliesPassThrough" #true
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "ScaleOffsetSquadLeader" 0.0
+    set "Properties" {
+        set "HitpointsPerElement" 20
+        set "ActionPoints" 0
+        set "DefenseMult" 1.8
+        set "Vision" 0
+        set "Concealment" 12
+    }
+    clear "Skills"
+}
+
+clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.falconer_loitering_ambush" {
+    set "Title" {
+        set "m_DefaultTranslation" "Loitering Ambush"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Launch a high-concealment loitering drone onto the target tile for up to 5 rounds. Lifts off and dives into the first hostile unit that enters or ends its turn within 3 tiles.
+
+            <style="Highlight">• Top-attack dive: 100 Damage, 135 Armour Penetration, 70 Armour Damage, up to 3 Elements, 28 Suppression</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Deploy a concealed loitering ambush drone."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="falconer/skills/loitering_ambush"
+    set "IconDisabled" asset="falconer/skills/loitering_ambush_disabled"
+    clear "Tags"
+    append "Tags" "indirect_fire"
+    append "Tags" "minimum_range"
+    append "Tags" "deploy"
+    append "Tags" "special_weapon"
+    append "Tags" "area_of_effect"
+    set "Order" enum="SkillOrder" "OffensiveSpecial2"
+    set "IsRemovedAfterCombat" #false
+    set "ActionPointCost" 40
+    set "IsLimitedUses" #true
+    set "Uses" 0
+    set "IsDeploymentRequired" #true
+    set "IsWeaponSetupRequired" #false
+    set "IsOverridingRanges" #true
+    set "MinRange" 2
+    set "IdealRange" 8
+    set "MaxRange" 10
+    set "DefaultImpactEffect" asset="explosion_grenade_sand_01"
+    set "EventHandlers" index=0 {
+        set "EntityToSpawn" "player_falconer_loiter_drone"
+        set "SpawnAsMinion" enum="MinionType" "None"
+        set "SpawnLimit" 99
+        set "HideIfSpawnLimitReached" #false
+    }
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "Triggered"
+        set "LocaKey" "wmgfl_falconer_loitering_active"
+        set "DefaultText" "Loitering Active!"
+    }
+}
+
+clone "SkillTemplate" from="offmap.smoke_curtain" id="active.falconer_mine_dispenser" {
+    set "Title" {
+        set "m_DefaultTranslation" "Mine Dispenser"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Pick a start tile and a direction tile to dispatch a coaxial mine-laying drone straight across a 5×3 tile corridor, seeding 5 anti-personnel mines along the approach.
+
+            <style="Highlight">• Anti-Personnel Mine: 30 Damage, 35 Armour Penetration, 30 Armour Damage, 60% of elements (+1), 20 Suppression</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Pick start & direction to seed 5 AP mines across a 5×3 corridor."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="falconer/skills/mine_dispenser"
+    set "IconDisabled" asset="falconer/skills/mine_dispenser_disabled"
+    set "Type" enum="SkillType" "Active"
+    clear "Tags"
+    append "Tags" "minimum_range"
+    append "Tags" "special_weapon"
+    append "Tags" "indirect_fire"
+    append "Tags" "ignores_cover"
+    append "Tags" "deploy"
+    append "Tags" "area_of_effect"
+    set "Order" enum="SkillOrder" "OffensiveSpecial2"
+    set "IsRemovedAfterCombat" #false
+    set "ActionPointCost" 40
+    set "IsLimitedUses" #true
+    set "Uses" 0
+    set "HideApCosts" #false
+    set "ExecutingElement" enum="ExecutingElementType" "SpecialOnly"
+    set "AnimationType" enum="AnimationType" "None"
+    set "AimingType" enum="AimingType" "None"
+    set "KeepSelectedIfStillUsable" #false
+    set "IsAttack" #false
+    set "IsAlwaysHitting" #true
+    set "IsLineOfFireNeeded" #false
+    set "IsDeploymentRequired" #true
+    set "IsWeaponSetupRequired" #false
+    set "IsOverridingRanges" #true
+    set "MinRange" 2
+    set "IdealRange" 8
+    set "MaxRange" 10
+    set "MinElementDelay" 0.0
+    set "MaxElementDelay" 0.0
+    set "DelayAfterAnimationTrigger" 0.0
+    set "DelayAfterSkillUse" 0.2
+    set "Repetitions" 1
+    set "RepetitionDelay" 0.0
+    set "UseCustomAoEShape" #false
+    set "AoEType" enum="SkillAoEType" "SelectTilesOnUse"
+    set "SelectableTiles" 2
+    set "Scatter" 0
+    set "ScatterChance" 0
+    set "MuzzleEffect" #null
+    set "DefaultImpactEffect" #null
+    set "ProjectileData" {
+        set "OffmapOrigin" enum="OffmapOrigin" "None"
+    }
+    clear "SoundsOnBeforeUse"
+    clear "SoundsOnUse"
+    clear "SoundsOnAttackPerElement"
+    clear "SoundsOnAttack"
+    clear "SoundsOnAttackFar"
+    clear "EventHandlers"
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "Triggered"
+        set "LocaKey" "wmgfl_falconer_mines_deployed"
+        set "DefaultText" "Mines Deployed!"
+    }
+}
+
+clone "SkillTemplate" from="active.fire_pistol" id="active.falconer_swarm_pistol" {
+    set "Title" {
+        set "m_DefaultTranslation" "P99A3 Swarm Burst"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Compact P99A3 sidearm module mounted on a Falconer harassment mini-drone."
+        clear "m_Placeholders"
+    }
+    set "UsePistolAnimation" #false
+    set "AnimationType" enum="AnimationType" "None"
+    set "AimingType" enum="AimingType" "None"
+    set "DelayAfterAnimationTrigger" 0.0
+    set "MuzzleType" enum="MuzzleType" "Muzzle"
+    append "EventHandlers" type="Cooldown" {
+        set "RoundsToCoolDown" 1
+        set "AIOnly" #false
+    }
+}
+
+clone "EntityTemplate" from="player_recon_falcon_skybot" id="player_falconer_swarm_drone" {
+    set "Title" {
+        set "m_DefaultTranslation" "Harassment Mini-Drone"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Autonomous linked coaxial micro-drone armed with a compact P99A3 sidearm module. Seeks nearby hostiles each turn to disrupt and suppress them until destroyed."
+    }
+    set "Badge" asset="falconer/uav_badge"
+    set "MovementType" "movement_type.falconer_uav"
+    set "CanAlliesPassThrough" #true
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "ScaleOffsetSquadLeader" 0.0
+    set "AIRole" {
+        set "CoverAgainstOpponents" #false
+        set "PeekInAndOutOfCover" #false
+        set "IsAllowedToEvadeEnemies" #false
+        set "ThreatFromOpponents" #false
+        set "UseAoeAgainstSingleTargets" #false
+        set "SafetyScale" 0.0
+        set "InflictSuppression" 1.5
+    }
+    set "Properties" {
+        set "HitpointsPerElement" 25
+        set "ActionPoints" 70
+        set "Accuracy" 65.0
+        set "DefenseMult" 1.8
+        set "Vision" 7
+        set "Concealment" 4
+    }
+    clear "Items"
+    clear "Skills"
+    append "Skills" "active.falconer_swarm_pistol"
+    append "Skills" "perk.disruptive_fire"
+}
+
+clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.falconer_swarm_harassment" {
+    set "Title" {
+        set "m_DefaultTranslation" "Swarm: Harassment"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Release 3 autonomous coaxial mini-drones from the swarm crate onto the target zone. Each drone carries a P99A3 pistol module and Disruptive Fire, moving 1–2 tiles per turn to seek and harass hostiles until destroyed.
+
+            <style="Highlight">• Spawns 3 Allied AI Mini-Drones (70 AP, 25 HP, Concealment 4, 1 attack/round)</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Deploy 3 autonomous harassing mini-drones."
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="falconer/skills/swarm_harassment"
+    set "IconDisabled" asset="falconer/skills/swarm_harassment_disabled"
+    clear "Tags"
+    append "Tags" "anti_infantry"
+    append "Tags" "area_of_effect"
+    append "Tags" "indirect_fire"
+    append "Tags" "suppressive"
+    append "Tags" "minimum_range"
+    append "Tags" "deploy"
+    append "Tags" "special_weapon"
+    set "Order" enum="SkillOrder" "OffensiveSpecial2"
+    set "IsRemovedAfterCombat" #false
+    set "ActionPointCost" 80
+    set "IsLimitedUses" #true
+    set "Uses" 0
+    set "IsDeploymentRequired" #true
+    set "IsWeaponSetupRequired" #false
+    set "IsOverridingRanges" #true
+    set "MinRange" 2
+    set "IdealRange" 8
+    set "MaxRange" 10
+    set "AnimationType" enum="AnimationType" "None"
+    set "CustomAoEShape" type="WOMENACE:TitanRadiusAoEShape" {
+        set "Radius" 1
+        set "AroundUser" #false
+    }
+    set "UseCustomAoEShape" #true
+    set "AoEType" enum="SkillAoEType" "AllTiles"
+    clear "EventHandlers"
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "Triggered"
+        set "LocaKey" "wmgfl_falconer_swarm_deployed"
+        set "DefaultText" "Swarm Deployed!"
+    }
+}
+
+clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="active.falconer_swarm_coordinated_strike" {
+    set "Title" {
+        set "m_DefaultTranslation" "Swarm: Coordinated Strike"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Task $1 linked strike drones onto a single target along converging flanking and rear top-attack arcs, punching through heavy armour in rapid succession."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.falconer_swarm_coordinated_strike" path="Repetitions"
+    }
+    set "Icon" asset="falconer/skills/swarm_coordinated_strike"
+    set "IconDisabled" asset="falconer/skills/swarm_coordinated_strike_disabled"
+    clear "Tags"
+    append "Tags" "anti_vehicle"
+    append "Tags" "armor_piercing"
+    append "Tags" "ignores_cover"
+    append "Tags" "indirect_fire"
+    append "Tags" "minimum_range"
+    append "Tags" "deploy"
+    append "Tags" "special_weapon"
+    set "Order" enum="SkillOrder" "OffensiveSpecial2"
+    set "ActionPointCost" 80
+    set "Uses" 0
+    set "IsDeploymentRequired" #true
+    set "IsWeaponSetupRequired" #false
+    set "IsOverridingRanges" #true
+    set "MinRange" 2
+    set "IdealRange" 11
+    set "MaxRange" 15
+    set "Repetitions" 3
+    set "IsPlayingAnimationForEachRepetition" #false
+    set "AnimationType" enum="AnimationType" "None"
+    set "DelayAfterAnimationTrigger" 0.25
+    set "RepetitionDelay" 0.14
+    set "AoEType" enum="SkillAoEType" "CenterOnly"
+    set "SelectableTiles" 0
+    set "Scatter" 0
+    set "ScatterChance" 0
+    set "IsAlwaysHitting" #true
+    set "MuzzleEffect" #null
+    set "DefaultImpactEffect" asset="explosion_grenade_sand_01"
+    clear "SoundsOnBeforeUse"
+    clear "SoundsOnUse"
+    clear "SoundsOnAttackPerElement"
+    clear "SoundsOnAttack"
+    clear "SoundsOnAttackFar"
+    clear "SoundsOnHit"
+    clear "SoundsOnBeforeUseFar"
+    clear "SoundsOnUseFar"
+    clear "SoundsOnAttackPerElementFar"
+    set "EventHandlers" index=0 {
+        set "ElementsHit" 3
+        set "ElementsHitPercentage" 0.0
+        set "Suppression" -10.0
+    }
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "Triggered"
+        set "LocaKey" "wmgfl_falconer_swarm_strike"
+        set "DefaultText" "Coordinated Strike!"
+    }
+}
+
+clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.falconer_switch_ammo" {
+    set "Title" {
+        set "m_DefaultTranslation" "Switch Ammo"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Choose which loaded drone payload Team Falconer launches."
+    }
+    set "Icon" asset="skill_28"
+    set "IconDisabled" asset="skill_28_inactive"
+    set "ActionPointCost" 10
+    set "IsLimitedUses" #false
+    clear "Tags"
+    clear "EventHandlers"
+}
