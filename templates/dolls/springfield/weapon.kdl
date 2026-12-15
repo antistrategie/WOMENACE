@@ -148,6 +148,7 @@ clone "SkillTemplate" from="active.fire_dmr" id="active.springfield_ssr_shot" {
         set "m_DefaultTranslation" "Fire a single round dealing <link=\"wmgfl_hydro\">Hydro</link> damage. Damage increases with distance to the target."
         clear "m_Placeholders"
     }
+    set "ActionPointCost" 30
     set "Repetitions" 1
     set "EventHandlers" index=0 {
         set "ElementsHit" 2
