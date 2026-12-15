@@ -1,0 +1,167 @@
+{
+  "team": "falconer",
+  "code": "UAV01",
+  "archives": {
+    "crew_idle_scene": "4bbc13861fdb07fa095f16307b8c14bc.bundle:0",
+    "idle_clips": "b3674602b120f2aca4664913f98f126e.bundle:0",
+    "crew_weapon_ultraskill": "26a461a5f4911eaca0b2b7a826e668d6.bundle:0",
+    "uav_mesh": "fd3cab1bc81acd8e5f31cd5feb6bee89.bundle:7785372",
+    "uav_prefab": "d4c7d3caef2370527c255ba10011795f.bundle:7757704",
+    "uav_textures": "96a70fd64550bb87ce9bee3745e50f02.bundle:0",
+    "uav_material": "bbd466f229aff1838b0ae797885eb3ad.bundle:1284226",
+    "rifle": "d3107d3c3fb41a1330dc3858974cd7dc.bundle:0",
+    "uav_bullet_idle": "791b0c8c0656a568cc81714f9529f0ea.bundle:8946221",
+    "lind_clips": "1a476fe52d06a2ce8e173e5ae076f667.bundle:0",
+    "agl01_donor": "9ad20bec896773744c1a7d1a375bed1a.bundle:0",
+    "ammo_crate_mesh": "5479e63e5baa4c479d9b5a4acb0465b0.bundle:97531",
+    "ammo_crate_textures": "3b9b491be8dca6190c9ce57ea484a610.bundle:0"
+  },
+  "exports": [
+    {
+      "out": "export/states",
+      "scene_root": "c_UAV01_Idle",
+      "archives": [
+        "crew_idle_scene",
+        "idle_clips",
+        "uav_mesh",
+        "uav_prefab",
+        "uav_textures",
+        "uav_material",
+        "rifle",
+        "lind_clips"
+      ],
+      "objects": {
+        "UAV01_MemberA": ["c_UAV01_MemberA_Idel", "@lind"],
+        "UAV01_MemberB": ["c_UAV01_MemberB_Idel", "@lind"],
+        "UAV01_MemberC": ["c_UAV01_MemberC_Idel", "@lind"],
+        "UAV01_WL": ["c_UAV01_Idel_Weapon"],
+        "AndorisR01_WL": ["c_UAV01_Idel_Gun"],
+        "Computer01": ["c_UAV01_Idel_Computer01"]
+      }
+    },
+    {
+      "out": "export/donor",
+      "scene_root": "c_AGL01_Idle",
+      "archives": [
+        "agl01_donor",
+        "lind_clips"
+      ],
+      "objects": {
+        "AGL01_MemberA": ["@lind"]
+      }
+    },
+    {
+      "out": "export/ult",
+      "scene_root": "UAV01_UltraSkill",
+      "archives": [
+        "crew_weapon_ultraskill",
+        "uav_mesh",
+        "uav_prefab",
+        "uav_textures",
+        "uav_material",
+        "rifle"
+      ],
+      "objects": {
+        "UAV01_MemberA": ["c_UAV01_MemberA_UltraSkill"],
+        "UAV01_MemberB": ["c_UAV01_MemberB_UltraSkill"],
+        "UAV01_MemberC": ["c_UAV01_MemberC_UltraSkill"],
+        "UAV01_WL": ["c_UAV01_UltraSkill_Weapon"],
+        "AndorisR01_WL": ["c_UAV01_UltraSkil_Gun"],
+        "Computer01": ["c_UAV01_UltraSkill_Computer01"]
+      }
+    },
+    {
+      "out": "export/hover",
+      "scene_root": "UAV01_Fly",
+      "archives": [
+        "uav_bullet_idle",
+        "uav_mesh",
+        "uav_prefab",
+        "uav_textures",
+        "uav_material"
+      ],
+      "objects": {
+        "UAV01_WL": ["c_UAV01_UltraSkill_Idle"]
+      }
+    },
+    {
+      "out": "export/crate_mesh_crate",
+      "scene_root": "s_slg_ammo_Crate01_d00_y00",
+      "archives": [
+        "ammo_crate_mesh",
+        "ammo_crate_textures"
+      ],
+      "objects": {
+        "SM_Ammo_Crate_01_LOD0": []
+      }
+    },
+    {
+      "out": "export/crate_mesh_box",
+      "scene_root": "s_slg_ammo_box01_d00_y00",
+      "archives": [
+        "ammo_crate_mesh",
+        "ammo_crate_textures"
+      ],
+      "objects": {
+        "SM_Ammo_Box_01_LOD0": []
+      }
+    }
+  ],
+  "clip_sets": {
+    "lind": [
+      "c_LindSSR01_slg_Run",
+      "c_LindSSR01_slg_RunStart",
+      "c_LindSSR01_slg_RunStop",
+      "c_LindSSR01_slg_Idle",
+      "c_LindSSR01_slg_Fire",
+      "c_LindSSR01_slg_KnockBack",
+      "c_LindSSR01_slg_Die",
+      "c_LindSSR01_slg_MoveOverCover",
+      "c_LindSSR01_slg_Walk",
+      "c_LindSSR01_InteractMiddle"
+    ]
+  },
+  "art": {
+    "Support_Whole_GuildWar_UAV01": "cdbaa4a3361f7d67998e765c409262bc.bundle:0",
+    "Support_Card_GuildWar_UAV01": "cdbaa4a3361f7d67998e765c409262bc.bundle:0",
+    "Skill_UAV01_Passive": "9405364c5f0c1f4a8bcb6fd5fd6e4113.bundle:0",
+    "Img_Guild_Faction_Logo_2": "dec79686b3c2cd1d42cc3477969cc949.bundle:0",
+    "Support_Ammo_BTY_01_1": "ee6abb5ab82bbfd899333c1b219e4804.bundle:0",
+    "Support_Ammo_BTY_01_2": "ee6abb5ab82bbfd899333c1b219e4804.bundle:0",
+    "Support_Ammo_BTY_01_3": "ee6abb5ab82bbfd899333c1b219e4804.bundle:0"
+  },
+  "weapon_render": {
+    "prop": "UAV01_WL",
+    "axis": "plus_y",
+    "foot_off": false,
+    "square_center": true,
+    "square_span_m": "fit",
+    "square_turn": 0
+  },
+  "sprites": {
+    "whole": "Support_Whole_GuildWar_UAV01",
+    "heads": ["584,926,140", "842,845,134", "1155,1000,140"],
+    "lead": 0,
+    "back_head_top": 160,
+    "back_offset_x": 120,
+    "front_outline": [
+      "430,940", "490,940", "545,950", "588,962",
+      "594,932", "636,925", "684,928", "702,948",
+      "710,975", "726,1008", "718,1030", "736,1058", "770,1074",
+      "770,1185", "742,1205", "758,1326", "750,1344",
+      "702,1332", "695,1365", "694,1414", "595,1414",
+      "590,1350", "582,1308", "552,1296", "528,1284",
+      "478,1332", "416,1396", "406,1384", "458,1296",
+      "515,1205", "542,1152", "556,1110", "558,1072",
+      "576,1042", "550,1024", "492,998", "432,980"
+    ],
+    "logo": "Img_Guild_Faction_Logo_2",
+    "icon": "Skill_UAV01_Passive"
+  },
+  "install": {
+    "textures_from": "export/states",
+    "skip_textures": [
+      "RampMap_Linear_RGBAHalf.png"
+    ]
+  }
+}

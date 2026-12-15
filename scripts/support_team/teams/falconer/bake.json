@@ -1,0 +1,42 @@
+{
+  "canon_height": 1.40,
+  "head_bone_height": 1.21,
+  "muzzle_marker": "uav_muzzle",
+  "damage_height": 1.0,
+  "stowed_while_aiming": "",
+  "prop_texture_sets": [
+    "cw_UAV01_WL",
+    "cw_AndorisR01_WL",
+    "Computer01",
+    "cw_FalconerCrate"
+  ],
+  "ramps": [
+    {"part": "_face", "ramp": "Assets/Authored/shared/ramps/ramp_skin.png"},
+    {"part": "_hair", "ramp": "Assets/Authored/voymastina/ramps/ramp_hair.png"},
+    {"part": "_upper", "ramp": "Assets/Authored/voymastina/ramps/ramp_cloth_main.png"},
+    {"part": "_lower", "ramp": "Assets/Authored/voymastina/ramps/ramp_cloth_main.png"}
+  ],
+  "default_ramp": "Assets/Authored/shared/ramps/ramp_weapon.png",
+  "events": [
+    {"state": "Run", "clip": "Assets/Imported/rmc_default_female_soldier_2/AnimationClip/Rifle_SprintLoop.anim"},
+    {"state": "Vault", "clip": "Assets/Imported/rmc_default_female_soldier_2/AnimationClip/AC_Human_Vault1mShort.anim"}
+  ],
+  "line": [
+    {"state": "Idle"},
+    {"state": "IdleDeployed", "param": "Stance", "mode": "greater", "value": 0.5}
+  ],
+  "aim_from": "IdleDeployed",
+  "fire_exit": 0.9,
+  "fire_blend": 0.15,
+  "rifle": {
+    "member": "UAV01_MemberA",
+    "prop": "falconer_AndorisR01_WL",
+    "muzzle_marker": "rifle_muzzle",
+    "aim_state": "RifleAim",
+    "fire_state": "RifleFire"
+  },
+  "triggers": [
+    {"state": "SwarmDeploy", "param": "SwarmDeploy", "from": "IdleDeployed"},
+    {"state": "SwarmAttack", "param": "SwarmAttack", "from": "IdleDeployed"}
+  ]
+}
