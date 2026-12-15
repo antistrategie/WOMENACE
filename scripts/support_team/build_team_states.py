@@ -28,9 +28,18 @@ so on). Every option:
     review           a .blend written at the end with every state back to back, for checking
     preview          true renders side and front PNGs of each state into <out_dir>/preview
     members          the crew's exports, one FBX each
+    promote_root     true for a crew whose exports carry the skeleton's top transform as an
+                     armature object named "root" rather than as a bone: it becomes a "root"
+                     bone, on which a member's place is read and keyed, and the armature takes
+                     the name of the object above it
     props            the props' exports, whose armatures are named <team>_<file stem>
     extra_sources    exports from other GFL2 scenes (the ult), read as references by file stem
+    donor_prefix     an armature name prefix. Every member plays a clip from the import made for
+                     the armature it names (an extra source exported with the donor clips), where
+                     that import has the clip, in place of her own import of it
     texture_dirs     folders whose PNGs colour the review's materials
+    visor_alpha      true draws the crew's see-through helmet parts (a material named
+                     "helmet_ubertrans") in the review as clear tinted glass
     crew             the members' armature names (their file stems)
     prop_names       the props' armature names
     formation_clip   per member, her native idle: its first frame gives her place in the team
@@ -121,6 +130,10 @@ A state:
                      turning from the held pose as it turns from the idle's first frame, by
                      "scale" (1). Rotation only, so she keeps her spot. The state's "length"
                      sets how much of the idle plays
+        spine_twist  degrees her spine turns about the vertical for the whole take, shared over
+                     Spine1_M, Spine2_M and Chest_M. Her neck and head and her right upper arm
+                     turn back by as much, so her face and right arm keep their aim, unless
+                     "keep_aim" is false
     props            per prop, one of:
         "idle"       it plays its native idle, in step with a pingpong when there is one
         follow       {follow: member, prop_ref, range, bones}: keyed frame by frame where the
@@ -128,8 +141,11 @@ A state:
                      placement moved her. The bones named in "bones" play the reference's own
                      take too, and the rest hold the prop's native idle at frame 1
         match        {carrier, bone (Wrist_R by default), match: {prop_ref, carrier_ref,
-                     frame}}: held on the carrier's bone as the reference holds it at that
-                     frame. "idle:<name>" names the team's own prop or member in its native idle
+                     frame, offset}}: held on the carrier's bone as the reference holds it at
+                     that frame, moved "offset" metres in its own space. "idle:<name>" names the
+                     team's own prop or member in its native idle. A "grips_ref" (as a sling
+                     takes it) puts the carrier's other hand on it, both hands when "bone" is
+                     no wrist, or the hands "sides" names
         ground       {carrier, ground: {distance, angle, pivot, lid, lid_bone}}: stood on the
                      ground "distance" metres from her root, "angle" degrees round from her
                      facing (positive to her left), its +Z towards her and +Y up, with "pivot"
@@ -180,10 +196,13 @@ A state:
                             fingers over onto its face
             grip_space      "prop": the grips are given in the prop's own space, as read off
                             another state's carry
-            grips_ref       {prop_ref, carrier_ref, frame, shift, elbow_push}: each wrist's
-                            whole placement and elbow read from a reference scene at a frame.
+            grips_ref       {prop_ref, carrier_ref, frame, sides, shift, elbow_push, close,
+                            hinge}: each wrist's whole placement and elbow read from a reference
+                            scene at a frame, "idle:<name>" naming the team's own prop or member
+                            in its native idle, for the hands "sides" names (both by default).
                             "shift" moves a hand along the prop (its own space), "elbow_push"
-                            moves an elbow's bend target (the team's frame)
+                            moves an elbow's bend target (the team's frame), and "close" and
+                            "hinge" are as for "grips"
         with any rule but "idle", single bones of the prop can go their own way after it is
         placed:
             bone_sling      {bone: how}: the bone carried on a crew member's bone as a sling
@@ -206,6 +225,8 @@ A state:
             bone_match      {bone: {carrier, bone, frame}}: the prop's bone held on the
                             carrier's bone as the team's idle holds it at that frame
             hide            {bone: frame}: the bone shrunk away from that frame of the state
+            spins           {bone: {axis, dps}}: the bone turned from its pose about its own
+                            "axis" (Y) at "dps" degrees a second (1080) for the whole take
 
 A transition's take runs from one built state's last frame to the next one's first, so a
 cross-fade does not slide the crew or fly the props. build_transition's docstring describes how
@@ -307,12 +328,17 @@ each option moves her. The states it reads are built in the same run, and naming
                      lifted off the part by "slide_lift" (metres) half-way to pass another hand.
                      "clear" (metres) keeps the hand's way that far out of her body (BODY).
                      With anatomy a grip given outright also swings the elbow round to where
-                     the grip asks no more of the arm than its joints allow
+                     the grip asks no more of the arm than its joints allow, and "elbow_clear"
+                     (metres) steers the elbow, and the middle of each arm bone, to keep that
+                     much more than 0.16 m from the line of her spine (Root_M to Neck_M)
         hang         {window, elbow, ahead, route}: her arms hang towards the ground, elbows
                      "elbow" degrees bent and "ahead" degrees forward of straight down, while
                      she is bent over. "route" (metres) takes each hand on its way about the
                      shoulder, that far out of her body, instead of mixing the arms joint by
                      joint
+        flat_hands   {window, sides, degrees}: her hands laid flat over "window" once any grab
+                     has set her arms, the fingers straight and side by side and bent "degrees"
+                     (12) at the knuckles, both hands unless "sides" names them
         anatomy      true moves her limbs as joints move: elbows and knees fold about their own
                      hinges within their limits, the shoulder blade follows a raised arm, the
                      forearm's twist bone carries a hand's roll and the wrist and ankle bend
@@ -335,9 +361,9 @@ each option moves her. The states it reads are built in the same run, and naming
                      state's "breathe" lays it, by "scale" (0.6), faded in and out over "fade"
                      frames (20) at the ends, and run "offset" frames on. "bones" are her spine,
                      chest, neck and head unless given
-        A window of bend, look, twist or grab is two shares (rising and settling again) or
-        four (rising, holding and falling). Every other window is a start and an end share,
-        eased from the one end to the other.
+        A window of bend, look, twist, grab, hang or flat_hands is two shares (rising and
+        settling again) or four (rising, holding and falling). Every other window is a start
+        and an end share, eased from the one end to the other.
     props            per prop, {window, bones, easing, <rule>}: the object goes from end to end
                      over "window", and "bones" gives a bone (and those under it) its own rule.
                      "easing" is as a member's. A rule:
@@ -352,7 +378,21 @@ each option moves her. The states it reads are built in the same run, and naming
                      in over "blend" (0.05, a rifle slung on her back), "opens" goes from
                      the phase before to the second state's placement, a "carrier" ("bone")
                      holds it as it was when the phase began, and with "upright" ("lift"
-                     metres) it goes whole on her bone, stood as the second state stands it
+                     metres) it goes whole on her bone, stood as the second state stands it.
+                     "scale_in" grows it from nothing into the second state's placement over
+                     the phase, falling "drop" metres (0) as it grows. "hinge" (degrees) turns
+                     the bone on its parent about its own "axis" (X), from the hinge of the last
+                     phase before that has one ("from_hinge" without one, 0) to this one, over
+                     "blend" (the whole phase). "world_path" takes it through world points
+                     over the phase, a straight line between two and a spline through more,
+                     starting from where the phase found it with "from_prev", turned from
+                     "rot" to "rot_to" (degrees, XYZ, the world's axes, its turn as the phase
+                     began without "rot") and scaled from "scale" to "scale_to" (1), the bones
+                     under it riding it. A part scaled to nothing is hidden
+        spins        [{from, to, dps, ramp, ramp_out}]: the bone turned on its parent about its
+                     own "axis" (Y) at "dps" degrees a second within each window of shares,
+                     eased up over "ramp" (0.04) and down over "ramp_out" (0), and held where
+                     it stopped between windows
         spline       with "phases", true takes each run of "ride" phases on one carrier and bone
                      along one Cardinal spline ("tension", 0.45) through their placements, the
                      first held through its phase and each later one reached after its "blend"
@@ -432,7 +472,12 @@ def fcurves(action):
 
 # ---- fold the per-object exports into one team ----
 def _promote_root(arm, holder, name, added_actions):
-    """Promote an object-level root armature (under its named wrapper) to a root bone."""
+    """Turn an armature object named "root", under the empty named for its GFL2 object, into a
+    "root" bone. Some GFL2 crews export their skeleton's top transform as the armature object
+    rather than as a bone, and a member's place (formation, travel, what she carries) is read and
+    keyed on a "root" bone. The armature takes the empty's name (an extra source keeps its own
+    `ref_` name) and its place, a "root" bone at its origin becomes the parent of its top bones,
+    and its object-level takes move onto that bone."""
     target_name = name if name.startswith("ref_") else holder.name.split(".")[0]
     rest_loc = arm.location.copy()
     rest_rot = arm.rotation_euler.copy()
@@ -536,7 +581,8 @@ def load(src, name, free=False):
     for old in old_roots:
         bpy.data.objects.remove(old)
     arm = next(o for o in kept if o.type == "ARMATURE")
-    if spec.get("promote_root") and arm.parent != root and arm.name.split(".")[0] == "root" and "root" not in arm.data.bones:
+    if spec.get("promote_root") and arm.parent not in (None, root) and arm.name.split(".")[0] == "root" \
+            and "root" not in arm.data.bones:
         holder = arm.parent
         _promote_root(arm, holder, name, added_actions)
         kept = [o for o in kept if o != holder]
@@ -816,6 +862,29 @@ def preview(name, length):
             bpy.ops.render.render(write_still=True)
 
 
+def ref_grips(g, sides):
+    """The grips a "grips_ref" (<g>) reads off a reference scene for each of <sides>, kept in the
+    prop's own space: each wrist's whole placement there, so the hand turns as it does there, and
+    its elbow. The elbow comes along as the arm's bend: the wrist's turn is the reference's, so
+    the forearm has to come in from where the reference has it or the wrist bends back. "shift"
+    moves a hand along the prop (in its own space) from where the reference has it, for a hand the
+    carrier cannot reach there (a front grip, with her chest square on), and "elbow_push" moves an
+    elbow's bend target in the team's frame (x her left, z up), to swing that arm's elbow out from
+    her body where it would cut through it. "close" and "hinge" are as a carry's grips take them."""
+    out = {}
+    for side in sides:
+        move = Matrix.Translation(Vector(g.get("shift", {}).get(side, (0.0, 0.0, 0.0))))
+        out[side] = {"whole": move @ tracks[("grip", g["prop_ref"], g["carrier_ref"], side, g["frame"])],
+                     "elbow": move @ tracks[("grip_elbow", g["prop_ref"], g["carrier_ref"], side, g["frame"])]}
+        if side in g.get("elbow_push", {}):
+            out[side]["push"] = Vector(g["elbow_push"][side])
+        if "close" in g:
+            out[side]["close"] = g["close"]
+        if g.get("hinge"):
+            out[side]["hinge"] = True
+    return out
+
+
 def sling(obj, prop, how):
     """Carry a prop on a crew member's bone (her spine, by default), the way a launcher is slung.
 
@@ -912,25 +981,8 @@ def sling(obj, prop, how):
     # reference scene ("grips_ref", the wrist's whole placement, so the hand turns as it does
     # there), or points given in the carrier's frame from "at".
     if "grips_ref" in how:
-        # The elbow comes along as the arm's bend: the wrist's turn is the reference's, so the
-        # forearm has to come in from where the reference has it or the wrist bends back.
-        # "shift" moves a hand along the prop (in its own space) from where the reference has it,
-        # for a hand the carrier cannot reach there (a front grip, with her chest square on).
         g = how["grips_ref"]
-        out = {}
-        for side in g.get("sides", ("L", "R")):
-            move = Matrix.Translation(Vector(g.get("shift", {}).get(side, (0.0, 0.0, 0.0))))
-            out[side] = {"whole": move @ tracks[("grip", g["prop_ref"], g["carrier_ref"], side, g["frame"])],
-                         "elbow": move @ tracks[("grip_elbow", g["prop_ref"], g["carrier_ref"], side, g["frame"])]}
-            # "elbow_push" moves an elbow's bend target in the team's frame (x her left, z up),
-            # to swing that arm's elbow out from her body where it would cut through it.
-            if side in g.get("elbow_push", {}):
-                out[side]["push"] = Vector(g["elbow_push"][side])
-            if "close" in g:
-                out[side]["close"] = g["close"]
-            if g.get("hinge"):
-                out[side]["hinge"] = True
-        return out
+        return ref_grips(g, g.get("sides", ("L", "R")))
     grips = {}
     back = desired.to_3x3().inverted()
     for side, g in how.get("grips", {}).items():
@@ -1153,8 +1205,9 @@ def carry_bones(obj, how, length):
     the tube). "bone_sling" carries a single bone of a prop on a crew member's bone as `sling`
     carries a whole prop ("at" from "from_bone" in the team's frame at frame 1, "rot" from the
     prop's own axes, "pivot" in its own space): the mortar's baseplate on the loader's back
-    while the barrel rides the gunner's. Runs after the prop is placed, so the prop's own
-    placement is undone."""
+    while the barrel rides the gunner's. "spins" turns a bone about one of its own axes at a
+    steady rate from its pose for the whole take (a drone's rotors). Runs after the prop is
+    placed, so the prop's own placement is undone."""
     for bname, s in how.get("bone_sling", {}).items():
         arm = members.get(s.get("carrier"))
         pb = obj.pose.bones[bname]
@@ -2419,14 +2472,11 @@ def build(state):
         elif "match" in how:
             match(obj, prop, how)
             if "grips_ref" in how:
+                # The prop rides the matched bone, so by default only the other hands reach for
+                # it: a hand reaching for a prop that rides its own wrist chases itself.
                 g = how["grips_ref"]
-                grips = {}
-                for side in g.get("sides", ("L",)):
-                    move = Matrix.Translation(Vector(g.get("shift", {}).get(side, (0.0, 0.0, 0.0))))
-                    grips[side] = {"whole": move @ tracks[("grip", g["prop_ref"], g["carrier_ref"], side, g["frame"])],
-                                   "elbow": move @ tracks[("grip_elbow", g["prop_ref"], g["carrier_ref"], side, g["frame"])]}
-                    if side in g.get("elbow_push", {}):
-                        grips[side]["push"] = Vector(g["elbow_push"][side])
+                held = how.get("bone", "Wrist_R")
+                grips = ref_grips(g, g.get("sides", tuple(s for s in ("L", "R") if held != f"Wrist_{s}")))
                 bpy.context.view_layer.update()
                 miss = hold(members[how["carrier"]], obj, grips, length)
                 print(f"{name}: {how['carrier']} grips {prop}, worst miss " + ", ".join(f"{k} {v:.3f}" for k, v in sorted(miss.items())))
@@ -4522,13 +4572,12 @@ def build_transition(state):
         grabs = mpart.get("grab")
         ANAT["on"] = bool(mpart.get("anatomy"))
         ANAT["easing"] = mpart.get("easing")
-        if not grabs:
-            continue
         # Carried across consecutive grabs on the same hand (such as a slide_to regrip) so the
         # elbow continues seamlessly instead of resetting its memo at the hand-off.
         side_memos = {}
-        # A list of grabs takes hold of one part after another (the tripod, then the drum).
-        for grab in (grabs if isinstance(grabs, list) else [grabs]):
+        # A list of grabs takes hold of one part after another (the tripod, then the drum). A
+        # member with no grab still goes on to her "flat_hands" below.
+        for grab in (grabs if isinstance(grabs, list) else [grabs] if grabs else []):
             obj = props[grab["prop"]]
             points = {}
             for side, hold in grab["hands"].items():
@@ -4696,6 +4745,8 @@ def build_transition(state):
                     if side + "_elbow" in palms and "elbow" in palms[side + "_elbow"]:
                         side_memos[side] = (active_frames[-1], dict(palms[side + "_elbow"]))
             print(f"{name}: {mname} takes hold of {grab['prop']} at {sorted((sd, h['bone'] if isinstance(h, dict) else h) for sd, h in grab['hands'].items())}, worst miss {worst:.3f} m")
+        # Her hands laid flat over a window, after any grab has set the arms, for palms pressed on
+        # a flat face rather than closed round a part.
         fh = mpart.get("flat_hands")
         if fh:
             for f in range(1, length + 1):

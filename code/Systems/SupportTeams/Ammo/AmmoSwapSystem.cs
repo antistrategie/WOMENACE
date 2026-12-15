@@ -13,9 +13,10 @@ namespace WOMENACE.Code;
 //
 // The team's weapon grants every fire skill it can load, its base fire and Switch Ammo. The bar
 // gives a weapon three buttons and skips any skill whose IsHidden is true without using one up
-// (BaseSkillBarItemSlot.SetItem), and IsHidden is asked afresh on every redraw. So one fire skill
-// shows at a time, the one chosen, and a hidden skill keeps its own uses for when it is chosen
-// again. The weapon slot holds the chosen fire, Set Up Heavy Weapon and Switch Ammo.
+// (BaseSkillBarItemSlot.SetItem), and IsHidden is asked afresh on every redraw. So only the chosen
+// ammo shows, and a hidden skill keeps its own uses for when it is chosen again. A box with
+// several modes shows them all, and they draw on one pool of uses (SyncGroup). The chosen ammo's
+// skills and the weapon's others share the slot's three buttons.
 //
 // - Uses: Skill.OnMissionStarted (0x712020) resets max and current uses from the template, and a
 //   postfix then adds each loaded box's uses to the fire skill it loads.
@@ -244,7 +245,7 @@ public sealed class AmmoSwapSystem : JiangyuSystem
                 if (skills[i]?.TryCast<Skill>()?.GetTemplate()?.GetID() == EfficientPackingId)
                     return 1;
         }
-        catch { }
+        catch (Exception ex) { Instance?.ReportOnce("extra uses per box", ex); }
         return 0;
     }
 
@@ -257,23 +258,27 @@ public sealed class AmmoSwapSystem : JiangyuSystem
             var perk = Templates.ById<Il2CppMenace.Strategy.PerkTemplate>(EfficientPackingId);
             return perk != null && leader.HasPerk(perk) ? 1 : 0;
         }
-        catch { }
+        catch (Exception ex) { Instance?.ReportOnce("extra uses per box", ex); }
         return 0;
     }
 
-    // Modes sharing a multi-skill box deduct from one uses pool, so consuming one updates every
-    // sibling mode on the actor.
     private void OnSkillAfterUse(PatchInfo info)
+        => SyncGroup((info.Instance as Il2CppObjectBase)?.TryCast<Skill>());
+
+    // Modes sharing a multi-skill box deduct from one uses pool, so consuming one updates every
+    // sibling mode on the actor. A skill that spends its use outside Skill.Use calls this itself.
+    internal static void SyncGroup(Skill skill)
     {
+        var self = Instance;
+        if (self == null || skill == null)
+            return;
         try
         {
-            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var role = RoleOf(skill?.GetTemplate());
+            var role = self.RoleOf(skill.GetTemplate());
             if (role.Kind is not (Kind.Base or Kind.Fire))
                 return;
             var actor = skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor();
-            var ammo = For(actor, role.Team);
-            var group = ammo?.GroupOf(role.Id);
+            var group = self.For(actor, role.Team)?.GroupOf(role.Id);
             if (group == null || group.Length <= 1)
                 return;
             var remaining = skill.GetUses();
@@ -288,7 +293,17 @@ public sealed class AmmoSwapSystem : JiangyuSystem
                     other.SetUses(remaining);
             }
         }
-        catch (Exception ex) { ReportOnce("shared pool sync", ex); }
+        catch (Exception ex) { self.ReportOnce("shared pool sync", ex); }
+    }
+
+    // A skill that runs its own effect in place of Skill.Use still counts as used: the actor is
+    // marked as acted, its movement overlay redraws for the spent AP, and the perks and barks that
+    // listen for skill use hear it.
+    internal static void RecordManualUse(Actor actor, Skill skill, Tile tile)
+    {
+        actor.GetSkills()?.OnSkillUsed(skill, tile);
+        actor.OnSkillUsed(skill);
+        TacticalManager.Get()?.InvokeOnSkillUse(actor, skill, tile);
     }
 
     private void OnTrySelectSkill(PatchInfo info)

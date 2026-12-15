@@ -1,0 +1,320 @@
+/* Team Falconer's two drone views, drawn as the real equipment draws them: the FPV strike as an
+   analog flight controller's on-screen display seen through goggles, the UAV feed as a gimbal
+   camera's thin white symbology. Each view lays out on a canvas 720 units tall that code scales
+   to the screen, so a size here is the same share of the screen at any resolution. */
+
+.wm-fc-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.wm-fc-canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 720px;
+    transform-origin: left top;
+}
+
+/* The game's face (Jura Bold) for everything outside the picture: the controls are the game's,
+   not the drone's. */
+.wm-fc-game {
+    -unity-font-definition: url("../fonts/Jura-Bold-SDF.asset");
+}
+
+.wm-fc-legend {
+    width: 124px;
+}
+
+.wm-fc-legend-item {
+    margin-bottom: 18px;
+}
+
+.wm-fc-legend-action {
+    font-size: 14px;
+    color: rgb(143, 143, 143);
+    padding: 0;
+    margin: 0;
+}
+
+.wm-fc-legend-keys {
+    font-size: 16px;
+    color: rgb(232, 232, 232);
+    white-space: normal;
+    padding: 0;
+    margin: 2px 0 0 0;
+}
+
+/* The legend laid along a strip: each item a word and its keys side by side. */
+.wm-fc-inline {
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+}
+
+.wm-fc-inline .wm-fc-legend-item {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 22px 0 0;
+}
+
+.wm-fc-inline .wm-fc-legend-keys {
+    margin: 0 0 0 6px;
+    white-space: nowrap;
+}
+
+/* As wide as its widest button, so a long key name stays inside its box. */
+.wm-fc-buttons {
+    width: auto;
+}
+
+/* Doubled so it outranks the runtime theme's own button rule. */
+.wm-fc-button.wm-fc-button {
+    height: 44px;
+    min-width: 124px;
+    margin: 0 0 10px 0;
+    padding: 0 12px;
+    background-color: rgb(22, 22, 22);
+    border-width: 1px;
+    border-color: rgb(61, 61, 61);
+    border-radius: 2px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.wm-fc-button.wm-fc-button:hover {
+    background-color: rgb(36, 36, 36);
+    border-color: rgb(96, 96, 96);
+}
+
+.wm-fc-inline .wm-fc-button.wm-fc-button {
+    min-width: 0;
+    margin: 0 0 0 10px;
+}
+
+.wm-fc-button-label {
+    font-size: 16px;
+    color: rgb(232, 232, 232);
+    padding: 0;
+    margin: 0 10px 0 0;
+}
+
+.wm-fc-button-key {
+    font-size: 16px;
+    color: rgb(143, 143, 143);
+    padding: 0;
+    margin: 0;
+}
+
+.wm-fc-danger .wm-fc-button-label {
+    color: rgb(255, 106, 95);
+}
+
+.wm-fc-strip {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 60px;
+    padding: 0 24px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* FPV. The picture is the goggles' 4:3, 960 by 720, with black either side. */
+.wm-fpv-feed {
+    position: absolute;
+    top: 0;
+    width: 960px;
+    height: 720px;
+    overflow: hidden;
+}
+
+.wm-fpv-bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background-color: rgb(0, 0, 0);
+    align-items: center;
+    justify-content: center;
+}
+
+.wm-fpv-bar-left {
+    left: 0;
+}
+
+.wm-fpv-bar-right {
+    right: 0;
+    justify-content: flex-end;
+    padding-bottom: 18px;
+}
+
+.wm-fpv-strip {
+    background-color: rgba(0, 0, 0, 0.85);
+}
+
+/* Betaflight's character grid on a 4:3 goggle picture is 30 by 16 cells, 32 by 45 here. */
+.wm-osd-row {
+    position: absolute;
+    height: 34px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.wm-osd-l {
+    left: 32px;
+}
+
+.wm-osd-r {
+    right: 32px;
+}
+
+.wm-osd-c {
+    left: 0;
+    right: 0;
+    justify-content: center;
+}
+
+.wm-osd-r1 { top: 45px; }
+.wm-osd-r2 { top: 90px; }
+.wm-osd-r11 { top: 495px; }
+.wm-osd-r13 { top: 585px; }
+.wm-osd-r14 { top: 630px; }
+
+.wm-osd-text {
+    -unity-font-definition: url("../fonts/PixelifySans-SemiBold-SDF.asset");
+    font-size: 34px;
+    color: rgb(255, 255, 255);
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: rgb(0, 0, 0);
+    white-space: nowrap;
+    padding: 0;
+    margin: 0;
+}
+
+.wm-osd-icon {
+    width: 24px;
+    height: 34px;
+    margin-right: 4px;
+}
+
+/* A white stroke in a black edge, as the display's line glyphs are. */
+.wm-osd-bar {
+    position: absolute;
+    width: 26px;
+    height: 8px;
+    background-color: rgb(255, 255, 255);
+    border-width: 2px;
+    border-color: rgb(0, 0, 0);
+}
+
+.wm-osd-tick {
+    width: 14px;
+}
+
+.wm-osd-tick-wide {
+    width: 22px;
+}
+
+.wm-osd-ahi {
+    width: 22px;
+}
+
+/* The goggles' own text, which stays when the drone's picture and display are gone. */
+.wm-goggle-text {
+    position: absolute;
+    top: 22px;
+    font-size: 22px;
+    color: rgb(255, 255, 255);
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(0, 0, 0);
+    padding: 0;
+    margin: 0;
+}
+
+.wm-goggle-rec {
+    position: absolute;
+    top: 24px;
+    right: 28px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.wm-goggle-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background-color: rgb(255, 59, 48);
+    margin-right: 8px;
+}
+
+/* UAV. */
+.wm-uav-text {
+    position: absolute;
+    -unity-font-definition: url("../fonts/Jura-Bold-SDF.asset");
+    font-size: 15px;
+    color: rgb(255, 255, 255);
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgba(0, 0, 0, 0.8);
+    white-space: nowrap;
+    padding: 0;
+    margin: 0;
+}
+
+.wm-uav-small {
+    font-size: 13px;
+}
+
+.wm-uav-right {
+    -unity-text-align: upper-right;
+}
+
+.wm-uav-centre {
+    -unity-text-align: upper-center;
+}
+
+.wm-uav-line {
+    position: absolute;
+    background-color: rgb(255, 255, 255);
+}
+
+.wm-uav-anchor {
+    position: absolute;
+    width: 0;
+    height: 0;
+}
+
+.wm-uav-caret {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    background-color: rgb(255, 255, 255);
+    rotate: 45deg;
+}
+
+.wm-uav-rec {
+    position: absolute;
+    top: 22px;
+    right: 24px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.wm-uav-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 5px;
+    background-color: rgb(255, 59, 48);
+    margin-right: 8px;
+}
+
+.wm-uav-strip {
+    background-color: rgb(11, 11, 11);
+    border-top-width: 1px;
+    border-top-color: rgb(38, 38, 38);
+}

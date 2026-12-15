@@ -19,10 +19,6 @@ public sealed partial class StrategyDiorama
 
     private static float OrbitSmoothing() => 1f - MathF.Exp(-OrbitSettle * Time.unscaledDeltaTime);
 
-    // A wheel's turn in notches. The input system reports a notch as 120 on Windows and as 1
-    // elsewhere (and through some layers between), so a small figure is already in notches.
-    internal static float WheelNotches(float raw) => Mathf.Abs(raw) >= 20f ? raw / 120f : raw;
-
     // Whether a screen point lies over a drawn UI panel (anything with a background, or a scroll
     // view) rather than over the empty, see-through part of the screen.
     private static bool PointerOverUi(Vector2 screen)

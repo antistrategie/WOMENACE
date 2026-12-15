@@ -5,7 +5,7 @@ using UnityEngine.TextCore.Text;
 namespace WOMENACE.Code;
 
 // Reads every loaded font asset's tables on the main thread: at boot, on each scene load, and when a
-// UXML that brings the mod's own font is loaded, until that font has been read.
+// UXML that brings one of the mod's own fonts is loaded.
 //
 // UI Toolkit builds text meshes on job threads, and a font asset builds its lookup dictionaries the
 // first time one of them asks. When several labels in the first frame share a font no one has read
@@ -19,8 +19,6 @@ public sealed class FontWarmupSystem : JiangyuSystem
 {
     private readonly HashSet<IntPtr> _read = new();
     private static FontWarmupSystem _instance;
-    private const string ModFont = "Jura-Bold-SDF";
-    private bool _modFontRead;
 
     public override void OnInit()
     {
@@ -28,13 +26,9 @@ public sealed class FontWarmupSystem : JiangyuSystem
         Warm();
     }
 
-    // The mod's own UI font comes in with the UXML that names it, after boot: what loads a UXML
-    // reads its fonts here, before any label draws with them.
-    internal static void WarmLoaded()
-    {
-        if (_instance is { _modFontRead: false })
-            _instance.Warm();
-    }
+    // The mod's own UI fonts come in with the UXML that names them, after boot: what loads a UXML
+    // reads its fonts here, before any label draws with them. A font read once is not read again.
+    internal static void WarmLoaded() => _instance?.Warm();
 
     public override void OnSceneLoaded(int buildIndex, string sceneName) => Warm();
 
@@ -45,8 +39,7 @@ public sealed class FontWarmupSystem : JiangyuSystem
         {
             if (font == null || !_read.Add(font.Pointer))
                 continue;
-            // Looked for once: a font that fails to read fails the same way every time.
-            _modFontRead |= font.name == ModFont;
+            // Tried once: a font that fails to read fails the same way every time.
             try
             {
                 font.ReadFontAssetDefinition();

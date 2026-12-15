@@ -156,7 +156,7 @@ public sealed partial class StrategyDiorama
                 _prep.YawTarget += delta.x * OrbitDegreesPerPixel;
                 _prep.PitchTarget = Mathf.Clamp(_prep.PitchTarget - delta.y * OrbitDegreesPerPixel, PrepOrbitPitchMin, PrepOrbitPitchMax);
             }
-            var scroll = WheelNotches(mouse.scroll.ReadValue().y);
+            var scroll = MouseWheel.Notches(mouse.scroll.ReadValue().y);
             if (Mathf.Abs(scroll) > 0.01f && PointerOverPrepMap())
                 _prep.DistanceTarget = Mathf.Clamp(_prep.DistanceTarget * OrbitZoom(scroll), PrepOrbitDistanceMin, PrepDistanceMax);
         }

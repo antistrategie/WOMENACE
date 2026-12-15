@@ -93,6 +93,8 @@ def sprites(team, work, args):
         cmd += ["--back-head-top", str(s["back_head_top"])]
     if "back_offset_x" in s:
         cmd += ["--back-offset-x", str(s["back_offset_x"])]
+    if "bark_head" in s:
+        cmd += ["--bark-head", s["bark_head"]]
     if s.get("items"):
         cmd += ["--item", *[f"{n}={art_png(work, a)}" for n, a in s["items"].items()]]
     run(cmd)

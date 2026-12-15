@@ -5,8 +5,10 @@ using UnityEngine;
 namespace WOMENACE.Editor
 {
     // Materials for meshes ripped from the GFL2 client, which ship a texture set per material:
-    // <set>_d albedo, _n tangent normal, _rmo (rough, metal, occlusion in the game's packing),
-    // and _spc on hair. The callers create the assets, since each bake names and places its own.
+    // <set>_d albedo (_da where it carries alpha), _n tangent normal, _rmo (rough, metal,
+    // occlusion in the game's packing), and _spc on hair. Scene props ship _smo in place of
+    // _rmo, smoothness where the rmo has roughness. The callers create the assets, since each
+    // bake names and places its own.
     public static class Gfl2Materials
     {
         public const string SharedRamps = "Assets/Authored/shared/ramps";
@@ -22,8 +24,11 @@ namespace WOMENACE.Editor
 
         // A texture set on the Doll shaders as shipped. The rmo is data in the game's own packing,
         // which the shader reads directly, so no HDRP repack or matte mask is involved, and the
-        // Doll shaders sample no decal buffer, so they need no decal opt-out. faceSdf is set on a
-        // face material only: the sweep's lookup coordinates exist on the face mesh alone.
+        // Doll shaders sample no decal buffer, so they need no decal opt-out. An _smo stands in
+        // for a missing rmo with _MaskRoughnessInverted set, so the shader reads its first channel
+        // as smoothness. faceSdf is set on a face material only: the sweep's lookup coordinates
+        // exist on the face mesh alone. preferAlpha takes the _da albedo over the _d where a set
+        // has both, for a see-through material.
         public static Material Doll(string shaderName, string name, string texDir, string texBase, string rampPath, string faceSdf = null, bool preferAlpha = false)
         {
             var mat = new Material(FindShader(shaderName)) { name = name };

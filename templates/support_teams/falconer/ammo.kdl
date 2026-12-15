@@ -210,9 +210,15 @@ clone "SkillTemplate" from="offmap.smoke_curtain" id="active.falconer_mine_dispe
         set "m_DefaultTranslation" """
             Pick a start tile and a direction tile to dispatch a coaxial mine-laying drone straight across a 5×3 tile corridor, seeding 5 anti-personnel mines along the approach.
 
-            <style="Highlight">• Anti-Personnel Mine: 30 Damage, 35 Armour Penetration, 30 Armour Damage, 60% of elements (+1), 20 Suppression</style>
+            <style="Highlight">• Anti-Personnel Mine: $1 Damage, $2 Armour Penetration, $3 Armour Damage, $4% of elements (+$5), $6 Suppression</style>
             """
         clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].Damage"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ArmorPenetration"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].DamageToArmorDurability"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ElementsHitPercentage" format="percent"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ElementsHit"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].Suppression"
     }
     set "ShortDescription" {
         set "m_DefaultTranslation" "Pick start & direction to seed 5 AP mines across a 5×3 corridor."
@@ -341,9 +347,12 @@ clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.falconer_swar
         set "m_DefaultTranslation" """
             Release 3 autonomous coaxial mini-drones from the swarm crate onto the target zone. Each drone carries a P99A3 pistol module and Disruptive Fire, moving 1–2 tiles per turn to seek and harass hostiles until destroyed.
 
-            <style="Highlight">• Spawns 3 Allied AI Mini-Drones (70 AP, 25 HP, Concealment 4, 1 attack/round)</style>
+            <style="Highlight">• Spawns 3 Allied AI Mini-Drones ($1 AP, $2 HP, Concealment $3, 1 attack/round)</style>
             """
         clear "m_Placeholders"
+        append "m_Placeholders" bind="EntityTemplate" "player_falconer_swarm_drone" path="Properties.ActionPoints"
+        append "m_Placeholders" bind="EntityTemplate" "player_falconer_swarm_drone" path="Properties.HitpointsPerElement"
+        append "m_Placeholders" bind="EntityTemplate" "player_falconer_swarm_drone" path="Properties.Concealment"
     }
     set "ShortDescription" {
         set "m_DefaultTranslation" "Deploy 3 autonomous harassing mini-drones."

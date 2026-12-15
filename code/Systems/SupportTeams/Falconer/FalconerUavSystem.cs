@@ -95,6 +95,11 @@ public sealed class FalconerUavSystem : JiangyuSystem
     private const float HudLiftMax = 7.5f;
     private const float BeaconMarkerHeight = 6.8f;
 
+    // Unity's Euler(45, 0, 45), which stands the pip's cube on a corner.
+    private static readonly System.Numerics.Quaternion PipTilt =
+        System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitX, MathF.PI / 4f)
+        * System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitZ, MathF.PI / 4f);
+
     internal static FalconerUavSystem Instance { get; private set; }
 
     private sealed class UavState
@@ -107,16 +112,24 @@ public sealed class FalconerUavSystem : JiangyuSystem
         public GameObject BeaconRoot;
         public Transform Tether;
         public Transform Pip;
+        public float PipAngle;
         public Material BeaconMaterial;
     }
 
     private readonly Dictionary<IntPtr, UavState> _uavs = new();
     private HarmonyPatcher _harmony;
-    private IntPtr _prefabAppliedFor;
     private EntityTemplate _uavTemplate;
     private int _maxMarks = 1;
     private int _marksLeft = 1;
-    private bool _pendingSpawnRefresh;
+    private float _spawnRefreshUntil = -1f;
+    private IntPtr _moveSkill;
+    private IntPtr _highAltSkill;
+    private IntPtr _cameraSkill;
+    private readonly HashSet<string> _reported = new();
+
+    // The deployed drone's actor appears a moment after the skill resolves, and the bar redraws
+    // once it does. The wait for it gives up after this long.
+    private const float SpawnRefreshSeconds = 3f;
 
     private static bool _driverRegistered;
     private GameObject _driver;
@@ -130,16 +143,45 @@ public sealed class FalconerUavSystem : JiangyuSystem
                 ?? throw new MissingMethodException(typeof(Skill).FullName, nameof(Skill.IsHidden)),
             postfix: new HarmonyMethod(typeof(FalconerUavSystem), nameof(OnSkillIsHidden)));
         Context.Patches.Postfix("Il2CppMenace.UI.Tactical.UnitHUD", "GetWorldPos", 0, OnUnitHudWorldPos);
-        Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "OnMissionStarted", 0, OnSkillMissionStarted);
         Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "IsUsable", 0, OnSkillIsUsable);
         Context.Patches.Prefix("Il2CppMenace.States.TacticalState", "TrySelectSkill", OnTrySelectSkill);
-        Context.Patches.Postfix("Il2CppMenace.Tactical.Entity", "Die", OnEntityDied);
+        Context.Patches.Postfix("Il2CppMenace.Tactical.TacticalManager", "InvokeOnDeath", OnEntityDied);
     }
 
     public override void OnTemplatesApplied()
     {
-        _prefabAppliedFor = IntPtr.Zero;
         _uavTemplate = null;
+        _moveSkill = _highAltSkill = _cameraSkill = IntPtr.Zero;
+    }
+
+    private void ReportOnce(string what, Exception ex)
+    {
+        if (_reported.Add(what))
+            Context.Log.Warn($"falconer uav: {what} failed: {ex.GetType().Name}: {ex.Message}");
+    }
+
+    internal static void Report(string what, Exception ex) => Instance?.ReportOnce(what, ex);
+
+    // IsHidden and IsUsable run for every skill on every bar redraw, so the drone skills are
+    // recognised by template pointer and no ID string is marshalled.
+    private enum DroneSkill { None, Move, HighAltitude, Camera }
+
+    private DroneSkill KindOf(Skill skill)
+    {
+        if (_cameraSkill == IntPtr.Zero)
+        {
+            _moveSkill = Templates.ById<SkillTemplate>(MoveSkillId)?.Pointer ?? IntPtr.Zero;
+            _highAltSkill = Templates.ById<SkillTemplate>(HighAltSkillId)?.Pointer ?? IntPtr.Zero;
+            _cameraSkill = Templates.ById<SkillTemplate>(CameraSkillId)?.Pointer ?? IntPtr.Zero;
+        }
+        var template = skill?.GetTemplate();
+        if (template == null)
+            return DroneSkill.None;
+        var ptr = template.Pointer;
+        return ptr == _cameraSkill ? DroneSkill.Camera
+            : ptr == _highAltSkill ? DroneSkill.HighAltitude
+            : ptr == _moveSkill ? DroneSkill.Move
+            : DroneSkill.None;
     }
 
     public override void OnSceneLoaded(int buildIndex, string sceneName) => ClearAll();
@@ -147,7 +189,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
     public override void OnUnload()
     {
         try { _harmony?.UnpatchSelf(); }
-        catch { }
+        catch (Exception ex) { Report("on unload", ex); }
         _harmony = null;
         ClearAll();
         if (_driver != null)
@@ -164,7 +206,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
         foreach (var state in _uavs.Values)
             DestroyBeacon(state);
         _uavs.Clear();
-        _pendingSpawnRefresh = false;
+        _spawnRefreshUntil = -1f;
         _marksLeft = _maxMarks;
     }
 
@@ -191,7 +233,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
     {
         if (Instance == null)
             return;
-        Instance._pendingSpawnRefresh = true;
+        Instance._spawnRefreshUntil = Time.unscaledTime + SpawnRefreshSeconds;
         Instance.EnsureDriver();
     }
 
@@ -212,7 +254,11 @@ public sealed class FalconerUavSystem : JiangyuSystem
         return true;
     }
 
-    internal static void EnsurePrefab(SkillTemplate deploy) => Instance?.ApplyLaunchPrefab(deploy);
+    internal static void EnsurePrefab(SkillTemplate deploy)
+    {
+        if (Instance != null)
+            SummonLaunch.Apply(deploy, VehicleModels.FalconerUav, Instance.Context);
+    }
 
     internal static bool IsAloft(Actor actor)
         => actor != null && Instance != null && Instance._uavs.TryGetValue(actor.Pointer, out var state) && state.Aloft;
@@ -248,27 +294,6 @@ public sealed class FalconerUavSystem : JiangyuSystem
             ? state.CurrentHeight
             : AloftHeight;
 
-    private void ApplyLaunchPrefab(SkillTemplate deploy)
-    {
-        if (deploy == null || deploy.Pointer == _prefabAppliedFor)
-            return;
-        _prefabAppliedFor = deploy.Pointer;
-        var projectile = deploy.ProjectileData;
-        var falcon = Templates.ById<SkillTemplate>(FalconDeployId, message => Context.Log.Warn($"falconer uav: {message}"));
-        if (projectile != null && falcon?.ProjectileData?.Pointer == projectile.Pointer)
-        {
-            Context.Log.Warn($"falconer uav: projectile shared with '{FalconDeployId}', kept default skybot");
-            return;
-        }
-        var model = Context.Assets.Load<GameObject>(VehicleModels.AssetFor(VehicleModels.FalconerUav));
-        if (projectile == null || model == null)
-        {
-            Context.Log.Warn($"falconer uav: launch prefab not set (projectile={projectile != null}, model={model != null})");
-            return;
-        }
-        projectile.Prefab = model;
-    }
-
     private static void OnSkillIsHidden(Skill __instance, ref bool __result)
     {
         var self = Instance;
@@ -276,13 +301,13 @@ public sealed class FalconerUavSystem : JiangyuSystem
             return;
         try
         {
-            var id = __instance.GetTemplate()?.GetID();
-            if (id == HighAltSkillId)
+            var kind = self.KindOf(__instance);
+            if (kind == DroneSkill.HighAltitude)
                 __result = self.FindLiveUav() == null;
-            else if (id == CameraSkillId)
+            else if (kind == DroneSkill.Camera)
                 __result = FindAloftUav() == null;
         }
-        catch { }
+        catch (Exception ex) { Report("on skill is hidden", ex); }
     }
 
     private void OnUnitHudWorldPos(PatchInfo info)
@@ -301,19 +326,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
             pos.y += MathF.Min(HudLiftMax, lift * 0.14f);
             info.Result = pos;
         }
-        catch { }
-    }
-
-    private void OnSkillMissionStarted(PatchInfo info)
-    {
-        try
-        {
-            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var id = skill?.GetTemplate()?.GetID();
-            if (id == DeploySkillId)
-                ApplyLaunchPrefab(skill.GetTemplate()?.TryCast<SkillTemplate>());
-        }
-        catch { }
+        catch (Exception ex) { Report("on unit hud world pos", ex); }
     }
 
     private void OnSkillIsUsable(PatchInfo info)
@@ -322,22 +335,13 @@ public sealed class FalconerUavSystem : JiangyuSystem
         {
             if (info.Result is not true)
                 return;
-            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var id = skill?.GetTemplate()?.GetID();
-            if (id == MoveSkillId && FindAloftUav() != null)
-            {
-                info.Result = false;
-                return;
-            }
-            if (id == HighAltSkillId && FindLiveUav() == null)
-            {
-                info.Result = false;
-                return;
-            }
-            if (id == CameraSkillId && FindAloftUav() == null)
+            var kind = KindOf((info.Instance as Il2CppObjectBase)?.TryCast<Skill>());
+            if (kind == DroneSkill.Move && FindAloftUav() != null
+                || kind == DroneSkill.HighAltitude && FindLiveUav() == null
+                || kind == DroneSkill.Camera && FindAloftUav() == null)
                 info.Result = false;
         }
-        catch { }
+        catch (Exception ex) { Report("on skill is usable", ex); }
     }
 
     private void OnTrySelectSkill(PatchInfo info)
@@ -376,21 +380,24 @@ public sealed class FalconerUavSystem : JiangyuSystem
                 var uav = FindAloftUav();
                 if (uav == null)
                     return;
-                if (!FalconerCameraFeedSystem.IsActive)
+                if (FalconerCameraFeedSystem.IsActive)
                 {
-                    if (!skill.IsUsable())
-                        return;
-                    var owner = skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor();
-                    var apCost = skill.GetActionPointCost();
-                    if (apCost > 0)
-                    {
-                        if (owner == null || owner.GetActionPoints() < apCost)
-                            return;
-                        owner.SetActionPoints(Math.Max(0, owner.GetActionPoints() - apCost), false);
-                        AmmoSwapSystem.Bar()?.UpdateSkills();
-                    }
+                    FalconerCameraFeedSystem.ToggleFor(uav);
+                    return;
                 }
-                FalconerCameraFeedSystem.ToggleFor(uav);
+                if (!skill.IsUsable())
+                    return;
+                var owner = skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor();
+                var apCost = skill.GetActionPointCost();
+                if (apCost > 0 && (owner == null || owner.GetActionPoints() < apCost))
+                    return;
+                if (!FalconerCameraFeedSystem.ToggleFor(uav))
+                    return;
+                if (apCost > 0)
+                {
+                    owner.SetActionPoints(Math.Max(0, owner.GetActionPoints() - apCost), false);
+                    AmmoSwapSystem.Bar()?.UpdateSkills();
+                }
             }
         }
         catch (Exception ex)
@@ -478,7 +485,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
             var pipGo = MakeBeaconPrimitive(PrimitiveType.Cube, "AloftPip", root.transform, mat);
             pipGo.transform.localPosition = new Vector3(0f, BeaconMarkerHeight, 0f);
             pipGo.transform.localScale = new Vector3(0.34f, 0.34f, 0.34f);
-            pipGo.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
+            pipGo.transform.localRotation = new Quaternion(PipTilt.X, PipTilt.Y, PipTilt.Z, PipTilt.W);
 
             state.BeaconRoot = root;
             state.Tether = tetherGo.transform;
@@ -540,7 +547,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
     {
         try
         {
-            var actor = (info.Instance as Il2CppObjectBase)?.TryCast<Actor>();
+            var actor = Arg<Actor>(info, 0);
             if (actor == null)
                 return;
             if (_uavs.TryGetValue(actor.Pointer, out var state))
@@ -556,14 +563,14 @@ public sealed class FalconerUavSystem : JiangyuSystem
                 AmmoSwapSystem.Bar()?.UpdateSkills();
             }
         }
-        catch { }
+        catch (Exception ex) { Report("on entity died", ex); }
     }
 
     internal void Tick()
     {
-        if (_pendingSpawnRefresh && FindLiveUav() != null)
+        if (_spawnRefreshUntil >= 0f && (FindLiveUav() != null || Time.unscaledTime > _spawnRefreshUntil))
         {
-            _pendingSpawnRefresh = false;
+            _spawnRefreshUntil = -1f;
             AmmoSwapSystem.Bar()?.UpdateSkills();
         }
 
@@ -597,7 +604,13 @@ public sealed class FalconerUavSystem : JiangyuSystem
                     state.Tether.localScale = new Vector3(0.055f, halfH, 0.055f);
                 }
                 if (state.Pip != null)
-                    state.Pip.Rotate(Vector3.up, 70f * dt, Space.World);
+                {
+                    // The diamond spins about world up, its turn composed in System.Numerics so no
+                    // Unity maths runs per frame.
+                    state.PipAngle = (state.PipAngle + 70f * dt) % 360f;
+                    var q = System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, state.PipAngle * (MathF.PI / 180f)) * PipTilt;
+                    state.Pip.rotation = new Quaternion(q.X, q.Y, q.Z, q.W);
+                }
                 if (!state.Aloft && state.CurrentHeight <= HoverHeight + 0.15f)
                     DestroyBeacon(state);
             }
@@ -637,6 +650,6 @@ public sealed class FalconerUavDriver : MonoBehaviour
     public void Update()
     {
         try { FalconerUavSystem.Instance?.Tick(); }
-        catch { }
+        catch (Exception ex) { FalconerUavSystem.Report("frame", ex); }
     }
 }

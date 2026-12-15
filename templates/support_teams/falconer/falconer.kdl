@@ -17,11 +17,8 @@ clone "SpeakerTemplate" from="sy" id="wmgfl_falconer_speaker" {
     set "Description" {
         set "m_DefaultTranslation" """
             Name: Team Falconer
-
-            Proficiency: Tactical Drone Reconnaissance Team
-
-            Members: Maggie (leader), Corva (drone operator), Gleda (systems operator)
-
+            Proficiency: Battlefield Support Drone Team
+            Members: Maggie (leader), Corva (spotter), Gleda (operator)
             Affiliation(s): Doll Community
             """
     }
@@ -44,7 +41,7 @@ clone "ArmorTemplate" from="armor.player_fatigues" id="armor.falconer_default" {
         set "m_DefaultTranslation" "Field Kit"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Lightweight comms harnesses and battery packs tailored for portable drone operations."
+        set "m_DefaultTranslation" "The crew's own field gear, with glow sticks packed beside the batteries for Sharkry and Vepley's next concert."
     }
     append "OnlyEquipableBy" "wmgfl_team_falconer"
     set "BlackMarketMaxQuantity" 0
@@ -54,13 +51,13 @@ clone "ArmorTemplate" from="armor.player_fatigues" id="armor.falconer_default" {
 
 clone "WeaponTemplate" from="specialweapon.tripod_auto_grenade_launcher" id="weapon.wmgfl_falconer" {
     set "Title" {
-        set "m_DefaultTranslation" "Falconer GCS"
+        set "m_DefaultTranslation" "Battlefield Support Drone"
     }
     set "ShortName" {
-        set "m_DefaultTranslation" "Drone GCS"
+        set "m_DefaultTranslation" "Support Drone"
     }
     set "Description" {
-        set "m_DefaultTranslation" "A ruggedised field ground control station paired with encrypted flight links and modular strike airframes. Fires from Deployed stance without needing heavy-weapon setup."
+        set "m_DefaultTranslation" "Produced with Zoe's technical assistance from parts developed in Mokosh. When Port Mica called for aid, the Commander personally selected this powerful three-Doll support squad to back Zoe up, and asked Zoe for special drones that make full use of Connexion's advantages. This further improved Team Falconer's power, and Zoe enjoyed having new friends around who looked to be around her age and who were full of energy."
     }
     set "SlotType" enum="ItemSlot" "InfantryWeapon"
     set "Model" #null
@@ -100,8 +97,9 @@ clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="act
         set "m_DefaultTranslation" "Direct Strike"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Launch a precision FPV dive strike drone from deployed cover. Strikes up to 3 elements from top-attack angles, ignoring cover with high armour penetration."
+        set "m_DefaultTranslation" "Launch a precision FPV dive strike drone from deployed cover. Strikes up to $1 elements from top-attack angles, ignoring cover with high armour penetration."
         clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "active.falconer_direct_strike" path="EventHandlers[0].ElementsHit"
     }
     set "Icon" asset="weapon/falconer/SkillIcon"
     set "IconDisabled" asset="weapon/falconer/SkillIconDisabled"
@@ -224,7 +222,7 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.falconer" {
         set "m_DefaultTranslation" "Doll Community"
     }
     set "Description" {
-        set "m_DefaultTranslation" "A tactical drone unit tasked with battlefield observation and precision payload delivery. Its members are the leader and security riflewoman Maggie, UAV operator Corva and ground control station operator Gleda. Working closely from deployed cover, the trio coordinate recon flights and FPV strikes across the sector."
+        set "m_DefaultTranslation" "A trio of Vepley fangirls within the Doll Community. Their members are the leader Maggie, the spotter Corva and the operator Gleda. Their weapon of choice is standard drones. As a powerful battlefield support echelon, they have superior drone control skills compared to regular Dolls. Due to their experiences in the Doll Community, Team Falconer is obsessed with idol culture and they have lively and energetic personalities. This makes them more nimble on the battlefield and allows them to deploy armed support in a timely manner."
     }
 
     clear "Items"
@@ -253,7 +251,7 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.falconer" 
         set "m_DefaultTranslation" "Armed Echelon"
     }
     set "UnitDescription" {
-        set "m_DefaultTranslation" "A tactical drone unit tasked with battlefield observation and precision payload delivery. Its members are the leader and security riflewoman Maggie, UAV operator Corva and ground control station operator Gleda. Working closely from deployed cover, the trio coordinate recon flights and FPV strikes across the sector."
+        set "m_DefaultTranslation" "A trio of Vepley fangirls within the Doll Community. Their members are the leader Maggie, the spotter Corva and the operator Gleda. Their weapon of choice is standard drones. As a powerful battlefield support echelon, they have superior drone control skills compared to regular Dolls. Due to their experiences in the Doll Community, Team Falconer is obsessed with idol culture and they have lively and energetic personalities. This makes them more nimble on the battlefield and allows them to deploy armed support in a timely manner."
     }
 
     set "InitialAttributes" index=0 63

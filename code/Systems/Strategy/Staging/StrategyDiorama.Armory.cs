@@ -621,7 +621,7 @@ public sealed partial class StrategyDiorama
             delta = mouse.delta.ReadValue();
             held = mouse.middleButton.isPressed;
             pressed = mouse.middleButton.wasPressedThisFrame;
-            scroll = WheelNotches(mouse.scroll.ReadValue().y);
+            scroll = MouseWheel.Notches(mouse.scroll.ReadValue().y);
         }
         else
         {

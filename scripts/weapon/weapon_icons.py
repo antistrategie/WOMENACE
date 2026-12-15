@@ -16,6 +16,12 @@ an Armed Echelon's team under scripts/support_team/teams/. The icons are written
 assets/sprites/weapon/<name>/. A team's weapon is a heavy weapon, too long for the frame at the
 common scale, and is fitted to the frame by its length: a mount taller than the frame runs off its
 foot, as the game draws its tripod weapons, and its catalogue icon shows a wider stretch of it.
+
+A team's team.json `weapon_render` can change that. `foot_off` false fits the whole weapon in the
+frame, for one that has no mount to run off. `square_span_m` sets the catalogue icon's span in
+metres, or "fit" for a square round the whole silhouette, `square_center` centres the square on
+the silhouette rather than on its busiest stretch (as "fit" always does), and `square_turn` turns
+it by that many degrees in place of the rifle's muzzle-up turn.
 """
 
 import argparse

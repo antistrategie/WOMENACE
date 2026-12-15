@@ -25,7 +25,8 @@ namespace WOMENACE.Editor
     // Deployed, a team either holds one Kneel take, cross-faded in and out, or goes along a line of
     // still states joined by bridges ("line" in bake.json): Fabric carries its mortar, puts it down
     // (Deploy, IdleDeployed) and mans it (Man, SetUp). A bridge is a states.json state "between"
-    // two of the line's, and played backwards (Un<bridge>) it is the way back.
+    // two of the line's, and played backwards (Un<bridge>) it is the way back. A one-shot state
+    // ("triggers" in bake.json) plays from a still state on a trigger of its own and returns to it.
     //
     //   Unity -batchmode -nographics -quit -projectPath unity \
     //     -executeMethod WOMENACE.Editor.BuildSupportTeam.Build -team limonad
@@ -95,13 +96,16 @@ namespace WOMENACE.Editor
             public float fire_blend = 0.15f;
             // Optional secondary rifle layer for a team that has one member carrying a rifle.
             public RifleSpec rifle;
-            // Optional one-shot trigger states branching from and returning to a line stance.
+            // One-shot states, each played from a still state on its own trigger and back to it.
             public TriggerSpec[] triggers;
         }
 
         [Serializable]
         private class TriggerSpec
         {
+            // The states.json state played, the trigger parameter that plays it (added to the
+            // controller when it has none of that name), and the controller state it leaves
+            // and returns to.
             public string state;
             public string param;
             public string from = "IdleDeployed";
@@ -456,7 +460,8 @@ namespace WOMENACE.Editor
                 foreach (var trig in team.Spec.triggers)
                 {
                     var srcName = string.IsNullOrEmpty(trig.from) ? "IdleDeployed" : trig.from;
-                    var src = sm.states.FirstOrDefault(cs => cs.state.name == srcName).state ?? idleS;
+                    var src = sm.states.FirstOrDefault(cs => cs.state.name == srcName).state;
+                    if (src == null) { Debug.LogError(team.Log($"trigger {trig.state} starts from {srcName}, which the controller has no state for")); return null; }
                     if (!ac.parameters.Any(p => p.name == trig.param))
                         ac.AddParameter(trig.param, AnimatorControllerParameterType.Trigger);
                     var dst = sm.AddState(trig.state);
@@ -883,9 +888,11 @@ namespace WOMENACE.Editor
             }
         }
 
-        // GFL2 names a crew material c_<member>_slg_<part>. The eye layers' parts (eyenew,
-        // eyenewadd, eyenewmul) and the lash, face, fringe and hair parts share texture sets the
-        // rip ships under other names.
+        // GFL2 names a crew material c_<member>_slg_<part>, with "uber" or "_uber" after it, or
+        // "ubertrans" on a see-through part (a visor). The eye layers' parts (eyenew, eyenewadd,
+        // eyenewmul) and the lash, face, fringe and hair parts share texture sets the rip ships
+        // under other names. Any other see-through part's set carries "__trans", which builds it
+        // on the transparent shader from the same textures.
         private static string TextureSet(Team team, Regex crew, string material)
         {
             var prop = team.Spec.prop_texture_sets?.FirstOrDefault(p => material.StartsWith(p, StringComparison.Ordinal));
@@ -905,7 +912,9 @@ namespace WOMENACE.Editor
             };
         }
 
-        // The eye layers take the Doll eye shaders and everything else the Doll toon shader.
+        // The eye layers take the Doll eye shaders, a "__trans" set the transparent Doll toon
+        // shader with the albedo that carries alpha (_da) first, and everything else the Doll
+        // toon shader.
         private static Material BuildMaterial(Team team, string set)
         {
             var texDir = $"{team.SrcDir}/textures";

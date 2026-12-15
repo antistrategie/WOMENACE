@@ -1,0 +1,71 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="falconer.uss" />
+    <ui:VisualElement name="wm-uav" class="wm-fc-fill" picking-mode="Ignore">
+        <ui:VisualElement name="wm-uav-catcher" class="wm-fc-fill" picking-mode="Position" />
+        <ui:VisualElement name="wm-uav-canvas" class="wm-fc-canvas" picking-mode="Ignore">
+            <ui:VisualElement name="wm-uav-marks" class="wm-fc-fill" picking-mode="Ignore" />
+            <ui:VisualElement name="wm-uav-reticle" class="wm-uav-anchor" style="left: 50%; top: 360px;" picking-mode="Ignore">
+                <ui:VisualElement class="wm-uav-line" style="left: -1px; top: -70px; width: 2px; height: 54px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-uav-line" style="left: -1px; top: 16px; width: 2px; height: 54px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-uav-line" style="left: -70px; top: -1px; width: 54px; height: 2px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-uav-line" style="left: 16px; top: -1px; width: 54px; height: 2px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-uav-line" style="left: -1px; top: -1px; width: 2px; height: 2px;" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="wm-uav-tape" class="wm-uav-anchor" style="left: 50%; top: 0;" picking-mode="Ignore">
+                <ui:VisualElement class="wm-uav-line" style="left: -179px; top: 51px; width: 358px; height: 2px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-uav-caret" style="left: -4px; top: 62px;" picking-mode="Ignore" />
+                <ui:Label name="wm-uav-heading" class="wm-uav-text wm-uav-centre" style="left: -40px; top: 74px; width: 80px;" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="wm-uav-elevation" class="wm-uav-anchor" style="right: 42px; top: 170px;" picking-mode="Ignore">
+                <ui:VisualElement class="wm-uav-line" style="left: -1px; top: 0; width: 2px; height: 380px;" picking-mode="Ignore" />
+                <ui:Label text="0" class="wm-uav-text wm-uav-small wm-uav-right" style="left: -62px; top: -9px; width: 44px;" picking-mode="Ignore" />
+                <ui:Label text="-30" class="wm-uav-text wm-uav-small wm-uav-right" style="left: -62px; top: 118px; width: 44px;" picking-mode="Ignore" />
+                <ui:Label text="-60" class="wm-uav-text wm-uav-small wm-uav-right" style="left: -62px; top: 244px; width: 44px;" picking-mode="Ignore" />
+                <ui:Label text="-90" class="wm-uav-text wm-uav-small wm-uav-right" style="left: -62px; top: 371px; width: 44px;" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-uav-elevation-caret" class="wm-uav-caret" style="left: -15px;" picking-mode="Ignore" />
+                <ui:Label name="wm-uav-elevation-value" class="wm-uav-text wm-uav-small wm-uav-right" style="left: -70px; width: 44px;" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="wm-uav-optics" class="wm-uav-text" style="left: 24px; top: 20px;" picking-mode="Ignore" />
+            <ui:VisualElement class="wm-uav-rec" picking-mode="Ignore">
+                <ui:VisualElement class="wm-uav-dot" picking-mode="Ignore" />
+                <ui:Label name="wm-uav-rec" class="wm-uav-text" style="position: relative;" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="wm-uav-own" class="wm-uav-text" style="left: 24px; bottom: 78px;" picking-mode="Ignore" />
+            <ui:Label name="wm-uav-target" class="wm-uav-text wm-uav-right" style="right: 24px; bottom: 78px;" picking-mode="Ignore" />
+            <ui:VisualElement name="wm-uav-strip" class="wm-fc-strip wm-uav-strip wm-fc-game" picking-mode="Ignore">
+                <ui:VisualElement class="wm-fc-legend wm-fc-inline" picking-mode="Ignore">
+                    <ui:VisualElement class="wm-fc-legend-item" picking-mode="Ignore">
+                        <ui:Label name="@WOMENACE::ui/falconer/pan" text="Pan" class="wm-fc-legend-action" picking-mode="Ignore" />
+                        <ui:Label name="wm-uav-keys-pan" class="wm-fc-legend-keys" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-fc-legend-item" picking-mode="Ignore">
+                        <ui:Label name="@WOMENACE::ui/falconer/zoom" text="Zoom" class="wm-fc-legend-action" picking-mode="Ignore" />
+                        <ui:Label name="wm-uav-keys-zoom" class="wm-fc-legend-keys" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-fc-buttons wm-fc-inline" picking-mode="Ignore">
+                    <ui:Button name="wm-uav-mark" class="wm-fc-button" focusable="false">
+                        <ui:Label name="@WOMENACE::ui/falconer/mark" text="Mark" class="wm-fc-button-label" picking-mode="Ignore" />
+                        <ui:Label name="wm-uav-mark-key" class="wm-fc-button-key" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="wm-uav-optics-button" class="wm-fc-button" focusable="false">
+                        <ui:Label name="@WOMENACE::ui/falconer/optics" text="Optics" class="wm-fc-button-label" picking-mode="Ignore" />
+                        <ui:Label name="wm-uav-optics-key" class="wm-fc-button-key" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="wm-uav-zoom-out" class="wm-fc-button" focusable="false">
+                        <ui:Label name="@WOMENACE::ui/falconer/zoom-out" text="Zoom –" class="wm-fc-button-label" picking-mode="Ignore" />
+                        <ui:Label name="wm-uav-zoom-out-key" class="wm-fc-button-key" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="wm-uav-zoom-in" class="wm-fc-button" focusable="false">
+                        <ui:Label name="@WOMENACE::ui/falconer/zoom-in" text="Zoom +" class="wm-fc-button-label" picking-mode="Ignore" />
+                        <ui:Label name="wm-uav-zoom-in-key" class="wm-fc-button-key" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="wm-uav-exit" class="wm-fc-button wm-fc-danger" focusable="false">
+                        <ui:Label name="@WOMENACE::ui/falconer/exit" text="Exit" class="wm-fc-button-label" picking-mode="Ignore" />
+                        <ui:Label name="wm-uav-exit-key" class="wm-fc-button-key" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

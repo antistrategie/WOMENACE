@@ -15,11 +15,13 @@ clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_falconer_observer" {
 
 
             <style="Highlight">• ACTIVATE: Deploy Falconer UAV (2 uses per mission). Move freely at low altitude like a standard recon drone.
-            • High Altitude Mode (10 AP): Ascends straight up to high altitude and locks movement, enabling Gleda's live gimbal camera feed.
-            • Camera Feed (40 AP): Opens full-screen EO/IR gimbal vision over the battlefield and lets the operator manually mark up to $1 enemy per round.</style>
+            • High Altitude Mode ($2 AP): Ascends straight up to high altitude and locks movement, enabling Gleda's live gimbal camera feed.
+            • Camera Feed ($3 AP): Opens full-screen EO/IR gimbal vision over the battlefield and lets the operator manually mark up to $1 enemy per round.</style>
             """
         clear "m_Placeholders"
         append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_falconer_observer" path="EventHandlers[4].MaxMarksPerTurn"
+        append "m_Placeholders" bind="SkillTemplate" "active.falconer_uav_high_altitude" path="ActionPointCost"
+        append "m_Placeholders" bind="SkillTemplate" "active.falconer_uav_camera_feed" path="ActionPointCost"
     }
 
     set "Icon" asset="support_teams/perks/observer"
@@ -120,8 +122,9 @@ clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.falco
         set "m_DefaultTranslation" "GCS Camera Feed"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Open the live EO/IR gimbal camera feed from the high-altitude UAV to review battlefield vision and manually mark up to 1 enemy per round."
+        set "m_DefaultTranslation" "Open the live EO/IR gimbal camera feed from the high-altitude UAV to review battlefield vision and manually mark up to $1 enemy per round."
         clear "m_Placeholders"
+        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_falconer_observer" path="EventHandlers[4].MaxMarksPerTurn"
     }
     set "ShortDescription" {
         set "m_DefaultTranslation" "Open live UAV gimbal camera feed."

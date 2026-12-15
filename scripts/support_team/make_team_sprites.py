@@ -37,7 +37,17 @@ The weapon's own icons are painted from its model by scripts/weapon/weapon_icons
 prepare_team.py runs this as its `sprites` step with the team's team.json. By hand:
     uv run scripts/support_team/make_team_sprites.py --team <team> \\
         --whole Support_Whole_GuildWar_<Team>.png --heads <x,y,size> ... --lead <n> --front-outline <x,y> ... \\
-        --logo Img_Guild_Faction_Logo_<n>.png --icon Skill_<Team>_Active.png [--item <name>=<art.png> ...]
+        --logo Img_Guild_Faction_Logo_<n>.png --icon Skill_<Team>_Active.png [--item <name>=<art.png> ...] \\
+        [--back-head-top <px>] [--back-offset-x <px>] [--bark-head <x,y,size>]
+
+--back-head-top and --back-offset-x place the crew behind the leader in the stand image: their
+heads that far below the top of the crew's box (STAND_BACK_HEAD_TOP by default) and the whole
+layer that far to the right, in stand-image pixels.
+
+--bark-head frames the bark and slot with a box of its own. A head box runs from the top of the
+hair to just below the chin, as a Doll's does, and a helmet or hood that stands well out past it
+fills the bark and is cut off at its edge. The box round the whole headgear keeps her head in
+the middle of the frame. The leader's head box frames them otherwise.
 """
 
 import argparse
@@ -286,9 +296,11 @@ def main():
     ap.add_argument("--icon", required=True, help="the team's active skill icon (Skill_<Team>_Active.png)")
     ap.add_argument("--emblem-out", help="also save the composed emblem here, for review")
     ap.add_argument("--back-head-top", type=float, default=STAND_BACK_HEAD_TOP,
-                    help="vertical offset below STAND_BOX top for rear crew heads")
+                    help="how far below the top of the crew's box the heads behind the leader sit, in stand-image pixels")
     ap.add_argument("--back-offset-x", type=float, default=0.0,
-                    help="horizontal shift in stand-image pixels for the rear crew layer")
+                    help="how far right the crew behind the leader move, in stand-image pixels")
+    ap.add_argument("--bark-head", metavar="X,Y,SIZE",
+                    help="the box that frames the bark and slot, round the leader's whole headgear (her head box by default)")
     ap.add_argument("--item", nargs="+", default=[], metavar="NAME=PATH",
                     help="an accessory's art, written as sprites/<team>/items/<NAME>.png and <NAME>_disabled.png")
     args = ap.parse_args()
@@ -299,8 +311,9 @@ def main():
     textures = doll.ASSETS / "textures" / args.team
 
     lead = heads[args.lead]
-    portrait = bark(whole, lead)
-    roster = slot(whole, lead)
+    face = tuple(float(v) for v in args.bark_head.split(",")) if args.bark_head else lead
+    portrait = bark(whole, face)
+    roster = slot(whole, face)
     outline = [tuple(int(v) for v in point.split(",")) for point in args.front_outline]
     standing = stand(whole, heads, args.lead, outline, back_head_top=args.back_head_top, back_offset_x=args.back_offset_x)
     write(sprites / "bark.png", portrait)

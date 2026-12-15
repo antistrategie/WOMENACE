@@ -1,12 +1,8 @@
-using AccessTools = HarmonyLib.AccessTools;
-using HarmonyMethod = HarmonyLib.HarmonyMethod;
-using HarmonyPatcher = HarmonyLib.Harmony;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.Injection;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppMenace;
 using Il2CppMenace.PlayerSettings;
-using Il2CppMenace.States;
 using Il2CppMenace.Tactical;
 using Il2CppMenace.Tactical.AI;
 using Il2CppMenace.Tactical.Skills;
@@ -22,25 +18,23 @@ using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.UIElements;
 using NQuaternion = System.Numerics.Quaternion;
 using NVector3 = System.Numerics.Vector3;
+using Visibility = UnityEngine.UIElements.Visibility;
 
 namespace WOMENACE.Code;
 
 // Standalone EO/IR/NVG gimbal camera feed for Team Falconer's high-altitude UAV.
 //
-// Mounts a full-screen ground control station (GCS) terminal HUD over PermanentUILayers.Dialogs.
-// Because PermanentLayers is a child of TacticalUI(Clone)-container, hiding TacticalUI's direct
-// siblings other than PermanentLayers clears every tactical panel while keeping our Dialogs HUD
-// visible. Postfixing UIManager.IsDialogOpen to return true while active blocks normal tactical
-// hotkeys from firing underneath. Visual fog of war, depth of field, distance fog, far-clipping,
-// occlusion culling, and hostile renderers are lifted purely visually while open, leaving map
-// detection untouched once the feed closes.
+// The gimbal camera's symbology (UI/falconer/uav.uxml) sits in PermanentUILayers.Dialogs over a
+// camera hung under the drone. FalconerTakeover holds the tactical camera, HUD, bindings, fog
+// shading and hidden enemies for as long as the feed is open. The feed's own volume takes away depth of
+// field and distance fog so the ground stays sharp from altitude.
 public sealed class FalconerCameraFeedSystem : JiangyuSystem
 {
     private enum OpticsMode { WhiteHot, BlackHot, NightVision, Daylight }
 
     private static readonly float[] ZoomFovs = { 72f, 42f, 22f, 10f };
-    private static readonly string[] ZoomLabels = { "1.0x WIDE (72 deg)", "1.7x MED (42 deg)", "3.3x NARROW (22 deg)", "7.2x TELE (10 deg)" };
-    private static readonly string[] OpticsLabels = { "IR // WHITE-HOT", "IR // BLACK-HOT", "NVG // GREEN", "EO // DAYLIGHT" };
+    private static readonly string[] FovNames = { "WFOV", "MFOV", "NFOV", "SNFOV" };
+    private static readonly string[] OpticsNames = { "IR WHT", "IR BHT", "NVG", "EO" };
 
     private const float GimbalDrop = 1.6f;
     private const float MinPitch = -88f;
@@ -70,14 +64,15 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
         1.00f, 232, 255, 232,
     };
 
-    private static readonly Color FrameDark = new(18f / 255f, 22f / 255f, 20f / 255f, 0.84f);
-    private static readonly Color FrameButton = new(28f / 255f, 35f / 255f, 32f / 255f, 0.94f);
-    private static readonly Color ExitBg = new(102f / 255f, 32f / 255f, 32f / 255f, 0.95f);
-    private static readonly Color BorderOlive = new(118f / 255f, 145f / 255f, 118f / 255f, 0.85f);
-    private static readonly Color ReticleCyan = new(138f / 255f, 232f / 255f, 212f / 255f, 0.94f);
-    private static readonly Color ReticleAmber = new(245f / 255f, 196f / 255f, 88f / 255f, 0.96f);
-    private static readonly Color HostileRed = new(236f / 255f, 86f / 255f, 72f / 255f, 0.94f);
-    private static readonly Color TextLight = new(232f / 255f, 238f / 255f, 235f / 255f, 0.96f);
+    // The view (UI/falconer/uav.uxml) draws a gimbal camera's symbology on a canvas 720 tall. The
+    // heading tape shows 45 degrees either side at 4 units a degree, and the elevation scale runs
+    // from level to straight down over 380 units.
+    private const float TapeHalfDegrees = 45f;
+    private const float TapeUnitsPerDegree = 4f;
+    private const int TapeTicks = 19;
+    private const float ElevationLength = 380f;
+    private const float CanvasCentreY = 360f;
+    private const float MarkHalfSizeMetres = 1.6f;
 
     internal static FalconerCameraFeedSystem Instance { get; private set; }
     internal static bool IsActive => Instance != null && Instance._active;
@@ -89,34 +84,15 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
     private int _zoomIndex;
     private OpticsMode _optics = OpticsMode.WhiteHot;
     private float _openedAt;
-    private float _nextEnemyRefresh;
-    private int _suppressMenuUntilFrame = -1;
     private bool _viewportDragging;
+    private bool _tickErrorLogged;
 
-    // Saved camera, UI, fog, and enemy renderer states restored cleanly on exit.
+    private FalconerTakeover _takeover;
+
+    private const Key OpticsKey = Key.N;
+    private const Key MarkKey = Key.F;
+    private SkillTemplate _markTemplate;
     private Camera _camera;
-    private TacticalCamera _tacticalCamera;
-    private bool _savedTacticalCamEnabled;
-    private Vector3 _savedCamPos;
-    private Quaternion _savedCamRot;
-    private float _savedCamFov;
-    private float _savedFarClip;
-    private bool _savedOcclusion;
-    private CursorLockMode _savedCursorLock;
-    private bool _savedCursorVisible;
-    private bool _savedTooltipGate;
-    private bool _savedMarkersGate;
-    private Map _fowMap;
-    private bool _hasSavedFow;
-    private bool _savedMapUseFow;
-    private bool _hasSavedTilePp;
-    private bool _savedTilePpEnabled;
-
-    private readonly List<(VisualElement Element, StyleEnum<DisplayStyle> Previous)> _hiddenUiSiblings = new();
-    private readonly Dictionary<IntPtr, (Actor Enemy, Renderer Renderer, bool Enabled, bool ForceOff)> _revealedRenderers = new();
-    private HarmonyPatcher _harmony;
-    private bool _hasSavedInputFocus;
-    private bool _savedInputFocus;
 
     // Standalone HDRP post-process volume used only while the feed is open.
     private GameObject _volumeGo;
@@ -125,37 +101,31 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
     private Exposure _exposure;
     private Fog _fog;
     private DepthOfField _dof;
-    private ColorAdjustments _colorAdjust;
+    private ColorAdjustments _colourAdjust;
     private Vignette _vignette;
     private FilmGrain _grain;
     private Texture3D _whotLut;
     private Texture3D _bhotLut;
     private Texture3D _nvgLut;
 
-    // UI Toolkit GCS laptop overlay and dynamic hostile target brackets.
     private VisualElement _overlay;
-    private Label _opticsStatusLabel;
-    private Label _zoomStatusLabel;
-    private Label _recStatusLabel;
-    private Label _compassStripLabel;
-    private Label _headingBoxLabel;
-    private Label _altReadoutLabel;
-    private Label _pitchReadoutLabel;
-    private VisualElement _pitchCaret;
-    private Label _lrfLabel;
-    private Label _gridLabel;
-    private Label _marksStatusLabel;
-    private Label _markButtonLabel;
-    private Label _opticsButtonLabel;
-    private Label _zoomButtonLabel;
-    private VisualElement _markersLayer;
-    private readonly List<TargetBracket> _markerPool = new();
-
-    private sealed class TargetBracket
-    {
-        public VisualElement Box;
-        public Label Tag;
-    }
+    private VisualElement _canvas;
+    private VisualElement _marksLayer;
+    private VisualElement _elevationCaret;
+    private Label _opticsLabel;
+    private Label _recLabel;
+    private Label _headingLabel;
+    private Label _elevationLabel;
+    private Label _ownLabel;
+    private Label _targetLabel;
+    private readonly VisualElement[] _tapeTicks = new VisualElement[TapeTicks];
+    private readonly Label[] _tapeLabels = new Label[TapeTicks];
+    private FalconerHud.CornerBox _nextFov;
+    private readonly List<FalconerHud.CornerBox> _marks = new();
+    private float _canvasWidth;
+    private float _canvasScale;
+    private int _fovShownFor = -1;
+    private float _wheel;
 
     private static bool _driverRegistered;
     private GameObject _driver;
@@ -164,34 +134,15 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
     public override void OnInit()
     {
         Instance = this;
-        _harmony = new HarmonyPatcher("WOMENACE.FalconerCameraFeed");
-        foreach (var methodName in new[] { nameof(KeyBinding.IsPressed), nameof(KeyBinding.IsJustPressed), nameof(KeyBinding.IsJustReleased) })
-        {
-            var m = AccessTools.DeclaredMethod(typeof(KeyBinding), methodName, Type.EmptyTypes);
-            if (m != null)
-                _harmony.Patch(m, prefix: new HarmonyMethod(typeof(FalconerCameraFeedSystem), nameof(BlockKeyBinding)));
-        }
-        Context.Patches.Prefix("Il2CppMenace.UI.Tactical.SkillBar", "OnBackKeyUp", OnBackKey);
+        _takeover = new FalconerTakeover(Context.Log, "falconer camera");
+        // The pause menu opening by any other way (the window losing focus) closes the feed first.
         Context.Patches.Prefix("Il2CppMenace.UI.UIManager", "OpenScreen", OnOpenScreen);
-        Context.Patches.Postfix("Il2CppMenace.UI.UIManager", "IsDialogOpen", 0, OnIsDialogOpen);
-    }
-
-    private static bool BlockKeyBinding(ref bool __result)
-    {
-        var self = Instance;
-        if (self == null || (!self._active && Time.frameCount > self._suppressMenuUntilFrame))
-            return true;
-        __result = false;
-        return false;
     }
 
     public override void OnSceneLoaded(int buildIndex, string sceneName) => Close();
 
     public override void OnUnload()
     {
-        try { _harmony?.UnpatchSelf(); }
-        catch { }
-        _harmony = null;
         Close();
         DestroyLuts();
         if (_driver != null)
@@ -203,14 +154,18 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
             Instance = null;
     }
 
-    internal static void ToggleFor(Actor uav)
+    // Opens the feed on uav, or closes it if open. Returns whether the feed opened, so the caller
+    // spends the skill's cost only on a feed that is up.
+    internal static bool ToggleFor(Actor uav)
     {
         if (Instance == null || uav == null)
-            return;
+            return false;
         if (Instance._active)
+        {
             Instance.Close();
-        else
-            Instance.Open(uav);
+            return false;
+        }
+        return Instance.Open(uav);
     }
 
     internal static void CloseIfTarget(Actor uav)
@@ -219,392 +174,145 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
             Instance.Close();
     }
 
-    private void Open(Actor uav)
+    private bool Open(Actor uav)
     {
-        var cam = Camera.main;
-        if (cam == null || uav.GetTile() == null)
-            return;
-
-        EnsureDriver();
-        _uav = uav;
-        _camera = cam;
-        _tacticalCamera = cam.GetComponent(Il2CppType.Of<TacticalCamera>())?.TryCast<TacticalCamera>()
-            ?? UnityEngine.Object.FindObjectOfType(Il2CppType.Of<TacticalCamera>())?.TryCast<TacticalCamera>();
-        _savedCamPos = cam.transform.position;
-        _savedCamRot = cam.transform.rotation;
-        _savedCamFov = cam.fieldOfView;
-        _savedFarClip = cam.farClipPlane;
-        _savedOcclusion = cam.useOcclusionCulling;
-        if (_tacticalCamera != null)
+        if (uav.GetTile() == null || !_takeover.Begin(uav, CameraFeedFarClip))
+            return false;
+        try
         {
-            _savedTacticalCamEnabled = _tacticalCamera.enabled;
-            _tacticalCamera.enabled = false;
+            EnsureDriver();
+            _uav = uav;
+            _camera = _takeover.Camera;
+            _viewportDragging = false;
+            _tickErrorLogged = false;
+            _yaw = _camera.transform.eulerAngles.y;
+            _pitch = -48f;
+            _zoomIndex = 0;
+            _wheel = 0f;
+            _openedAt = Time.unscaledTime;
+            _camera.farClipPlane = _takeover.FarClip(CameraFeedFarClip);
+
+            EnsureOpticsVolume();
+            ApplyOpticsMode();
+            BuildOverlay();
+
+            _active = true;
+            Sound.Click();
+            ApplyGimbalTransform();
+            UpdateHudOverlay();
+            return true;
         }
-        cam.farClipPlane = MathF.Max(_savedFarClip, CameraFeedFarClip);
-        cam.useOcclusionCulling = false;
-
-        _savedCursorLock = UnityEngine.Cursor.lockState;
-        _savedCursorVisible = UnityEngine.Cursor.visible;
-        _viewportDragging = false;
-        UnityEngine.Cursor.lockState = CursorLockMode.None;
-        UnityEngine.Cursor.visible = true;
-
-        _yaw = cam.transform.eulerAngles.y;
-        _pitch = -48f;
-        _zoomIndex = 0;
-        _openedAt = Time.unscaledTime;
-        _nextEnemyRefresh = 0f;
-
-        SetTacticalUiVisible(false);
-        if (!_hasSavedInputFocus)
+        catch (Exception ex)
         {
-            _savedInputFocus = KeyBinding.IsInputFocused;
-            _hasSavedInputFocus = true;
+            Context.Log.Warn($"falconer camera: opening the feed failed: {ex.GetType().Name}: {ex.Message}");
+            Close();
+            return false;
         }
-        KeyBinding.IsInputFocused = true;
-        LiftMapFogOfWar();
-        RevealHostileRenderers();
-        EnsureOpticsVolume();
-        var lutValid = ApplyOpticsMode();
-        BuildOverlay();
-
-        _active = true;
-        Sound.Click();
-        ApplyGimbalTransform();
-        UpdateHudOverlay();
-
-        Context.Log.Debug($"falconer camera: opened (overlay={_overlay != null}, siblingsHidden={_hiddenUiSiblings.Count}, revealedRenderers={_revealedRenderers.Count}, volume={_volume != null}, lut={lutValid}, farClip={cam.farClipPlane}, occlusion={cam.useOcclusionCulling})");
     }
 
     internal void Close()
     {
-        if (!_active && _overlay == null && _volumeGo == null && !_hasSavedFow && !_hasSavedTilePp && !_hasSavedInputFocus && _hiddenUiSiblings.Count == 0 && _revealedRenderers.Count == 0)
-            return;
         _active = false;
         _viewportDragging = false;
         _uav = null;
-
-        try
+        if (_overlay != null)
         {
-            if (_overlay != null)
-            {
-                _overlay.RemoveFromHierarchy();
-                _overlay = null;
-            }
+            _overlay.RemoveFromHierarchy();
+            _overlay = null;
         }
-        catch { _overlay = null; }
-        _markersLayer = null;
-        _markerPool.Clear();
-
-        RestoreHostileRenderers();
-        RestoreMapFogOfWar();
-        if (_hasSavedInputFocus)
-        {
-            try { KeyBinding.IsInputFocused = _savedInputFocus; }
-            catch { }
-            _hasSavedInputFocus = false;
-        }
+        _marksLayer = null;
+        _marks.Clear();
+        _nextFov = null;
+        _canvasWidth = 0f;
+        _canvasScale = 0f;
+        _fovShownFor = -1;
+        _markTemplate = null;
 
         if (_volumeGo != null)
         {
-            if (_volume?.sharedProfile != null)
-                UnityEngine.Object.Destroy(_volume.sharedProfile);
-            UnityEngine.Object.Destroy(_volumeGo);
+            FalconerTakeover.DestroyVolume(_volumeGo, _volume);
             _volumeGo = null;
             _volume = null;
             _tonemapping = null;
             _exposure = null;
             _fog = null;
             _dof = null;
-            _colorAdjust = null;
+            _colourAdjust = null;
             _vignette = null;
             _grain = null;
         }
 
-        try
-        {
-            if (_camera != null)
-            {
-                _camera.transform.SetPositionAndRotation(_savedCamPos, _savedCamRot);
-                _camera.fieldOfView = _savedCamFov;
-                _camera.farClipPlane = _savedFarClip;
-                _camera.useOcclusionCulling = _savedOcclusion;
-            }
-            if (_tacticalCamera != null)
-                _tacticalCamera.enabled = _savedTacticalCamEnabled;
-        }
-        catch { }
-
-        UnityEngine.Cursor.lockState = _savedCursorLock;
-        UnityEngine.Cursor.visible = _savedCursorVisible;
-        SetTacticalUiVisible(true);
+        _takeover?.End();
         _camera = null;
-        _tacticalCamera = null;
-    }
-
-    private void OnIsDialogOpen(PatchInfo info)
-    {
-        if (_active)
-            info.Result = true;
-    }
-
-    private void OnBackKey(PatchInfo info)
-    {
-        if (!_active)
-            return;
-        _suppressMenuUntilFrame = Time.frameCount + 2;
-        Close();
-        info.Skip = true;
-        info.Result = true;
     }
 
     private void OnOpenScreen(PatchInfo info)
     {
-        var name = info.Args is { Count: > 0 } ? info.Args[0] as string : null;
-        if (name != TitleUIScreen.PREFAB_NAME)
-            return;
-        if (!_active && Time.frameCount > _suppressMenuUntilFrame)
-            return;
-        if (_active)
-        {
-            _suppressMenuUntilFrame = Time.frameCount + 2;
+        if (_active && info.Args is { Count: > 0 } && info.Args[0] as string == TitleUIScreen.PREFAB_NAME)
             Close();
-        }
-        info.Skip = true;
-        info.Result = null;
     }
 
-    private void SetTacticalUiVisible(bool visible)
-    {
-        try
-        {
-            var manager = UIManager.Get();
-            var ui = TacticalState.Get()?.GetUI() ?? manager?.GetActiveScreen()?.TryCast<UITactical>();
-            if (!visible)
-            {
-                manager?.RemoveAllTooltips();
-                _savedMarkersGate = BaseHUD.s_RenderWorldSpaceMarkers;
-                _savedTooltipGate = TacticalState.s_TooltipsEnabled;
-                _hiddenUiSiblings.Clear();
-
-                // PermanentLayers (which hosts Dialogs and our GCS HUD) sits directly inside
-                // TacticalUI(Clone)-container. Walking permanent.parent guarantees we hide every
-                // tactical sibling panel (HUDContainer, TopLeftContainer, TopRightContainer,
-                // ActivePanel, etc.) while keeping PermanentLayers and our overlay visible.
-                var permanent = manager?.GetPermanentLayersRoot();
-                var container = permanent?.parent ?? ui?.GetRootElement();
-                if (container != null)
-                {
-                    var count = container.childCount;
-                    for (var i = 0; i < count; i++)
-                    {
-                        var child = container.ElementAt(i);
-                        if (child == null || (permanent != null && child.Pointer == permanent.Pointer) || child.name == "PermanentLayers")
-                            continue;
-                        _hiddenUiSiblings.Add((child, child.style.display));
-                        child.style.display = DisplayStyle.None;
-                    }
-                }
-                ui?.GetHUD()?.SetVisibility(false);
-                var topRight = manager?.GetTopRightElements();
-                if (topRight != null)
-                    topRight.style.display = DisplayStyle.None;
-                BaseHUD.s_RenderWorldSpaceMarkers = false;
-                TacticalState.s_TooltipsEnabled = false;
-            }
-            else
-            {
-                for (var i = 0; i < _hiddenUiSiblings.Count; i++)
-                {
-                    var entry = _hiddenUiSiblings[i];
-                    if (entry.Element != null)
-                        entry.Element.style.display = entry.Previous;
-                }
-                _hiddenUiSiblings.Clear();
-                ui?.GetHUD()?.SetVisibility(true);
-                var topRight = manager?.GetTopRightElements();
-                if (topRight != null)
-                {
-                    topRight.style.display = StyleKeyword.Null;
-                    manager.RestoreTopRightButtonsVisibility();
-                }
-                BaseHUD.s_RenderWorldSpaceMarkers = _savedMarkersGate;
-                TacticalState.s_TooltipsEnabled = _savedTooltipGate;
-            }
-        }
-        catch (Exception ex)
-        {
-            Context.Log.Warn($"falconer camera: tactical UI toggle failed: {ex.GetType().Name}: {ex.Message}");
-        }
-    }
-
-    private void LiftMapFogOfWar()
-    {
-        try
-        {
-            if (!_hasSavedTilePp)
-            {
-                _savedTilePpEnabled = TileHighlightPostProcess.s_Enabled;
-                _hasSavedTilePp = true;
-            }
-            TileHighlightPostProcess.s_Enabled = false;
-
-            var map = TacticalManager.Get()?.GetMap();
-            if (map == null)
-                return;
-            if (!_hasSavedFow)
-            {
-                _fowMap = map;
-                _savedMapUseFow = map.IsUsingFogOfWar();
-                _hasSavedFow = true;
-            }
-            if (map.IsUsingFogOfWar())
-                map.SetUseFogOfWar(false);
-        }
-        catch { }
-    }
-
-    private void RestoreMapFogOfWar()
-    {
-        if (_hasSavedTilePp)
-        {
-            try { TileHighlightPostProcess.s_Enabled = _savedTilePpEnabled; }
-            catch { }
-            _hasSavedTilePp = false;
-        }
-        if (_hasSavedFow)
-        {
-            try
-            {
-                if (_fowMap != null)
-                    _fowMap.SetUseFogOfWar(_savedMapUseFow);
-            }
-            catch { }
-            _fowMap = null;
-            _hasSavedFow = false;
-        }
-    }
-
-    // Visually unhide hostile 3D meshes while the drone feed is open without modifying tactical
-    // detection or fog visibility on the map.
-    private void RevealHostileRenderers()
-    {
-        try
-        {
-            var tm = TacticalManager.Get();
-            if (tm == null)
-                return;
-            foreach (var baseFaction in tm.GetFactions())
-            {
-                var faction = baseFaction?.TryCast<AIFaction>();
-                if (faction == null || faction.IsAlliedWithPlayer())
-                    continue;
-                foreach (var enemy in faction.GetActors())
-                {
-                    if (enemy == null || !enemy.IsAlive() || enemy.Is3DModelVisibleToPlayer())
-                        continue;
-                    var elements = enemy.GetElements();
-                    for (var i = 0; elements != null && i < elements.Count; i++)
-                    {
-                        var element = elements[i];
-                        if (element == null)
-                            continue;
-                        var renderers = element.GetComponentsInChildren(Il2CppType.Of<Renderer>(), false);
-                        for (var r = 0; renderers != null && r < renderers.Length; r++)
-                        {
-                            var renderer = renderers[r]?.TryCast<Renderer>();
-                            if (renderer == null || !renderer.gameObject.activeInHierarchy)
-                                continue;
-                            if (renderer.TryCast<MeshRenderer>() == null && renderer.TryCast<SkinnedMeshRenderer>() == null)
-                                continue;
-                            if (!renderer.enabled || renderer.forceRenderingOff)
-                            {
-                                if (!_revealedRenderers.ContainsKey(renderer.Pointer))
-                                    _revealedRenderers[renderer.Pointer] = (enemy, renderer, renderer.enabled, renderer.forceRenderingOff);
-                                renderer.enabled = true;
-                                renderer.forceRenderingOff = false;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        catch { }
-    }
-
-    private void RestoreHostileRenderers()
-    {
-        foreach (var entry in _revealedRenderers.Values)
-        {
-            try
-            {
-                if (entry.Renderer == null)
-                    continue;
-                // Never re-hide an enemy that became visible, detected, or destroyed while the feed was open.
-                if (entry.Enemy != null && (!entry.Enemy.IsAlive() || entry.Enemy.Is3DModelVisibleToPlayer() || entry.Enemy.IsDetectedByFaction(Config.PLAYER_FACTION)))
-                    continue;
-                entry.Renderer.enabled = entry.Enabled;
-                entry.Renderer.forceRenderingOff = entry.ForceOff;
-            }
-            catch { }
-        }
-        _revealedRenderers.Clear();
-    }
-
+    // A frame that throws closes the feed, so a fault never leaves the screen held.
     internal void Tick()
     {
         if (!_active)
             return;
+        try
+        {
+            Step();
+        }
+        catch (Exception ex)
+        {
+            if (!_tickErrorLogged)
+            {
+                _tickErrorLogged = true;
+                Context.Log.Warn($"falconer camera: feed frame failed, closing: {ex.GetType().Name}: {ex.Message}");
+            }
+            Close();
+        }
+    }
+
+    private void Step()
+    {
         if (_uav == null || !_uav.IsAlive() || _uav.GetTile() == null || !FalconerUavSystem.IsAloft(_uav) || _camera == null)
         {
             Close();
             return;
         }
 
-        // Re-assert visual FOW suppression, input focus lock, and enemy renderer visibility.
-        if (!KeyBinding.IsInputFocused)
-            KeyBinding.IsInputFocused = true;
-        if (TileHighlightPostProcess.s_Enabled)
-            TileHighlightPostProcess.s_Enabled = false;
-        if (_hasSavedFow && _fowMap != null && _fowMap.IsUsingFogOfWar())
-            _fowMap.SetUseFogOfWar(false);
-        if (Time.unscaledTime >= _nextEnemyRefresh)
-        {
-            _nextEnemyRefresh = Time.unscaledTime + 0.5f;
-            RevealHostileRenderers();
-        }
+        _takeover.Reassert();
 
-        var kb = Keyboard.current;
-        if (kb != null)
+        // Pan, zoom and exit are vanilla's camera and Back binds. Optics and mark have no vanilla
+        // counterpart, so they are fixed keys, placed by position as vanilla places its own.
+        if (VanillaBinds.WasReleased(KeyBindPlayerSetting.Back))
         {
-            if (kb.escapeKey.wasPressedThisFrame)
-            {
-                _suppressMenuUntilFrame = Time.frameCount + 2;
-                Close();
-                return;
-            }
-            if (kb.nKey.wasPressedThisFrame)
-                CycleOptics();
-            if (kb.eKey.wasPressedThisFrame)
-                StepZoom(1);
-            else if (kb.qKey.wasPressedThisFrame)
-                StepZoom(-1);
-            if (kb.fKey.wasPressedThisFrame)
-                TryMarkCenterTarget();
+            Close();
+            return;
         }
-
-        var scroll = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
-        if (scroll > 10f)
+        if (KeyBinding.WasPressedThisFrame(OpticsKey))
+            CycleOptics();
+        if (VanillaBinds.WasPressed(KeyBindPlayerSetting.CamZoomIn))
             StepZoom(1);
-        else if (scroll < -10f)
+        else if (VanillaBinds.WasPressed(KeyBindPlayerSetting.CamZoomOut))
             StepZoom(-1);
+        if (KeyBinding.WasPressedThisFrame(MarkKey))
+            TryMarkCenterTarget();
 
-        ReadLookInput(kb);
+        // A notch is a zoom step. A wheel that reports parts of a notch, as a touchpad does, steps
+        // once its parts add up to one.
+        _wheel += MouseWheel.Notches();
+        if (MathF.Abs(_wheel) >= 1f)
+        {
+            StepZoom(_wheel > 0f ? 1 : -1);
+            _wheel = 0f;
+        }
+
+        ReadLookInput();
         ApplyGimbalTransform();
         UpdateHudOverlay();
     }
 
-    private void ReadLookInput(Keyboard kb)
+    private void ReadLookInput()
     {
         float dx = 0f;
         float dy = 0f;
@@ -613,19 +321,11 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
             _viewportDragging = false;
 
         var dragLook = _viewportDragging || (mouse != null && (mouse.rightButton.isPressed || mouse.middleButton.isPressed));
-        if (dragLook)
+        if (dragLook && mouse != null)
         {
-            if (mouse != null)
-            {
-                var d = mouse.delta.ReadValue();
-                dx = d.x;
-                dy = d.y;
-            }
-            else
-            {
-                dx = Input.GetAxisRaw("Mouse X") * 12f;
-                dy = Input.GetAxisRaw("Mouse Y") * 12f;
-            }
+            var d = mouse.delta.ReadValue();
+            dx = d.x;
+            dy = d.y;
         }
 
         var fovScale = ZoomFovs[_zoomIndex] / ZoomFovs[0];
@@ -633,14 +333,10 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
         _yaw = (_yaw + dx * sens) % 360f;
         _pitch = Math.Clamp(_pitch + dy * sens, MinPitch, MaxPitch);
 
-        if (kb != null)
+        var keyYaw = VanillaBinds.Axis(KeyBindPlayerSetting.CamPanLeft, KeyBindPlayerSetting.CamPanRight);
+        var keyPitch = VanillaBinds.Axis(KeyBindPlayerSetting.CamPanDown, KeyBindPlayerSetting.CamPanUp);
+        if (keyYaw != 0f || keyPitch != 0f)
         {
-            float keyYaw = 0f;
-            float keyPitch = 0f;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) keyYaw += 1f;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) keyYaw -= 1f;
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) keyPitch += 1f;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) keyPitch -= 1f;
             var keySens = KeyPanSpeed * MathF.Max(0.25f, fovScale) * Time.unscaledDeltaTime;
             _yaw = (_yaw + keyYaw * keySens) % 360f;
             _pitch = Math.Clamp(_pitch + keyPitch * keySens, MinPitch, MaxPitch);
@@ -663,8 +359,6 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
 
         _camera.transform.SetPositionAndRotation(new Vector3(eye.X, eye.Y, eye.Z), new Quaternion(q.X, q.Y, q.Z, q.W));
         _camera.fieldOfView = ZoomFovs[_zoomIndex];
-        _camera.farClipPlane = MathF.Max(_savedFarClip, CameraFeedFarClip);
-        _camera.useOcclusionCulling = false;
     }
 
     private void CycleOptics()
@@ -701,13 +395,14 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
             profile.name = "FalconerCameraProfile";
             profile.hideFlags = HideFlags.HideAndDontSave;
 
-            _tonemapping = AddVolumeComponent<Tonemapping>(profile);
-            _exposure = AddVolumeComponent<Exposure>(profile);
-            _fog = AddVolumeComponent<Fog>(profile);
-            _dof = AddVolumeComponent<DepthOfField>(profile);
-            _colorAdjust = AddVolumeComponent<ColorAdjustments>(profile);
-            _vignette = AddVolumeComponent<Vignette>(profile);
-            _grain = AddVolumeComponent<FilmGrain>(profile);
+            _volume.sharedProfile = profile;
+            _tonemapping = FalconerTakeover.AddVolumeComponent<Tonemapping>(profile);
+            _exposure = FalconerTakeover.AddVolumeComponent<Exposure>(profile);
+            _fog = FalconerTakeover.AddVolumeComponent<Fog>(profile);
+            _dof = FalconerTakeover.AddVolumeComponent<DepthOfField>(profile);
+            _colourAdjust = FalconerTakeover.AddVolumeComponent<ColorAdjustments>(profile);
+            _vignette = FalconerTakeover.AddVolumeComponent<Vignette>(profile);
+            _grain = FalconerTakeover.AddVolumeComponent<FilmGrain>(profile);
 
             if (_fog != null)
             {
@@ -728,22 +423,12 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
                 _exposure.adaptationSpeedLightToDark.Override(8f);
             }
 
-            _volume.sharedProfile = profile;
             EnsureLuts();
         }
         catch (Exception ex)
         {
             Context.Log.Warn($"falconer camera: optics volume setup failed: {ex.GetType().Name}: {ex.Message}");
         }
-    }
-
-    internal static T AddVolumeComponent<T>(VolumeProfile profile) where T : VolumeComponent
-    {
-        var comp = ScriptableObject.CreateInstance(Il2CppType.Of<T>()).Cast<T>();
-        comp.hideFlags = HideFlags.HideAndDontSave;
-        comp.active = true;
-        profile.components.Add(comp);
-        return comp;
     }
 
     internal static Texture3D BakeWhiteHotLut() => BakeLutTexture(WhiteHotStops, 0.004f, 1.5f, 0.58f);
@@ -840,9 +525,10 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
         r = stops[last + 1] / 255f; g = stops[last + 2] / 255f; b = stops[last + 3] / 255f;
     }
 
+    // A volume that failed to build keeps the plain camera.
     private bool ApplyOpticsMode()
     {
-        if (_colorAdjust == null)
+        if (_colourAdjust == null || _vignette == null || _grain == null)
             return false;
 
         Texture3D lut = _optics switch
@@ -873,10 +559,10 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
         {
             case OpticsMode.WhiteHot:
                 if (_exposure != null) _exposure.compensation.Override(0.9f);
-                _colorAdjust.saturation.Override(useLut ? 0f : -100f);
-                _colorAdjust.contrast.Override(useLut ? 8f : 32f);
-                _colorAdjust.postExposure.Override(useLut ? 0.1f : 0.65f);
-                _colorAdjust.colorFilter.Override(Color.white);
+                _colourAdjust.saturation.Override(useLut ? 0f : -100f);
+                _colourAdjust.contrast.Override(useLut ? 8f : 32f);
+                _colourAdjust.postExposure.Override(useLut ? 0.1f : 0.65f);
+                _colourAdjust.colorFilter.Override(Color.white);
                 _vignette.intensity.Override(0.24f);
                 _vignette.color.Override(Color.black);
                 _grain.intensity.Override(0.16f);
@@ -884,10 +570,10 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
 
             case OpticsMode.BlackHot:
                 if (_exposure != null) _exposure.compensation.Override(0.9f);
-                _colorAdjust.saturation.Override(useLut ? 0f : -100f);
-                _colorAdjust.contrast.Override(useLut ? 8f : -45f);
-                _colorAdjust.postExposure.Override(useLut ? 0.1f : 0.55f);
-                _colorAdjust.colorFilter.Override(Color.white);
+                _colourAdjust.saturation.Override(useLut ? 0f : -100f);
+                _colourAdjust.contrast.Override(useLut ? 8f : -45f);
+                _colourAdjust.postExposure.Override(useLut ? 0.1f : 0.55f);
+                _colourAdjust.colorFilter.Override(Color.white);
                 _vignette.intensity.Override(0.26f);
                 _vignette.color.Override(new Color(0.06f, 0.07f, 0.08f, 1f));
                 _grain.intensity.Override(0.16f);
@@ -895,10 +581,10 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
 
             case OpticsMode.NightVision:
                 if (_exposure != null) _exposure.compensation.Override(1.65f);
-                _colorAdjust.saturation.Override(useLut ? 0f : -35f);
-                _colorAdjust.contrast.Override(useLut ? 6f : 18f);
-                _colorAdjust.postExposure.Override(useLut ? 0.25f : 0.9f);
-                _colorAdjust.colorFilter.Override(useLut ? Color.white : new Color(0.45f, 1.0f, 0.55f, 1f));
+                _colourAdjust.saturation.Override(useLut ? 0f : -35f);
+                _colourAdjust.contrast.Override(useLut ? 6f : 18f);
+                _colourAdjust.postExposure.Override(useLut ? 0.25f : 0.9f);
+                _colourAdjust.colorFilter.Override(useLut ? Color.white : new Color(0.45f, 1.0f, 0.55f, 1f));
                 _vignette.intensity.Override(0.36f);
                 _vignette.color.Override(Color.black);
                 _grain.intensity.Override(0.26f);
@@ -906,10 +592,10 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
 
             case OpticsMode.Daylight:
                 if (_exposure != null) _exposure.compensation.Override(0.35f);
-                _colorAdjust.saturation.Override(-8f);
-                _colorAdjust.contrast.Override(10f);
-                _colorAdjust.postExposure.Override(0.1f);
-                _colorAdjust.colorFilter.Override(new Color(0.95f, 0.99f, 0.97f, 1f));
+                _colourAdjust.saturation.Override(-8f);
+                _colourAdjust.contrast.Override(10f);
+                _colourAdjust.postExposure.Override(0.1f);
+                _colourAdjust.colorFilter.Override(new Color(0.95f, 0.99f, 0.97f, 1f));
                 _vignette.intensity.Override(0.16f);
                 _vignette.color.Override(Color.black);
                 _grain.intensity.Override(0.08f);
@@ -920,331 +606,164 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
 
     private void BuildOverlay()
     {
-        var manager = UIManager.Get();
-        var host = manager?.GetLayer(PermanentUILayers.Dialogs) ?? manager?.GetPermanentLayersRoot();
-        if (host == null)
+        var root = FalconerHud.Open(Context, "falconer/uav", "falconer camera");
+        if (root == null)
             return;
-
-        var root = new VisualElement { name = "wmgfl-falconer-gcs" };
-        root.style.position = Position.Absolute;
-        root.style.left = 0f;
-        root.style.right = 0f;
-        root.style.top = 0f;
-        root.style.bottom = 0f;
-        root.pickingMode = PickingMode.Ignore;
-
-        var catcher = new VisualElement { name = "wmgfl-falconer-gcs-catcher", pickingMode = PickingMode.Position };
-        catcher.style.position = Position.Absolute;
-        catcher.style.left = 0f;
-        catcher.style.right = 0f;
-        catcher.style.top = 0f;
-        catcher.style.bottom = 0f;
-        catcher.RegisterCallback(DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(
-            (Action<PointerDownEvent>)(evt =>
-            {
-                _viewportDragging = true;
-                evt.StopPropagation();
-            })));
-        catcher.RegisterCallback(DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(
-            (Action<PointerUpEvent>)(evt =>
-            {
-                _viewportDragging = false;
-                evt.StopPropagation();
-            })));
-        catcher.RegisterCallback(DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(
-            (Action<PointerLeaveEvent>)(_ => _viewportDragging = false)));
-        root.Add(catcher);
-
-        _markersLayer = new VisualElement { pickingMode = PickingMode.Ignore };
-        _markersLayer.style.position = Position.Absolute;
-        _markersLayer.style.left = 0f;
-        _markersLayer.style.right = 0f;
-        _markersLayer.style.top = 0f;
-        _markersLayer.style.bottom = 0f;
-        root.Add(_markersLayer);
-
-        AddCornerBrackets(root);
-        BuildTopLeftTelemetry(root);
-        BuildCompassStrip(root);
-        BuildRightAltitudeTape(root);
-        BuildCenterReticle(root);
-        BuildBottomPanels(root);
-
-        host.Add(root);
         _overlay = root;
-    }
+        _canvas = FalconerHud.Find(root, "wm-uav-canvas");
+        _marksLayer = FalconerHud.Find(root, "wm-uav-marks");
+        _elevationCaret = FalconerHud.Find(root, "wm-uav-elevation-caret");
+        _opticsLabel = FalconerHud.Find<Label>(root, "wm-uav-optics");
+        _recLabel = FalconerHud.Find<Label>(root, "wm-uav-rec");
+        _headingLabel = FalconerHud.Find<Label>(root, "wm-uav-heading");
+        _elevationLabel = FalconerHud.Find<Label>(root, "wm-uav-elevation-value");
+        _ownLabel = FalconerHud.Find<Label>(root, "wm-uav-own");
+        _targetLabel = FalconerHud.Find<Label>(root, "wm-uav-target");
 
-    private static void AddCornerBrackets(VisualElement root)
-    {
-        AddCorner(root, left: 16f, top: 16f, bwLeft: 2f, bwTop: 2f);
-        AddCorner(root, right: 16f, top: 16f, bwRight: 2f, bwTop: 2f);
-        AddCorner(root, left: 16f, bottom: 16f, bwLeft: 2f, bwBottom: 2f);
-        AddCorner(root, right: 16f, bottom: 16f, bwRight: 2f, bwBottom: 2f);
-    }
+        var tape = FalconerHud.Find(root, "wm-uav-tape");
+        if (tape != null)
+        {
+            for (var i = 0; i < TapeTicks; i++)
+            {
+                var tick = new VisualElement { pickingMode = PickingMode.Ignore };
+                tick.AddToClassList("wm-uav-line");
+                tick.style.width = 2f;
+                tape.Add(tick);
+                _tapeTicks[i] = tick;
+                var label = new Label { pickingMode = PickingMode.Ignore };
+                label.AddToClassList("wm-uav-text");
+                label.AddToClassList("wm-uav-small");
+                label.AddToClassList("wm-uav-centre");
+                label.style.width = 40f;
+                label.style.top = 18f;
+                tape.Add(label);
+                _tapeLabels[i] = label;
+            }
+        }
+        // Ten degrees a tick from level to straight down, every third one long.
+        var elevation = FalconerHud.Find(root, "wm-uav-elevation");
+        if (elevation != null)
+        {
+            for (var i = 0; i <= 9; i++)
+            {
+                var major = i % 3 == 0;
+                var tick = new VisualElement { pickingMode = PickingMode.Ignore };
+                tick.AddToClassList("wm-uav-line");
+                tick.style.left = major ? -13f : -7f;
+                tick.style.top = i * ElevationLength / 9f - 1f;
+                tick.style.width = major ? 13f : 7f;
+                tick.style.height = 2f;
+                elevation.Add(tick);
+            }
+        }
+        var reticle = FalconerHud.Find(root, "wm-uav-reticle");
+        if (reticle != null)
+            _nextFov = new FalconerHud.CornerBox(reticle, "wm-uav-line");
 
-    private static void AddCorner(VisualElement root, float? left = null, float? right = null,
-        float? top = null, float? bottom = null, float bwLeft = 0f, float bwRight = 0f, float bwTop = 0f, float bwBottom = 0f)
-    {
-        var corner = new VisualElement { pickingMode = PickingMode.Ignore };
-        corner.style.position = Position.Absolute;
-        corner.style.width = 28f;
-        corner.style.height = 28f;
-        if (left.HasValue) corner.style.left = left.Value;
-        if (right.HasValue) corner.style.right = right.Value;
-        if (top.HasValue) corner.style.top = top.Value;
-        if (bottom.HasValue) corner.style.bottom = bottom.Value;
-        corner.style.borderLeftWidth = bwLeft;
-        corner.style.borderRightWidth = bwRight;
-        corner.style.borderTopWidth = bwTop;
-        corner.style.borderBottomWidth = bwBottom;
-        corner.style.borderLeftColor = BorderOlive;
-        corner.style.borderRightColor = BorderOlive;
-        corner.style.borderTopColor = BorderOlive;
-        corner.style.borderBottomColor = BorderOlive;
-        root.Add(corner);
-    }
+        // Hidden until the first layout pass has sized it, so it never shows at the wrong size.
+        if (_canvas != null)
+            _canvas.style.visibility = Visibility.Hidden;
 
-    private void BuildTopLeftTelemetry(VisualElement root)
-    {
-        var card = MakePanel(28f, null, 24f, null, 260f, null);
-        card.style.paddingLeft = 12f;
-        card.style.paddingRight = 12f;
-        card.style.paddingTop = 8f;
-        card.style.paddingBottom = 8f;
-
-        var title = MakeLabel("FALCONER GCS // UAV-01", 13f, ReticleCyan, FontStyle.Bold);
-        _opticsStatusLabel = MakeLabel("OPTICS : IR // WHITE-HOT", 11f, TextLight);
-        _zoomStatusLabel = MakeLabel("ZOOM   : 1.0x WIDE (72 deg)", 11f, TextLight);
-        _recStatusLabel = MakeLabel("REC 00:00:00   LINK 98% OK", 11f, ReticleAmber);
-
-        card.Add(title);
-        card.Add(_opticsStatusLabel);
-        card.Add(_zoomStatusLabel);
-        card.Add(_recStatusLabel);
-        root.Add(card);
-    }
-
-    private void BuildCompassStrip(VisualElement root)
-    {
-        var holder = new VisualElement { pickingMode = PickingMode.Ignore };
-        holder.style.position = Position.Absolute;
-        holder.style.top = 24f;
-        holder.style.left = Length.Percent(50f);
-        holder.style.width = 460f;
-        holder.style.marginLeft = -230f;
-        holder.style.alignItems = Align.Center;
-
-        var bar = new VisualElement { pickingMode = PickingMode.Ignore };
-        bar.style.width = 460f;
-        bar.style.height = 38f;
-        bar.style.backgroundColor = FrameDark;
-        bar.style.alignItems = Align.Center;
-        bar.style.justifyContent = Justify.Center;
-        SetBorder(bar, BorderOlive, 1f);
-
-        _compassStripLabel = MakeLabel("W   300   330   N   030   060   E", 12f, ReticleCyan, FontStyle.Bold);
-        _compassStripLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-        bar.Add(_compassStripLabel);
-
-        var caret = new VisualElement { pickingMode = PickingMode.Ignore };
-        caret.style.position = Position.Absolute;
-        caret.style.bottom = 1f;
-        caret.style.left = Length.Percent(50f);
-        caret.style.marginLeft = -3f;
-        caret.style.width = 6f;
-        caret.style.height = 6f;
-        caret.style.backgroundColor = ReticleAmber;
-        bar.Add(caret);
-        holder.Add(bar);
-
-        var hdgBox = new VisualElement { pickingMode = PickingMode.Ignore };
-        hdgBox.style.marginTop = 4f;
-        hdgBox.style.paddingLeft = 10f;
-        hdgBox.style.paddingRight = 10f;
-        hdgBox.style.height = 22f;
-        hdgBox.style.backgroundColor = FrameDark;
-        hdgBox.style.justifyContent = Justify.Center;
-        SetBorder(hdgBox, ReticleAmber, 1f);
-
-        _headingBoxLabel = MakeLabel("HDG 000 deg", 11f, ReticleAmber, FontStyle.Bold);
-        hdgBox.Add(_headingBoxLabel);
-        holder.Add(hdgBox);
-
-        root.Add(holder);
-    }
-
-    private void BuildRightAltitudeTape(VisualElement root)
-    {
-        var panel = MakePanel(null, 28f, null, null, 118f, null);
-        panel.style.top = Length.Percent(50f);
-        panel.style.marginTop = -140f;
-        panel.style.paddingLeft = 10f;
-        panel.style.paddingRight = 10f;
-        panel.style.paddingTop = 10f;
-        panel.style.paddingBottom = 10f;
-
-        panel.Add(MakeLabel("ALT AGL", 10f, BorderOlive));
-        _altReadoutLabel = MakeLabel("55.0 m", 15f, ReticleCyan, FontStyle.Bold);
-        _altReadoutLabel.style.marginBottom = 8f;
-        panel.Add(_altReadoutLabel);
-
-        panel.Add(MakeLabel("GIMBAL", 10f, BorderOlive));
-        _pitchReadoutLabel = MakeLabel("-48 deg", 14f, ReticleAmber, FontStyle.Bold);
-        _pitchReadoutLabel.style.marginBottom = 8f;
-        panel.Add(_pitchReadoutLabel);
-
-        var ladder = new VisualElement { pickingMode = PickingMode.Ignore };
-        ladder.style.height = 140f;
-        ladder.style.width = 96f;
-        ladder.style.borderLeftWidth = 1f;
-        ladder.style.borderLeftColor = BorderOlive;
-        ladder.style.paddingLeft = 12f;
-        ladder.style.justifyContent = Justify.SpaceBetween;
-        foreach (var mark in new[] { "-15 deg", "-35 deg", "-55 deg", "-70 deg", "-88 deg" })
-            ladder.Add(MakeLabel(mark, 10f, TextLight));
-
-        _pitchCaret = new VisualElement { pickingMode = PickingMode.Ignore };
-        _pitchCaret.style.position = Position.Absolute;
-        _pitchCaret.style.left = -2f;
-        _pitchCaret.style.top = 70f;
-        _pitchCaret.style.width = 10f;
-        _pitchCaret.style.height = 4f;
-        _pitchCaret.style.backgroundColor = ReticleAmber;
-        ladder.Add(_pitchCaret);
-        panel.Add(ladder);
-
-        root.Add(panel);
-    }
-
-    private void BuildCenterReticle(VisualElement root)
-    {
-        var reticle = new VisualElement { pickingMode = PickingMode.Ignore };
-        reticle.style.position = Position.Absolute;
-        reticle.style.left = Length.Percent(50f);
-        reticle.style.top = Length.Percent(50f);
-        reticle.style.width = 120f;
-        reticle.style.height = 120f;
-        reticle.style.marginLeft = -60f;
-        reticle.style.marginTop = -60f;
-
-        AddLine(reticle, 24f, 59f, 22f, 2f, ReticleCyan);
-        AddLine(reticle, 74f, 59f, 22f, 2f, ReticleCyan);
-        AddLine(reticle, 59f, 24f, 2f, 22f, ReticleCyan);
-        AddLine(reticle, 59f, 74f, 2f, 22f, ReticleCyan);
-        AddLine(reticle, 59f, 59f, 2f, 2f, ReticleAmber);
-
-        AddBracketArm(reticle, 0f, 0f, 16f, 2f, ReticleCyan);
-        AddBracketArm(reticle, 0f, 0f, 2f, 16f, ReticleCyan);
-        AddBracketArm(reticle, 104f, 0f, 16f, 2f, ReticleCyan);
-        AddBracketArm(reticle, 118f, 0f, 2f, 16f, ReticleCyan);
-        AddBracketArm(reticle, 0f, 118f, 16f, 2f, ReticleCyan);
-        AddBracketArm(reticle, 0f, 104f, 2f, 16f, ReticleCyan);
-        AddBracketArm(reticle, 104f, 118f, 16f, 2f, ReticleCyan);
-        AddBracketArm(reticle, 118f, 104f, 2f, 16f, ReticleCyan);
-
-        var lrfBox = new VisualElement { pickingMode = PickingMode.Ignore };
-        lrfBox.style.position = Position.Absolute;
-        lrfBox.style.left = 108f;
-        lrfBox.style.top = 92f;
-        lrfBox.style.paddingLeft = 8f;
-        lrfBox.style.paddingRight = 8f;
-        lrfBox.style.height = 22f;
-        lrfBox.style.backgroundColor = FrameDark;
-        lrfBox.style.justifyContent = Justify.Center;
-        SetBorder(lrfBox, ReticleCyan, 1f);
-
-        _lrfLabel = MakeLabel("LRF 74.0 m", 11f, ReticleAmber, FontStyle.Bold);
-        lrfBox.Add(_lrfLabel);
-        reticle.Add(lrfBox);
-
-        root.Add(reticle);
-    }
-
-    private void BuildBottomPanels(VisualElement root)
-    {
-        var leftPanel = MakePanel(28f, null, null, 24f, 470f, null);
-        leftPanel.style.paddingLeft = 12f;
-        leftPanel.style.paddingRight = 12f;
-        leftPanel.style.paddingTop = 8f;
-        leftPanel.style.paddingBottom = 8f;
-
-        _gridLabel = MakeLabel("UAV GRID : (0,0)   TGT GRID : (0,0)", 11f, TextLight);
-        _marksStatusLabel = MakeLabel("TARGET MARKS REMAINING : 1 / 1", 12f, ReticleAmber, FontStyle.Bold);
-        var hints = MakeLabel("DRAG / WASD: PAN   WHEEL / Q / E: ZOOM   N: OPTICS   F: MARK   ESC: EXIT", 9f, BorderOlive);
-        leftPanel.Add(_gridLabel);
-        leftPanel.Add(_marksStatusLabel);
-        leftPanel.Add(hints);
-        root.Add(leftPanel);
-
-        var rightBar = new VisualElement { pickingMode = PickingMode.Ignore };
-        rightBar.style.position = Position.Absolute;
-        rightBar.style.right = 28f;
-        rightBar.style.bottom = 24f;
-        rightBar.style.flexDirection = FlexDirection.Row;
-        rightBar.style.alignItems = Align.Center;
-
-        _markButtonLabel = MakeControlButton(rightBar, "MARK [F]", ReticleCyan, BorderOlive, FrameButton, TryMarkCenterTarget);
-        _opticsButtonLabel = MakeControlButton(rightBar, "OPTICS [N]", ReticleCyan, BorderOlive, FrameButton, CycleOptics);
-        MakeControlButton(rightBar, "ZOOM - [Q]", TextLight, BorderOlive, FrameButton, () => StepZoom(-1));
-        _zoomButtonLabel = MakeControlButton(rightBar, "ZOOM + [E]", TextLight, BorderOlive, FrameButton, () => StepZoom(1));
-        MakeControlButton(rightBar, "EXIT FEED [ESC]", Color.white, HostileRed, ExitBg, Close, bold: true);
-
-        root.Add(rightBar);
+        FalconerHud.OnDrag(FalconerHud.Find(root, "wm-uav-catcher"), dragging => _viewportDragging = dragging);
+        // Key names are read when the feed opens, so a rebind or another layout shows its own keys.
+        var wheel = Locale.Text("WOMENACE::ui/falconer/wheel", "WHEEL");
+        var drag = Locale.Text("WOMENACE::ui/falconer/drag", "DRAG");
+        FalconerHud.SetText(root, "wm-uav-keys-pan", $"{VanillaBinds.PanLabel()} / {drag}");
+        FalconerHud.SetText(root, "wm-uav-keys-zoom", wheel);
+        FalconerHud.SetText(root, "wm-uav-mark-key", VanillaBinds.Label(MarkKey));
+        FalconerHud.SetText(root, "wm-uav-optics-key", VanillaBinds.Label(OpticsKey));
+        FalconerHud.SetText(root, "wm-uav-zoom-out-key", VanillaBinds.Label(KeyBindPlayerSetting.CamZoomOut));
+        FalconerHud.SetText(root, "wm-uav-zoom-in-key", VanillaBinds.Label(KeyBindPlayerSetting.CamZoomIn));
+        FalconerHud.SetText(root, "wm-uav-exit-key", VanillaBinds.Label(KeyBindPlayerSetting.Back));
+        FalconerHud.OnClick(root, "wm-uav-mark", TryMarkCenterTarget);
+        FalconerHud.OnClick(root, "wm-uav-optics-button", CycleOptics);
+        FalconerHud.OnClick(root, "wm-uav-zoom-out", () => StepZoom(-1));
+        FalconerHud.OnClick(root, "wm-uav-zoom-in", () => StepZoom(1));
+        FalconerHud.OnClick(root, "wm-uav-exit", Close);
     }
 
     private void UpdateHudOverlay()
     {
         if (_overlay == null)
             return;
+        var resized = FalconerHud.Fit(_overlay, _canvas, ref _canvasWidth, ref _canvasScale);
+        if (resized && _canvas != null)
+            _canvas.style.visibility = Visibility.Visible;
+
         var alt = FalconerUavSystem.CurrentAltitude(_uav);
         var tile = _uav.GetTile();
         var elapsed = TimeSpan.FromSeconds(Math.Max(0, Time.unscaledTime - _openedAt));
+        var fov = ZoomFovs[_zoomIndex];
 
-        _opticsStatusLabel.text = $"OPTICS : {OpticsLabels[(int)_optics]}";
-        _zoomStatusLabel.text = $"ZOOM   : {ZoomLabels[_zoomIndex]}";
-        _recStatusLabel.text = $"REC {elapsed:hh\\:mm\\:ss}   LINK 98% OK";
+        SetText(_opticsLabel, $"{OpticsNames[(int)_optics]}\n{FovNames[_zoomIndex]} {fov:0}°");
+        SetText(_recLabel, $"REC {elapsed:hh\\:mm\\:ss}");
 
-        _compassStripLabel.text = FormatCompassTape(_yaw);
-        _headingBoxLabel.text = $"HDG {Mathf.RoundToInt(_yaw) % 360:000} deg";
+        var heading = (_yaw % 360f + 360f) % 360f;
+        SetText(_headingLabel, $"{(int)MathF.Round(heading) % 360:000}");
+        var first = MathF.Ceiling((heading - TapeHalfDegrees) / 5f) * 5f;
+        for (var i = 0; i < TapeTicks; i++)
+        {
+            var tick = _tapeTicks[i];
+            var label = _tapeLabels[i];
+            if (tick == null || label == null)
+                continue;
+            var deg = first + i * 5f;
+            var shown = deg <= heading + TapeHalfDegrees;
+            tick.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            label.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!shown)
+                continue;
+            var x = (deg - heading) * TapeUnitsPerDegree;
+            var n = ((int)deg % 360 + 360) % 360;
+            var major = n % 30 == 0;
+            tick.style.left = x - 1f;
+            tick.style.top = major ? 40f : 46f;
+            tick.style.height = major ? 12f : 6f;
+            label.style.left = x - 20f;
+            label.text = !major ? "" : n switch
+            {
+                0 => "N",
+                90 => "E",
+                180 => "S",
+                270 => "W",
+                _ => (n / 10).ToString(),
+            };
+        }
 
-        _altReadoutLabel.text = $"{alt:0.0} m";
-        _pitchReadoutLabel.text = $"{Mathf.RoundToInt(_pitch):+0;-0;0} deg";
-        var pitchT = Math.Clamp((_pitch - MaxPitch) / (MinPitch - MaxPitch), 0f, 1f);
-        _pitchCaret.style.top = 4f + pitchT * 128f;
+        var elevationY = Math.Clamp(-_pitch, 0f, 90f) / 90f * ElevationLength;
+        if (_elevationCaret != null)
+            _elevationCaret.style.top = elevationY - 3.5f;
+        if (_elevationLabel != null)
+        {
+            _elevationLabel.style.top = elevationY - 9f;
+            _elevationLabel.text = $"{(int)MathF.Round(_pitch)}";
+        }
+
+        // Corners showing what the next zoom step will frame.
+        if (_nextFov != null && (resized || _fovShownFor != _zoomIndex))
+        {
+            _fovShownFor = _zoomIndex;
+            var hasNext = _zoomIndex + 1 < ZoomFovs.Length;
+            _nextFov.Show(hasNext);
+            if (hasNext)
+            {
+                var ratio = MathF.Tan(ZoomFovs[_zoomIndex + 1] * 0.5f * DegToRad) / MathF.Tan(fov * 0.5f * DegToRad);
+                _nextFov.Place(0f, 0f, _canvasWidth * 0.5f * ratio, CanvasCentreY * ratio, 20f, 2f);
+            }
+        }
 
         var uavPos = tile.GetPos();
         var slant = ComputeSlantAndTarget(uavPos.y, out var targetGridText);
-        _lrfLabel.text = $"LRF {slant:0.0} m";
-        _gridLabel.text = $"UAV GRID : ({tile.GetX()}, {tile.GetZ()})   TGT GRID : {targetGridText}";
-        _marksStatusLabel.text = $"TARGET MARKS REMAINING : {FalconerUavSystem.MarksRemaining} / {FalconerUavSystem.MaxMarks}";
-        _markButtonLabel.text = $"MARK {FalconerUavSystem.MarksRemaining}/{FalconerUavSystem.MaxMarks} [F]";
-        _opticsButtonLabel.text = $"OPTICS: {OpticsLabels[(int)_optics].Split('/')[0].Trim()} [N]";
-        _zoomButtonLabel.text = $"{ZoomLabels[_zoomIndex].Split(' ')[0]} + [E]";
+        SetText(_ownLabel, $"UAV {tile.GetX():00}·{tile.GetZ():00}\nALT {alt:0} M AGL");
+        SetText(_targetLabel, $"TGT {targetGridText}  SLANT {slant:0.0} M\nMARKS {FalconerUavSystem.MarksRemaining}/{FalconerUavSystem.MaxMarks}");
 
-        UpdateHostileMarkers();
+        UpdateHostileMarkers(fov);
     }
 
-    private static string FormatCompassTape(float yawDeg)
+    private static void SetText(Label label, string text)
     {
-        var center = Mathf.RoundToInt(yawDeg / 15f) * 15;
-        var parts = new string[7];
-        for (var i = -3; i <= 3; i++)
-        {
-            var deg = ((center + i * 15) % 360 + 360) % 360;
-            parts[i + 3] = deg switch
-            {
-                0 => "N",
-                45 => "NE",
-                90 => "E",
-                135 => "SE",
-                180 => "S",
-                225 => "SW",
-                270 => "W",
-                315 => "NW",
-                _ => $"{deg:000}",
-            };
-        }
-        return string.Join("    ", parts);
+        if (label != null)
+            label.text = text;
     }
 
     private float ComputeSlantAndTarget(float groundY, out string gridText)
@@ -1259,12 +778,12 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
 
         var dist = (groundY - origin.y) / dir.y;
         dist = Math.Clamp(dist, 5f, 999f);
-        var hitPoint = origin + dir * dist;
+        var hitPoint = new Vector3(origin.x + dir.x * dist, origin.y + dir.y * dist, origin.z + dir.z * dist);
         var map = TacticalManager.Get()?.GetMap();
         if (map != null)
         {
             var tp = map.WorldToTilePos(hitPoint);
-            gridText = $"({tp.x}, {tp.y})";
+            gridText = $"{tp.x:00}·{tp.y:00}";
         }
         return dist;
     }
@@ -1297,7 +816,8 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
                 var tile = enemy.GetTile();
                 if (tile == null)
                     continue;
-                var screen = _camera.WorldToScreenPoint(tile.GetPos() + Vector3.up * 1.1f);
+                var tilePos = tile.GetPos();
+                var screen = _camera.WorldToScreenPoint(new Vector3(tilePos.x, tilePos.y + 1.1f, tilePos.z));
                 if (screen.z <= 0.1f)
                     continue;
                 var dx = screen.x - cx;
@@ -1317,15 +837,17 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
             Sound.RightClick();
     }
 
-    private void UpdateHostileMarkers()
+    // Four corner strokes round each target the UAV marked, sized by its distance and the zoom.
+    private void UpdateHostileMarkers(float fov)
     {
-        if (_markersLayer == null || _camera == null || _overlay?.panel == null)
+        if (_marksLayer == null || _camera == null)
             return;
 
-        var markTemplate = Templates.ById<SkillTemplate>(MarkEffectId);
+        var markTemplate = _markTemplate ??= Templates.ById<SkillTemplate>(MarkEffectId);
+        var focal = CanvasCentreY / MathF.Tan(fov * 0.5f * DegToRad);
         var used = 0;
         var tm = TacticalManager.Get();
-        if (tm != null)
+        if (tm != null && markTemplate != null)
         {
             foreach (var baseFaction in tm.GetFactions())
             {
@@ -1337,117 +859,29 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
                     if (enemy == null || !enemy.IsAlive())
                         continue;
                     var tile = enemy.GetTile();
-                    if (tile == null)
+                    if (tile == null || SkillEffects.FindInstance(enemy.GetSkills(), markTemplate) == null)
                         continue;
-                    var marked = markTemplate != null && SkillEffects.FindInstance(enemy.GetSkills(), markTemplate) != null;
-                    if (!marked)
+                    var tilePos = tile.GetPos();
+                    if (!FalconerHud.ToCanvas(_camera, _overlay, _canvasScale, new Vector3(tilePos.x, tilePos.y + 1.1f, tilePos.z), out var x, out var y, out var depth))
                         continue;
-                    var world = tile.GetPos() + Vector3.up * 1.1f;
-                    var screen = _camera.WorldToScreenPoint(world);
-                    if (screen.z <= 0.1f)
-                        continue;
-                    var uiPos = RuntimePanelUtils.ScreenToPanel(_overlay.panel, new Vector2(screen.x, Screen.height - screen.y));
-                    var bracket = BorrowMarker(used++);
-                    bracket.Box.style.display = DisplayStyle.Flex;
-                    bracket.Box.style.left = uiPos.x - 19f;
-                    bracket.Box.style.top = uiPos.y - 19f;
+                    var half = Math.Clamp(MarkHalfSizeMetres * focal / depth, 14f, 160f);
+                    var halfHeight = half * 0.75f;
+                    var box = BorrowMark(used++);
+                    box.Place(x, y, half, halfHeight, MathF.Max(6f, halfHeight * 0.45f), 2f);
+                    box.Show(true);
                 }
             }
         }
 
-        for (var i = used; i < _markerPool.Count; i++)
-            _markerPool[i].Box.style.display = DisplayStyle.None;
+        for (var i = used; i < _marks.Count; i++)
+            _marks[i].Show(false);
     }
 
-    private TargetBracket BorrowMarker(int index)
+    private FalconerHud.CornerBox BorrowMark(int index)
     {
-        while (_markerPool.Count <= index)
-        {
-            var box = new VisualElement { pickingMode = PickingMode.Ignore };
-            box.style.position = Position.Absolute;
-            box.style.width = 38f;
-            box.style.height = 38f;
-            SetBorder(box, HostileRed, 2f);
-
-            var tag = MakeLabel("MARKED", 9f, HostileRed, FontStyle.Bold);
-            tag.style.position = Position.Absolute;
-            tag.style.left = 0f;
-            tag.style.top = -14f;
-            box.Add(tag);
-
-            _markersLayer.Add(box);
-            _markerPool.Add(new TargetBracket { Box = box, Tag = tag });
-        }
-        return _markerPool[index];
-    }
-
-    private static VisualElement MakePanel(float? left, float? right, float? top, float? bottom, float? width, float? height)
-    {
-        var panel = new VisualElement { pickingMode = PickingMode.Ignore };
-        panel.style.position = Position.Absolute;
-        panel.style.backgroundColor = FrameDark;
-        SetBorder(panel, BorderOlive, 1f);
-        if (left.HasValue) panel.style.left = left.Value;
-        if (right.HasValue) panel.style.right = right.Value;
-        if (top.HasValue) panel.style.top = top.Value;
-        if (bottom.HasValue) panel.style.bottom = bottom.Value;
-        if (width.HasValue) panel.style.width = width.Value;
-        if (height.HasValue) panel.style.height = height.Value;
-        return panel;
-    }
-
-    private static Label MakeLabel(string text, float fontSize, Color colour, FontStyle style = FontStyle.Normal)
-    {
-        var label = new Label(text) { pickingMode = PickingMode.Ignore };
-        label.style.fontSize = fontSize;
-        label.style.color = colour;
-        label.style.unityFontStyleAndWeight = style;
-        return label;
-    }
-
-    private static Label MakeControlButton(VisualElement parent, string initialText, Color textColour, Color borderColour, Color bgColour, Action onClick, bool bold = false)
-    {
-        var btn = new Button(onClick) { focusable = false };
-        btn.style.height = 34f;
-        btn.style.marginLeft = 8f;
-        btn.style.paddingLeft = 12f;
-        btn.style.paddingRight = 12f;
-        btn.style.justifyContent = Justify.Center;
-        btn.style.alignItems = Align.Center;
-        btn.style.backgroundColor = bgColour;
-        SetBorder(btn, borderColour, 1.2f);
-
-        var label = MakeLabel(initialText, 11f, textColour, bold ? FontStyle.Bold : FontStyle.Normal);
-        btn.Add(label);
-        parent.Add(btn);
-        return label;
-    }
-
-    private static void AddLine(VisualElement parent, float left, float top, float width, float height, Color colour)
-    {
-        var line = new VisualElement { pickingMode = PickingMode.Ignore };
-        line.style.position = Position.Absolute;
-        line.style.left = left;
-        line.style.top = top;
-        line.style.width = width;
-        line.style.height = height;
-        line.style.backgroundColor = colour;
-        parent.Add(line);
-    }
-
-    private static void AddBracketArm(VisualElement parent, float left, float top, float width, float height, Color colour)
-        => AddLine(parent, left, top, width, height, colour);
-
-    private static void SetBorder(VisualElement element, Color colour, float width)
-    {
-        element.style.borderLeftWidth = width;
-        element.style.borderRightWidth = width;
-        element.style.borderTopWidth = width;
-        element.style.borderBottomWidth = width;
-        element.style.borderLeftColor = colour;
-        element.style.borderRightColor = colour;
-        element.style.borderTopColor = colour;
-        element.style.borderBottomColor = colour;
+        while (_marks.Count <= index)
+            _marks.Add(new FalconerHud.CornerBox(_marksLayer, "wm-uav-line"));
+        return _marks[index];
     }
 
     private void EnsureDriver()
@@ -1477,9 +911,5 @@ public sealed class FalconerCameraDriver : MonoBehaviour
 {
     public FalconerCameraDriver(IntPtr pointer) : base(pointer) { }
 
-    public void LateUpdate()
-    {
-        try { FalconerCameraFeedSystem.Instance?.Tick(); }
-        catch { }
-    }
+    public void LateUpdate() => FalconerCameraFeedSystem.Instance?.Tick();
 }

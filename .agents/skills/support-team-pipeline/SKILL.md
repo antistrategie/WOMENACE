@@ -88,7 +88,15 @@ any of them alone. The steps, in order:
    is drawn folded for carrying, as vanilla draws its standing heavy weapons, by a `fold` block in
    place of `axis` (`scripts/weapon/render_weapon.py`'s header documents its keys): it parts the
    prop with the `split` rules of `states.json`, folds the legs onto the body and frames the base
-   to the left with the body rising.
+   to the left with the body rising. `foot_off` false fits the whole weapon in the wide icons, for
+   one with no mount to run off the frame's foot, and `square_span_m` (metres, or `"fit"` round
+   the whole silhouette), `square_center` and `square_turn` frame the square catalogue icon
+   (`scripts/weapon/weapon_icons.py`'s header).
+
+Every FBX `states.json` reads (members, props, extra sources) and every texture the install
+copies comes out of these steps, so the team rebuilds from the client and the repository alone.
+A prop the client does not have is made from the exports by a step of its own, never by hand in
+the work folder.
 
 An FBX export differs from the last one in its creation date and object ids, so a rerun shows the
 FBXs as changed even when nothing in them is.
@@ -145,6 +153,15 @@ line of still states joined by transitions (see 4).
 - A member can play another member's clip (`"of"`, the crew share one rig), and so can an
   `upper` hold. `upper` may be a list, held in order, so a later hold wins on the bones both
   name.
+- A crew whose exports carry the skeleton's top transform as an armature object named `root`,
+  not as a bone, sets `"promote_root"`, which makes it the `root` bone each member's place is
+  read and keyed on.
+- `"donor_prefix"` has every member play the donor clips from another rig's import of them, an
+  extra source exported with the same clip set, in place of her own.
+- A prop held on one hand (`"match"`) can take the carrier's other hand as a reference scene
+  has it (`"grips_ref"`), and the match's `"offset"` moves it in its own space.
+- `"spine_twist"` turns a held pose's spine about the vertical while her head and right arm
+  keep their aim.
 - A sling's `"tilt"` turns the placed prop and its grips about the contact point, so a lean
   can be tried without working the grips out again.
 - A sling's `"ride"` places the prop on the ride bone's own frame (`"at"`, `"rot"`), and
@@ -246,6 +263,12 @@ line of still states joined by transitions (see 4).
   close in), faded so neither end moves. `"coat"` turns the coat's chains with how far the leg
   IK moved her thighs off the blended pose (stepping, kneeling, the hips sinking), where the
   blended coat otherwise lets the legs through.
+- In a transition a part can come, travel and go on its own: its `"phases"` take it through
+  world points (`"world_path"`), scaled up from nothing and back down to it, or grow it into its
+  end placement (`"scale_in"`), and a hinged part turns on its parent (`"hinge"`). A rotor turns
+  with `"spins"`, steadily through a state or eased up and down in windows of a transition.
+- `"flat_hands"` lays her hands flat once any grab has set her arms, for palms on a flat face,
+  and a grab's `"elbow_clear"` keeps a reaching elbow off her torso.
 - Check an animation over many frames, not one: scan every bone for single-frame jumps (more than
   4 cm in a frame and three times its speed either side), measure each hand against what it holds
   (the palm's gap to the part's surface, the forearm's clearance and the wrist's bend off the
@@ -267,13 +290,14 @@ every parameter the driver of vanilla's `animator.construct_soldier` (the templa
 - The states, their `loop` flags, which one has a `travel`, and the `crew` come from
   `states.json`. Idle is the body, `<team>_default.fbx`, and every other state is
   `<team>_<state>.fbx`. The controller needs Run, AimIn, AimHold, Fire, Hit, Vault and Death,
-  and Kneel for a team without a `line`.
+  Kneel for a team without a `line`, and the state of each of its `triggers`.
 - `bake.json` holds what only the bake reads: `canon_height` and `head_bone_height` (GFL2 metres,
   the scale comes from the head bones), `muzzle_marker`, `damage_height`, the renderer
   `stowed_while_aiming`, the props' `prop_texture_sets`, the `ramps` by part with a
   `default_ramp`, the vanilla clips whose `events` a state takes, and where Fire hands back to
   AimHold (`fire_exit`, `fire_blend`), which comes later and slower for a Fire that runs on past
-  the shot. `line` and `aim_from` set up a deployed line (below).
+  the shot. `line` and `aim_from` set up a deployed line, `rifle` a rifle member and `triggers`
+  one-shot states (below).
 - The materials come from `Gfl2Materials`, which every bake of a GFL2 rip shares.
 - A state FBX has no meshes, so Unity collapses its single root node and its curves miss the
   body's paths. The bake moves every path onto the body's and logs how many curves bind (all).
@@ -295,9 +319,16 @@ every parameter the driver of vanilla's `animator.construct_soldier` (the templa
   starts on `aim_from` (the line's last state by default), so AimOut hands back there or goes
   along the line from it. `Speed` leaves any bridge for Run at once, since the game moves the
   team without waiting for it.
+- Each of `triggers` (`state`, `param`, `from`) is a one-shot state: the `param` trigger, added
+  to the controller when it has none of that name, plays the `states.json` state from the
+  controller state `from` (IdleDeployed by default), and it goes back there at its end. A
+  trigger whose `from` the controller does not have fails the bake.
 - Run takes vanilla's sprint footstep events and Vault the vanilla crossing's events.
 - Materials go on the Doll shaders (`Womenace/DollToon` with the rmo as `_MaskMap`, the shared
-  face SDF, the eye shaders). The crew's own ramps are not extracted, so they borrow the nearest.
+  face SDF, the eye shaders). A set that ships `_smo` in place of `_rmo` (a scene prop's) has its
+  first channel read as smoothness, and a see-through crew part (`ubertrans`) goes on
+  `Womenace/DollToonTrans` with its `_da` albedo. The crew's own ramps are not extracted, so they
+  borrow the nearest.
   Every material is built before any is assigned: building one imports its textures, which can
   reimport the body FBX and undo assignments already made.
 - The muzzle sits on `muzzle_marker`, a marker `build_team_states.py` places at the weapon's tip,
@@ -338,10 +369,16 @@ the weapon's icons (the `icons` step):
 
 - Bark and slot: the leader's face, cut as a Doll's bark is, from a head box per member
   (`heads`, left to right, in the whole-team art) and the leader's place among them (`lead`).
+  A leader whose helmet or hood stands well out past her head box has `bark_head`, a box round
+  the whole headgear that frames the bark and slot in its place, so her head stays in the middle
+  of the frame.
 - Stand images: the leader in front, cut from the art by `front_outline` (a polygon round her and
   what she holds, in the art's pixels, feathered), the others smaller and dimmed behind her,
   fitted to the unit window's and the hiring screen's crops (both read from vanilla's UXML).
   Trace the outline on the art with a grid over it, and check the stand image after.
+  `back_head_top` and `back_offset_x` in `sprites` (stand-image pixels) set how far below the
+  crew's box top the heads behind her sit and how far right that layer moves, for crew her
+  figure would hide.
 - Emblem: the skill icon over the faction logo in white with a black outline. The badges follow
   as for a Doll (`scripts/doll/make_doll_sprites.py`).
 - `unit_type`: the skill icon in white with black edges for the unit window's squad type.

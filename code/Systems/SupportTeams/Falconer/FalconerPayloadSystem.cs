@@ -1,6 +1,3 @@
-using AccessTools = HarmonyLib.AccessTools;
-using HarmonyMethod = HarmonyLib.HarmonyMethod;
-using HarmonyPatcher = HarmonyLib.Harmony;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.Injection;
 using Il2CppInterop.Runtime.InteropTypes;
@@ -12,6 +9,8 @@ using Il2CppMenace.Tactical.TileEffects;
 using Il2CppStem;
 using Jiangyu.Sdk;
 using UnityEngine;
+using NQuaternion = System.Numerics.Quaternion;
+using NVector3 = System.Numerics.Vector3;
 
 namespace WOMENACE.Code;
 
@@ -169,12 +168,34 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     private readonly List<FallingMine> _fallingMines = new();
     private readonly List<ActiveSwarmDeploy> _swarmDeploys = new();
     private readonly List<ActiveSwarmStrike> _swarmStrikes = new();
-    private HarmonyPatcher _harmony;
     private Actor _lastLoiterOwner;
     private Skill _lastLoiterSkill;
     private IntPtr _loiterPrefabAppliedFor;
-    private bool _pendingLoiterScan;
-    private int _lastRoundSeen = -1;
+    private IntPtr _loiterEntityTemplate;
+    private float _loiterScanUntil = -1f;
+    private float _aiPauseUntil;
+    private Tile _pendingMineStart;
+    private Tile _pendingMineDirection;
+    private readonly HashSet<string> _reported = new();
+
+    // Projectiles are pooled, so one dressed as a drone can come back for another skill. What was
+    // hidden or added is recorded here and undone when the projectile is next fired.
+    private sealed class DressedProjectile
+    {
+        public readonly List<Renderer> Hidden = new();
+        public readonly List<TrailRenderer> Trails = new();
+        public GameObject Visual;
+    }
+
+    private readonly Dictionary<IntPtr, DressedProjectile> _dressed = new();
+
+    // A deployed drone's actor appears a few frames after the skill resolves, so the scan for it
+    // runs for this long and then gives up.
+    private const float LoiterScanSeconds = 3f;
+
+    // The AI waits for a dive to land, and never longer than this, so a dive that fails to
+    // resolve cannot stall the enemy turn.
+    private const float AiPauseGraceSeconds = 1.5f;
 
     private static bool _driverRegistered;
     private GameObject _driver;
@@ -183,55 +204,58 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     public override void OnInit()
     {
         Instance = this;
-        _harmony = new HarmonyPatcher("WOMENACE.FalconerPayloadSystem");
-        var aiProcess = AccessTools.Method(typeof(AIFaction), "Process");
-        if (aiProcess != null)
-            _harmony.Patch(aiProcess, prefix: new HarmonyMethod(typeof(FalconerPayloadSystem), nameof(PauseAiDuringDive)));
+        Context.Patches.Prefix("Il2CppMenace.Tactical.AI.AIFaction", "Process", PauseAiDuringDive);
         foreach (var type in new[] { "Il2CppMenace.Tactical.Projectile", "Il2CppMenace.Tactical.ArcProjectile" })
             Context.Patches.Postfix(type, "SetTarget", OnProjectileTarget);
-        Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "OnMissionStarted", 0, OnSkillMissionStarted);
-        Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "OnRoundStart", 0, OnRoundStart);
         Context.Patches.Prefix("Il2CppMenace.Tactical.Skills.Skill", "GetMuzzle", 7, OnSkillGetMuzzlePre);
         Context.Patches.Prefix("Il2CppMenace.Tactical.Skills.Skill", "Use", 2, OnSkillUsePre);
+        Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "Use", 2, OnSkillUsePost);
         Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "OnUse", 3, OnSkillUsed);
         Context.Patches.Postfix("Il2CppMenace.Tactical.TacticalManager", "InvokeOnMovement", OnMovementStep);
         Context.Patches.Postfix("Il2CppMenace.Tactical.TacticalManager", "InvokeOnTurnEnd", OnTurnEnd);
-        Context.Patches.Postfix("Il2CppMenace.Tactical.Entity", "Die", OnEntityDied);
-        Context.Patches.Prefix("Il2CppMenace.Tactical.Map", "UpdateVisibilityForActor", 1, OnMapUpdateVisibilityForActor);
+        Context.Patches.Postfix("Il2CppMenace.Tactical.TacticalManager", "InvokeOnDeath", OnEntityDied);
+        // UpdateVisibilityForActor goes through UpdateVisibility, so this one prefix covers both.
         Context.Patches.Prefix("Il2CppMenace.Tactical.Map", "UpdateVisibility", 4, OnMapUpdateVisibility);
+        Context.Hooks.Subscribe<MissionStartedContext>(_ => OnMissionStarted());
+        Context.Hooks.Subscribe<RoundStartedContext>(_ => OnRoundStart());
     }
 
-    // Prevents player_falconer_loiter_drone from revealing even its own tile or a 1-tile ring
-    // so enemy AI is never deterred from entering the 3-tile ambush zone.
-    private void OnMapUpdateVisibilityForActor(PatchInfo info)
-    {
-        try
-        {
-            if (Arg<Actor>(info, 0)?.GetTemplate()?.GetID() == LoiterEntityId)
-                info.Skip = true;
-        }
-        catch { }
-    }
-
+    // The loitering drone reveals nothing, not even its own tile, so the AI is never warned off
+    // the ambush zone. This runs for every visibility update in the mission, so it compares
+    // template pointers and never marshals an ID string.
     private void OnMapUpdateVisibility(PatchInfo info)
     {
+        if (info.Args is not { Count: > 3 } args || args[3] is not Il2CppObjectBase boxed)
+            return;
         try
         {
-            if (Arg<Actor>(info, 3)?.GetTemplate()?.GetID() == LoiterEntityId)
+            if (_loiterEntityTemplate == IntPtr.Zero)
+                _loiterEntityTemplate = Templates.ById<EntityTemplate>(LoiterEntityId)?.Pointer ?? IntPtr.Zero;
+            var template = boxed.TryCast<Actor>()?.GetTemplate();
+            if (template != null && template.Pointer == _loiterEntityTemplate)
                 info.Skip = true;
         }
-        catch { }
+        catch (Exception ex) { ReportOnce("visibility", ex); }
     }
 
-    public override void OnTemplatesApplied() => _loiterPrefabAppliedFor = IntPtr.Zero;
+    public override void OnTemplatesApplied()
+    {
+        _loiterPrefabAppliedFor = IntPtr.Zero;
+        _loiterEntityTemplate = IntPtr.Zero;
+    }
+
+    private void ReportOnce(string what, Exception ex)
+    {
+        if (_reported.Add(what))
+            Context.Log.Warn($"falconer payload: {what} failed: {ex.GetType().Name}: {ex.Message}");
+    }
+
+    private static void Report(string what, Exception ex) => Instance?.ReportOnce(what, ex);
 
     public override void OnSceneLoaded(int buildIndex, string sceneName) => ClearAll();
 
     public override void OnUnload()
     {
-        try { _harmony?.UnpatchSelf(); }
-        catch { }
-        _harmony = null;
         ClearAll();
         if (_driver != null)
         {
@@ -242,9 +266,13 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             Instance = null;
     }
 
-    // Hijacks AI turn priority while a loitering drone is diving so the target cannot fire or act
-    // before the ambush strike resolves.
-    private static bool PauseAiDuringDive() => !(Instance != null && Instance._dives.Count > 0);
+    // The AI holds its turn while a loitering drone dives, so the target cannot fire or act before
+    // the strike lands.
+    private void PauseAiDuringDive(PatchInfo info)
+    {
+        if (_dives.Count > 0 && Time.unscaledTime < _aiPauseUntil)
+            info.Skip = true;
+    }
 
     private void ClearAll()
     {
@@ -277,20 +305,20 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         _swarmStrikes.Clear();
         _lastLoiterOwner = null;
         _lastLoiterSkill = null;
-        _pendingLoiterScan = false;
-        _lastRoundSeen = -1;
+        _loiterScanUntil = -1f;
+        _pendingMineStart = null;
+        _pendingMineDirection = null;
+        _dressed.Clear();
     }
 
-    private void OnSkillMissionStarted(PatchInfo info)
+    // A loaded save brings its loitering drones back as plain units, so they are found again here
+    // and their watch resumes.
+    private void OnMissionStarted()
     {
-        try
-        {
-            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var id = skill?.GetTemplate()?.GetID();
-            if (id == LoiterSkillId || id == DirectStrikeId)
-                ApplyDroneLaunchPrefabs();
-        }
-        catch { }
+        try { ApplyDroneLaunchPrefabs(); }
+        catch (Exception ex) { ReportOnce("drone launch prefabs", ex); }
+        try { ScanForNewLoiterDrones(); }
+        catch (Exception ex) { ReportOnce("loiter rescan", ex); }
     }
 
     // Shares the loitering drone's skybot-speed ProjectileData (with Falconer's UAV prefab) onto
@@ -301,26 +329,35 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         var loiter = Templates.ById<SkillTemplate>(LoiterSkillId);
         if (loiter == null || loiter.Pointer == _loiterPrefabAppliedFor)
             return;
+        if (!SummonLaunch.Apply(loiter, VehicleModels.FalconerLoiterDrone, Context))
+            return;
         _loiterPrefabAppliedFor = loiter.Pointer;
-        var projectile = loiter.ProjectileData;
-        var falcon = Templates.ById<SkillTemplate>(FalconDeployId);
-        if (projectile != null && falcon?.ProjectileData?.Pointer == projectile.Pointer)
-            return;
-        var model = Context.Assets.Load<GameObject>(VehicleModels.AssetFor(VehicleModels.FalconerLoiterDrone));
-        if (projectile == null || model == null)
-            return;
-        projectile.Prefab = model;
 
+        var falcon = Templates.ById<SkillTemplate>(FalconDeployId);
         var direct = Templates.ById<SkillTemplate>(DirectStrikeId);
         if (direct != null)
         {
-            direct.ProjectileData = projectile;
+            direct.ProjectileData = loiter.ProjectileData;
             var explosionId = ResolveWarheadExplosionId();
             direct.DefaultSoundOnImpact = explosionId;
+            // A clone owns its list but shares the entries with the vanilla skill it copies, so each
+            // entry is replaced by a copy rather than written to.
             var surfaces = direct.ImpactOnSurface;
             for (var i = 0; surfaces != null && i < surfaces.Count; i++)
-                if (surfaces[i] != null)
-                    surfaces[i].SoundOnImpact = explosionId;
+            {
+                var source = surfaces[i];
+                if (source == null)
+                    continue;
+                surfaces[i] = new SkillOnSurfaceDefinition((SurfaceType)i)
+                {
+                    ImpactEffect = source.ImpactEffect,
+                    Decals = source.Decals,
+                    DecalChance = source.DecalChance,
+                    RicochetChance = source.RicochetChance,
+                    SoundOnRicochet = source.SoundOnRicochet,
+                    SoundOnImpact = explosionId,
+                };
+            }
             var hitSounds = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Il2CppStem.ID>(1);
             hitSounds[0] = explosionId;
             direct.SoundsOnHit = hitSounds;
@@ -337,7 +374,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (rocket?.SoundsOnHit != null && rocket.SoundsOnHit.Length > 0)
                 return rocket.SoundsOnHit[0];
         }
-        catch { }
+        catch (Exception ex) { Report("resolve warhead explosion id", ex); }
         return new Il2CppStem.ID(-389963078, 535857961);
     }
 
@@ -349,7 +386,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (falcon?.SoundsOnUse != null && falcon.SoundsOnUse.Length > 0)
                 return falcon.SoundsOnUse[0];
         }
-        catch { }
+        catch (Exception ex) { Report("resolve drone launch id", ex); }
         return new Il2CppStem.ID(-1583282670, 1762003860);
     }
 
@@ -360,7 +397,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             var instance = SoundManager.GetSoundInstance(ResolveWarheadExplosionId());
             instance?.Play3D(pos);
         }
-        catch { }
+        catch (Exception ex) { Report("play warhead explosion", ex); }
     }
 
     internal static void PlayDroneLaunch(Vector3 pos)
@@ -370,11 +407,12 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             var instance = SoundManager.GetSoundInstance(ResolveDroneLaunchId());
             instance?.Play3D(pos);
         }
-        catch { }
+        catch (Exception ex) { Report("play drone launch", ex); }
     }
 
-    // Replace the grenade shell mesh, trails, and smoke particles on Direct Strike and
-    // Loitering Ambush projectiles with a spinning coaxial Falconer UAV.
+    // Direct Strike and Loitering Ambush fly a coaxial Falconer UAV in place of the grenade shell,
+    // its trails and its smoke. Mine Dispenser's shell is hidden too, since its run flies its own
+    // drone.
     private void OnProjectileTarget(PatchInfo info)
     {
         try
@@ -382,17 +420,22 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             var projectile = (info.Instance as Il2CppObjectBase)?.TryCast<Projectile>();
             if (projectile == null)
                 return;
-            var template = projectile.m_Skill?.GetTemplate()?.TryCast<SkillTemplate>();
-            var id = template?.GetID();
+            if (_dressed.Remove(projectile.Pointer, out var previous))
+                Undress(previous);
+            var id = projectile.m_Skill?.GetTemplate()?.GetID();
             if (id != DirectStrikeId && id != LoiterSkillId && id != MineDispenserId)
                 return;
 
+            var dressed = new DressedProjectile();
             var renderers = projectile.GetComponentsInChildren(Il2CppType.Of<Renderer>(), true);
             for (var i = 0; renderers != null && i < renderers.Length; i++)
             {
                 var r = renderers[i]?.TryCast<Renderer>();
-                if (r != null)
+                if (r != null && r.enabled)
+                {
                     r.enabled = false;
+                    dressed.Hidden.Add(r);
+                }
             }
             var trails = projectile.GetComponentsInChildren(Il2CppType.Of<TrailRenderer>(), true);
             for (var i = 0; trails != null && i < trails.Length; i++)
@@ -401,31 +444,29 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 if (tr != null)
                 {
                     tr.Clear();
-                    tr.enabled = false;
+                    if (tr.enabled)
+                    {
+                        tr.enabled = false;
+                        dressed.Trails.Add(tr);
+                    }
                 }
             }
             var particles = projectile.GetComponentsInChildren(Il2CppType.Of<ParticleSystem>(), true);
             for (var i = 0; particles != null && i < particles.Length; i++)
-            {
-                var ps = particles[i]?.TryCast<ParticleSystem>();
-                if (ps != null)
-                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            }
+                particles[i]?.TryCast<ParticleSystem>()?.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _dressed[projectile.Pointer] = dressed;
 
-            // Mine Dispenser drives its own coaxial flyover prop in ActiveMineRun.
             if (id == MineDispenserId)
                 return;
-
             var model = Context.Assets.Load<GameObject>(VehicleModels.AssetFor(VehicleModels.FalconerUav));
             if (model == null)
                 return;
-
             var visual = UnityEngine.Object.Instantiate(model, projectile.transform);
             visual.name = id == DirectStrikeId ? "DirectStrikeDroneProjectile" : "LoiterDroneProjectile";
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
-            var scale = id == DirectStrikeId ? DirectDroneScale : WaiterPropScale;
-            visual.transform.localScale = Vector3.one * scale;
+            visual.transform.localScale = Vector3.one * (id == DirectStrikeId ? DirectDroneScale : WaiterPropScale);
+            dressed.Visual = visual;
         }
         catch (Exception ex)
         {
@@ -433,16 +474,22 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         }
     }
 
-    private void OnRoundStart(PatchInfo info)
+    private static void Undress(DressedProjectile dressed)
+    {
+        if (dressed.Visual != null)
+            UnityEngine.Object.Destroy(dressed.Visual);
+        foreach (var r in dressed.Hidden)
+            if (r != null)
+                r.enabled = true;
+        foreach (var tr in dressed.Trails)
+            if (tr != null)
+                tr.enabled = true;
+    }
+
+    private void OnRoundStart()
     {
         if (_loiters.Count == 0)
             return;
-        var tm = TacticalManager.Get();
-        var round = tm != null ? tm.GetRound() : -1;
-        if (round >= 0 && round == _lastRoundSeen)
-            return;
-        _lastRoundSeen = round;
-
         for (var i = _loiters.Count - 1; i >= 0; i--)
         {
             var waiter = _loiters[i];
@@ -468,7 +515,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             return;
         try
         {
-            var entity = (info.Instance as Il2CppObjectBase)?.TryCast<Entity>();
+            var entity = Arg<Entity>(info, 0);
             if (entity == null)
                 return;
             for (var i = _loiters.Count - 1; i >= 0; i--)
@@ -479,7 +526,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 _loiters.RemoveAt(i);
             }
         }
-        catch { }
+        catch (Exception ex) { ReportOnce("loiter death", ex); }
     }
 
     private void ScanForNewLoiterDrones()
@@ -501,20 +548,40 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                     continue;
 
                 var tile = actor.GetTile();
+                var (owner, skill) = _lastLoiterOwner != null ? (_lastLoiterOwner, _lastLoiterSkill) : FindLoiterOwner(faction);
                 var waiter = new WaiterDrone
                 {
                     Actor = actor,
                     ZoneTile = tile,
-                    Owner = _lastLoiterOwner,
-                    Skill = _lastLoiterSkill,
+                    Owner = owner,
+                    Skill = skill,
                     RoundsLeft = LoiterLifetimeRounds,
                 };
                 BuildAmbushRing(waiter, tile);
                 _loiters.Add(waiter);
-                _pendingLoiterScan = false;
+                _loiterScanUntil = -1f;
                 Context.Log.Debug($"falconer payload: loitering drone deployed on ({tile.GetX()}, {tile.GetZ()})");
             }
         }
+    }
+
+    // After a load nothing records who launched a drone, so its strike is credited to whichever
+    // unit on the side carries the launch skill.
+    private static (Actor Owner, Skill Skill) FindLoiterOwner(BaseFaction faction)
+    {
+        foreach (var actor in faction.GetActors())
+        {
+            if (actor == null || !actor.IsAlive())
+                continue;
+            var skills = actor.GetSkills()?.GetAllSkills();
+            for (var i = 0; skills != null && i < skills.Count; i++)
+            {
+                var skill = skills[i]?.TryCast<Skill>();
+                if (skill?.GetTemplate()?.GetID() == LoiterSkillId)
+                    return (actor, skill);
+            }
+        }
+        return (null, null);
     }
 
     // Draws a terrain-hugging red grid perimeter border matching the exact in-game tiles inside
@@ -650,7 +717,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (actor != null)
                 CheckTrigger(actor, actor.GetTile());
         }
-        catch { }
+        catch (Exception ex) { Report("on turn end", ex); }
     }
 
     private void CheckTrigger(Actor mover, Tile tile)
@@ -691,7 +758,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
 
         var startPos = zoneTile.GetPos() + Vector3.up * 0.65f;
         try { waiter.Skill?.TriggerDisplayText(waiter.Actor ?? target); }
-        catch { }
+        catch (Exception ex) { Report("launch dive strike", ex); }
 
         var model = Context.Assets.Load<GameObject>(VehicleModels.AssetFor(VehicleModels.FalconerLoiterDrone));
         GameObject prop = null;
@@ -713,7 +780,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (agent?.m_Faction?.TryCast<AIFaction>() is { } aiFaction)
                 agent.m_SleepUntil = MathF.Max(agent.m_SleepUntil, aiFaction.m_Time + TakeOffDuration + DiveDuration + 0.2f);
         }
-        catch { }
+        catch (Exception ex) { Report("launch dive strike", ex); }
 
         // Hide the dormant unit's visual during takeoff and keep it alive until ResolveDiveImpact
         // so the AI does not see a dead/missing target mid-step while AIFaction.Process is paused.
@@ -733,6 +800,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             LastTargetPos = targetPos,
             Elapsed = 0f,
         });
+        _aiPauseUntil = Time.unscaledTime + TakeOffDuration + DiveDuration + AiPauseGraceSeconds;
         EnsureDriver();
         Context.Log.Debug($"falconer payload: loiter drone activated on ({zoneTile.GetX()}, {zoneTile.GetZ()}) pursuing '{target.GetTemplate()?.GetID()}'");
     }
@@ -754,7 +822,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                     r.enabled = false;
             }
         }
-        catch { }
+        catch (Exception ex) { Report("hide actor renderers", ex); }
     }
 
     private static void DespawnLoiterActor(Actor actor)
@@ -766,20 +834,41 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             HideActorRenderers(actor);
             actor.Die();
         }
-        catch { }
+        catch (Exception ex) { Report("despawn loiter actor", ex); }
     }
 
+    // Each part runs on its own, so one that throws never stops a dive landing and the AI resuming.
     internal void Tick()
     {
-        if (_pendingLoiterScan)
-            ScanForNewLoiterDrones();
-
         var dt = Time.deltaTime;
-        TickDives(dt);
-        TickMineRuns(dt);
-        TickFallingMines(dt);
-        TickSwarmDeploys(dt);
-        TickSwarmStrikes(dt);
+        if (_loiterScanUntil >= 0f)
+        {
+            if (Time.unscaledTime > _loiterScanUntil)
+                _loiterScanUntil = -1f;
+            try { ScanForNewLoiterDrones(); }
+            catch (Exception ex) { ReportOnce("loiter scan", ex); _loiterScanUntil = -1f; }
+        }
+        try { TickDives(dt); }
+        catch (Exception ex) { ReportOnce("dive", ex); AbortDives(); }
+        try { TickMineRuns(dt); }
+        catch (Exception ex) { ReportOnce("mine run", ex); }
+        try { TickFallingMines(dt); }
+        catch (Exception ex) { ReportOnce("falling mine", ex); }
+        try { TickSwarmDeploys(dt); }
+        catch (Exception ex) { ReportOnce("swarm deploy", ex); }
+        try { TickSwarmStrikes(dt); }
+        catch (Exception ex) { ReportOnce("swarm strike", ex); }
+    }
+
+    private void AbortDives()
+    {
+        foreach (var dive in _dives)
+        {
+            if (dive.Prop != null)
+                UnityEngine.Object.Destroy(dive.Prop);
+            DespawnLoiterActor(dive.LoiterActor);
+        }
+        _dives.Clear();
     }
 
     private const int MineDropCount = 5;
@@ -804,7 +893,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             muzzle.transform.localPosition = new Vector3(0f, 1.0f, 0.35f);
             muzzle.transform.localRotation = Quaternion.identity;
         }
-        catch { }
+        catch (Exception ex) { Report("on skill get muzzle pre", ex); }
     }
 
     private static Transform FindChildRecursive(Transform root, string name)
@@ -825,9 +914,9 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         return null;
     }
 
-    // Captures SelectedTiles[0] (start) and SelectedTiles[1] (direction/end) on Skill.Use BEFORE
-    // the engine clears SelectedTiles, and intercepts Swarm: Harassment and Swarm: Coordinated
-    // Strike to drive 3-drone formation hover and synchronised flight cleanly.
+    // Mine Dispenser's two picked tiles are read before Skill.Use clears SelectedTiles, and its run
+    // starts in the postfix once Use has accepted the skill. The swarm skills replace Use outright
+    // with their own formation flights.
     private void OnSkillUsePre(PatchInfo info)
     {
         try
@@ -836,29 +925,19 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             var id = skill?.GetTemplate()?.GetID();
             if (id == MineDispenserId)
             {
-                var actor = skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor();
-                Tile startTile = null;
-                Tile dirTile = null;
                 var selected = skill.SelectedTiles;
-                if (selected != null && selected.Count > 0)
-                {
-                    startTile = selected[0];
-                    if (selected.Count >= 2)
-                        dirTile = selected[1];
-                }
-                startTile ??= Arg<Tile>(info, 0);
-                if (startTile != null)
-                    LaunchMineDispenserRun(actor, skill, startTile, dirTile);
+                _pendingMineStart = selected != null && selected.Count > 0 ? selected[0] : Arg<Tile>(info, 0);
+                _pendingMineDirection = selected != null && selected.Count >= 2 ? selected[1] : null;
                 return;
             }
 
             if (id == SwarmHarassId || id == SwarmStrikeId)
             {
                 var targetTile = Arg<Tile>(info, 0);
-                if (targetTile == null || !skill.IsUsable())
+                if (targetTile == null || !skill.IsUsable() || !skill.IsAffordable())
                     return;
                 var actor = skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor();
-                if (actor == null || !actor.IsAlive())
+                if (actor == null || !actor.IsAlive() || actor.GetSkills()?.IsBusy() == true)
                     return;
 
                 info.Skip = true;
@@ -867,16 +946,14 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 var apCost = skill.GetActionPointCost();
                 if (apCost > 0)
                     actor.SetActionPoints(Math.Max(0, actor.GetActionPoints() - apCost), false);
-                var remaining = Math.Max(0, skill.GetUses() - 1);
-                skill.SetUses(remaining);
-                SyncSiblingSwarmUses(actor, remaining);
-                try { Il2CppMenace.States.TacticalState.Get()?.CancelCurrentAction(); }
-                catch { }
+                skill.SetUses(Math.Max(0, skill.GetUses() - 1));
+                AmmoSwapSystem.SyncGroup(skill);
+                Il2CppMenace.States.TacticalState.Get()?.CancelCurrentAction();
+                AmmoSwapSystem.RecordManualUse(actor, skill, targetTile);
                 AmmoSwapSystem.Bar()?.UpdateSkills();
 
                 TriggerAnimator(actor, id == SwarmHarassId ? "SwarmDeploy" : "SwarmAttack");
-                try { skill.TriggerDisplayText(actor); }
-                catch { }
+                skill.TriggerDisplayText(actor);
                 if (id == SwarmHarassId)
                     LaunchSwarmHarassment(actor, targetTile);
                 else
@@ -886,6 +963,27 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         catch (Exception ex)
         {
             Context.Log.Warn($"falconer payload: Skill.Use hook failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private void OnSkillUsePost(PatchInfo info)
+    {
+        var start = _pendingMineStart;
+        var direction = _pendingMineDirection;
+        _pendingMineStart = null;
+        _pendingMineDirection = null;
+        if (start == null || info.Result is not true)
+            return;
+        try
+        {
+            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
+            if (skill?.GetTemplate()?.GetID() != MineDispenserId)
+                return;
+            LaunchMineDispenserRun(skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor(), skill, start, direction);
+        }
+        catch (Exception ex)
+        {
+            Context.Log.Warn($"falconer payload: mine dispenser launch failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -1022,32 +1120,31 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         {
             var run = _mineRuns[i];
             run.PhaseElapsed += dt;
+            var forward = N(run.ForwardDir);
+            var entry = N(run.EntryPos);
+            var passEnd = N(run.LineEnd) + forward * 1.2f;
 
             if (run.Phase == 0)
             {
                 var t = Math.Clamp(run.PhaseElapsed / run.PhaseDuration, 0f, 1f);
                 var smooth = t * t * (3f - 2f * t);
-                var pos = Vector3.Lerp(run.StartPos, run.EntryPos, smooth);
-                pos.y += MathF.Sin(t * MathF.PI) * 1.4f;
-                var look = run.EntryPos - pos;
-                if (look.sqrMagnitude < 0.04f)
-                    look = run.ForwardDir;
-                PositionProp(run.Prop, pos, look);
+                var pos = NVector3.Lerp(N(run.StartPos), entry, smooth);
+                pos.Y += MathF.Sin(t * MathF.PI) * 1.4f;
+                var look = entry - pos;
+                PositionProp(run.Prop, pos, look.LengthSquared() < 0.04f ? forward : look);
 
                 if (t >= 1f)
                 {
                     run.Phase = 1;
                     run.PhaseElapsed = 0f;
-                    var passDist = Vector3.Distance(run.EntryPos, run.LineEnd + run.ForwardDir * 1.2f);
-                    run.PhaseDuration = MathF.Max(0.28f, passDist / MineDropSpeed);
+                    run.PhaseDuration = MathF.Max(0.28f, NVector3.Distance(entry, passEnd) / MineDropSpeed);
                 }
             }
             else if (run.Phase == 1)
             {
                 var t = Math.Clamp(run.PhaseElapsed / run.PhaseDuration, 0f, 1f);
-                var passEnd = run.LineEnd + run.ForwardDir * 1.2f;
-                var pos = Vector3.Lerp(run.EntryPos, passEnd, t);
-                PositionProp(run.Prop, pos, run.ForwardDir);
+                var pos = NVector3.Lerp(entry, passEnd, t);
+                PositionProp(run.Prop, pos, forward);
 
                 var count = run.DropTiles.Count;
                 while (run.NextDropIndex < count)
@@ -1056,12 +1153,12 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                     if (t < triggerT)
                         break;
                     var dropTile = run.DropTiles[run.NextDropIndex++];
-                    SpawnFallingMine(pos - Vector3.up * 0.35f, dropTile);
+                    SpawnFallingMine(U(pos - NVector3.UnitY * 0.35f), dropTile);
                     if (!run.Announced)
                     {
                         run.Announced = true;
                         try { run.Skill?.TriggerDisplayText(run.Owner); }
-                        catch { }
+                        catch (Exception ex) { Report("mine run text", ex); }
                     }
                 }
 
@@ -1070,16 +1167,14 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                     run.Phase = 2;
                     run.PhaseElapsed = 0f;
                     run.PhaseDuration = MineExitDuration;
-                    run.ExitStartPos = passEnd;
+                    run.ExitStartPos = U(passEnd);
                 }
             }
             else
             {
                 var t = Math.Clamp(run.PhaseElapsed / run.PhaseDuration, 0f, 1f);
-                var climb = t * t;
-                var pos = run.ExitStartPos + run.ForwardDir * (t * 18f) + Vector3.up * (climb * 24f);
-                var look = run.ForwardDir + Vector3.up * (0.35f + 0.9f * t);
-                PositionProp(run.Prop, pos, look);
+                var pos = N(run.ExitStartPos) + forward * (t * 18f) + NVector3.UnitY * (t * t * 24f);
+                PositionProp(run.Prop, pos, forward + NVector3.UnitY * (0.35f + 0.9f * t));
 
                 if (t >= 1f)
                 {
@@ -1091,13 +1186,46 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         }
     }
 
-    private static void PositionProp(GameObject prop, Vector3 pos, Vector3 lookDir)
+    // Tick-path conversions. Unity's vector maths is a native call from mod code, so the ticks work
+    // in System.Numerics and hand Unity finished values.
+    private static NVector3 N(Vector3 v) => new(v.x, v.y, v.z);
+
+    private static Vector3 U(NVector3 v) => new(v.X, v.Y, v.Z);
+
+    private static Vector3 Above(Tile tile, float height)
+    {
+        var p = tile.GetPos();
+        return new Vector3(p.x, p.y + height, p.z);
+    }
+
+    private static void PositionProp(GameObject prop, NVector3 pos, NVector3 lookDir)
     {
         if (prop == null)
             return;
-        prop.transform.position = pos;
-        if (lookDir.sqrMagnitude > 0.001f)
-            prop.transform.rotation = Quaternion.LookRotation(lookDir.normalized, Vector3.up);
+        if (lookDir.LengthSquared() > 0.001f)
+        {
+            var q = LookRotation(lookDir);
+            prop.transform.SetPositionAndRotation(U(pos), new Quaternion(q.X, q.Y, q.Z, q.W));
+        }
+        else
+        {
+            prop.transform.position = U(pos);
+        }
+    }
+
+    // Unity's Quaternion.LookRotation(forward, Vector3.up): the rotation taking +Z to forward with
+    // +Y kept as near world up as it can be.
+    private static NQuaternion LookRotation(NVector3 forward)
+    {
+        var f = NVector3.Normalize(forward);
+        var r = NVector3.Cross(NVector3.UnitY, f);
+        r = r.LengthSquared() < 1e-6f ? NVector3.UnitX : NVector3.Normalize(r);
+        var u = NVector3.Cross(f, r);
+        return NQuaternion.CreateFromRotationMatrix(new System.Numerics.Matrix4x4(
+            r.X, r.Y, r.Z, 0f,
+            u.X, u.Y, u.Z, 0f,
+            f.X, f.Y, f.Z, 0f,
+            0f, 0f, 0f, 1f));
     }
 
     private void SpawnFallingMine(Vector3 startPos, Tile tile)
@@ -1129,7 +1257,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (r != null && mat != null)
                 r.sharedMaterial = mat;
         }
-        catch { }
+        catch (Exception ex) { Report("spawn falling mine", ex); }
 
         _fallingMines.Add(new FallingMine
         {
@@ -1137,7 +1265,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             Material = mat,
             TargetTile = tile,
             StartPos = startPos,
-            EndPos = tile.GetPos() + Vector3.up * 0.08f,
+            EndPos = Above(tile, 0.08f),
             Elapsed = 0f,
         });
     }
@@ -1150,7 +1278,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             m.Elapsed += dt;
             var t = Math.Clamp(m.Elapsed / MineFallDuration, 0f, 1f);
             if (m.Prop != null)
-                m.Prop.transform.position = Vector3.Lerp(m.StartPos, m.EndPos, t * t);
+                m.Prop.transform.position = U(NVector3.Lerp(N(m.StartPos), N(m.EndPos), t * t));
 
             if (t >= 1f)
             {
@@ -1195,29 +1323,31 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             var dive = _dives[i];
             dive.Elapsed += dt;
 
-            if (dive.Target != null && dive.Target.IsAlive() && dive.Target.GetTile() != null)
-                dive.LastTargetPos = dive.Target.GetTile().GetPos() + Vector3.up * 1.0f;
+            if (dive.Target != null && dive.Target.IsAlive() && dive.Target.GetTile() is { } targetTile)
+                dive.LastTargetPos = Above(targetTile, 1.0f);
 
-            var apexPos = dive.StartPos + Vector3.up * ApexHeight;
-            Vector3 currentPos;
-            Vector3 lookTarget;
+            var start = N(dive.StartPos);
+            var target = N(dive.LastTargetPos);
+            var apex = start + NVector3.UnitY * ApexHeight;
+            NVector3 current;
+            NVector3 look;
 
             if (dive.Elapsed < TakeOffDuration)
             {
                 var t = Math.Clamp(dive.Elapsed / TakeOffDuration, 0f, 1f);
                 var ease = 1f - (1f - t) * (1f - t);
-                currentPos = Vector3.Lerp(dive.StartPos, apexPos, ease);
-                lookTarget = new Vector3(dive.LastTargetPos.x, currentPos.y, dive.LastTargetPos.z);
+                current = NVector3.Lerp(start, apex, ease);
+                look = new NVector3(target.X, current.Y, target.Z) - current;
             }
             else if (dive.Elapsed < TakeOffDuration + DiveDuration)
             {
                 var t = Math.Clamp((dive.Elapsed - TakeOffDuration) / DiveDuration, 0f, 1f);
                 var ease = t * t;
-                var mid = Vector3.Lerp(apexPos, dive.LastTargetPos, 0.45f) + Vector3.up * 1.6f;
-                var a = Vector3.Lerp(apexPos, mid, ease);
-                var b = Vector3.Lerp(mid, dive.LastTargetPos, ease);
-                currentPos = Vector3.Lerp(a, b, ease);
-                lookTarget = dive.LastTargetPos;
+                var mid = NVector3.Lerp(apex, target, 0.45f) + NVector3.UnitY * 1.6f;
+                var a = NVector3.Lerp(apex, mid, ease);
+                var b = NVector3.Lerp(mid, target, ease);
+                current = NVector3.Lerp(a, b, ease);
+                look = target - current;
             }
             else
             {
@@ -1228,13 +1358,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 continue;
             }
 
-            if (dive.Prop != null)
-            {
-                dive.Prop.transform.position = currentPos;
-                var dir = lookTarget - currentPos;
-                if (dir.sqrMagnitude > 0.001f)
-                    dive.Prop.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
-            }
+            PositionProp(dive.Prop, current, look);
         }
     }
 
@@ -1325,7 +1449,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             {
                 _lastLoiterOwner = actor;
                 _lastLoiterSkill = skill;
-                _pendingLoiterScan = true;
+                _loiterScanUntil = Time.unscaledTime + LoiterScanSeconds;
                 EnsureDriver();
             }
         }
@@ -1346,18 +1470,6 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 animator.SetTrigger(trigger);
                 return;
             }
-    }
-
-    private static void SyncSiblingSwarmUses(Actor actor, int remaining)
-    {
-        var all = actor?.GetSkills()?.GetAllSkills();
-        for (var i = 0; all != null && i < all.Count; i++)
-        {
-            var other = all[i]?.TryCast<Skill>();
-            var otherId = other?.GetTemplate()?.GetID();
-            if (other != null && (otherId == SwarmHarassId || otherId == SwarmStrikeId))
-                other.SetUses(remaining);
-        }
     }
 
     // Launches 3 autonomous PlayerAI mini-drones from a V-formation hover near Falconer onto
@@ -1484,23 +1596,25 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         {
             var d = _swarmDeploys[i];
             d.Elapsed += dt;
+            var hover = N(d.HoverPos);
+            var end = N(d.EndPos);
 
             if (d.Elapsed < SwarmDeployHoverDuration)
             {
                 var riseT = Math.Clamp(d.Elapsed / 0.28f, 0f, 1f);
                 var ease = 1f - (1f - riseT) * (1f - riseT);
                 var bob = MathF.Sin(d.Elapsed * 9f + d.PhaseOffset) * 0.12f * riseT;
-                var pos = Vector3.Lerp(d.StartPos, d.HoverPos, ease) + Vector3.up * bob;
-                PositionProp(d.Prop, pos, d.EndPos - pos);
+                var pos = NVector3.Lerp(N(d.StartPos), hover, ease) + NVector3.UnitY * bob;
+                PositionProp(d.Prop, pos, end - pos);
                 continue;
             }
 
             var t = Math.Clamp((d.Elapsed - SwarmDeployHoverDuration) / SwarmDeployFlightDuration, 0f, 1f);
             var smooth = t * t * (3f - 2f * t);
-            var a = Vector3.Lerp(d.HoverPos, d.ControlPos, smooth);
-            var b = Vector3.Lerp(d.ControlPos, d.EndPos, smooth);
-            var flightPos = Vector3.Lerp(a, b, smooth);
-            PositionProp(d.Prop, flightPos, b - a);
+            var control = N(d.ControlPos);
+            var a = NVector3.Lerp(hover, control, smooth);
+            var b = NVector3.Lerp(control, end, smooth);
+            PositionProp(d.Prop, NVector3.Lerp(a, b, smooth), b - a);
 
             if (t >= 1f)
             {
@@ -1623,26 +1737,28 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             var s = _swarmStrikes[i];
             s.Elapsed += dt;
 
-            if (s.TargetActor != null && s.TargetActor.IsAlive() && s.TargetActor.GetTile() != null)
-                s.LastTargetPos = s.TargetActor.GetTile().GetPos() + Vector3.up * 1.1f;
+            if (s.TargetActor != null && s.TargetActor.IsAlive() && s.TargetActor.GetTile() is { } targetTile)
+                s.LastTargetPos = Above(targetTile, 1.1f);
+            var target = N(s.LastTargetPos);
+            var hover = N(s.HoverPos);
 
             if (s.Elapsed < SwarmStrikeHoverDuration)
             {
                 var riseT = Math.Clamp(s.Elapsed / 0.34f, 0f, 1f);
                 var ease = 1f - (1f - riseT) * (1f - riseT);
                 var bob = MathF.Sin(s.Elapsed * 8.5f + s.PhaseOffset) * 0.14f * riseT;
-                var hoverPos = Vector3.Lerp(s.StartPos, s.HoverPos, ease) + Vector3.up * bob;
-                PositionProp(s.Prop, hoverPos, s.LastTargetPos - hoverPos);
+                var hoverPos = NVector3.Lerp(N(s.StartPos), hover, ease) + NVector3.UnitY * bob;
+                PositionProp(s.Prop, hoverPos, target - hoverPos);
                 continue;
             }
 
             var duration = s.FlightDuration > 0.05f ? s.FlightDuration : SwarmStrikeBaseFlightDuration;
             var t = Math.Clamp((s.Elapsed - SwarmStrikeHoverDuration) / duration, 0f, 1f);
             var flightEase = t * t * (2f - t);
-            var a = Vector3.Lerp(s.HoverPos, s.ControlPos, flightEase);
-            var b = Vector3.Lerp(s.ControlPos, s.LastTargetPos, flightEase);
-            var pos = Vector3.Lerp(a, b, flightEase);
-            PositionProp(s.Prop, pos, b - a);
+            var control = N(s.ControlPos);
+            var a = NVector3.Lerp(hover, control, flightEase);
+            var b = NVector3.Lerp(control, target, flightEase);
+            PositionProp(s.Prop, NVector3.Lerp(a, b, flightEase), b - a);
 
             if (t >= 1f)
             {
@@ -1680,7 +1796,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 if (strike.Skill != null && impactTile != null)
                 {
                     try { strike.Skill.FillDamageInfo(damageInfo, strike.OwnerTile ?? impactTile, impactTile, false); }
-                    catch { }
+                    catch (Exception ex) { Report("resolve swarm strike impact", ex); }
                 }
                 if (damageInfo.Damage <= 0)
                     damageInfo.Damage = SwarmStrikeDamage;
@@ -1714,7 +1830,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 if (strike.Skill != null && impactTile != null)
                 {
                     try { strike.Skill.FillDamageInfo(damageInfo, strike.OwnerTile ?? impactTile, impactTile, false); }
-                    catch { }
+                    catch (Exception ex) { Report("resolve swarm strike impact", ex); }
                 }
                 if (damageInfo.Damage <= 0)
                     damageInfo.Damage = SwarmStrikeDamage;
@@ -1789,9 +1905,5 @@ public sealed class FalconerPayloadDriver : MonoBehaviour
 {
     public FalconerPayloadDriver(IntPtr pointer) : base(pointer) { }
 
-    public void Update()
-    {
-        try { FalconerPayloadSystem.Instance?.Tick(); }
-        catch { }
-    }
+    public void Update() => FalconerPayloadSystem.Instance?.Tick();
 }

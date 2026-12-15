@@ -182,8 +182,9 @@ def busiest(img: np.ndarray, side: float) -> tuple[float, float]:
 def catalogue_square(img: np.ndarray, m_per_px: float, span_m: float | None = SQUARE_SPAN_M,
                      centre: bool = False, turn_deg: float = SQUARE_TURN) -> np.ndarray:
     """The square catalogue icon: a close crop on the weapon's busiest stretch, or its centred
-    silhouette when `centre` is set, turned by `turn_deg`."""
-    if centre:
+    silhouette when `centre` is set, turned by `turn_deg`. With no `span_m` the square fits the
+    whole silhouette, which only a centred crop can show, so it centres too."""
+    if centre or span_m is None:
         ys, xs = np.where(img[..., 3] > 0.5)
         cy = float(ys.min() + ys.max()) / 2.0
         cx = float(xs.min() + xs.max()) / 2.0

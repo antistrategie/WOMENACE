@@ -1,6 +1,3 @@
-using AccessTools = HarmonyLib.AccessTools;
-using HarmonyMethod = HarmonyLib.HarmonyMethod;
-using HarmonyPatcher = HarmonyLib.Harmony;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.Injection;
 using Il2CppInterop.Runtime.InteropTypes;
@@ -21,18 +18,21 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.UIElements;
 using NQuaternion = System.Numerics.Quaternion;
+using NVector2 = System.Numerics.Vector2;
 using NVector3 = System.Numerics.Vector3;
+using Visibility = UnityEngine.UIElements.Visibility;
 
 namespace WOMENACE.Code;
 
 // Manual first-person FPV strike mode for Team Falconer's Direct Strike Drone Box
 // (active.falconer_direct_strike_fpv).
 //
-// Launches from a hover ~1 m above Corva's raised hand (2.4 m above Falconer's tile), lifts
-// visual Fog of War like the high-altitude camera feed while leaving tactical map detection
-// untouched on exit, and gives the player 10 seconds to steer the IR strike drone into a target.
-// Impact point and flight angle determine directional armour facing (Front, Side, or Back) and
-// top-attack penetration bonus through MENACE's native DamageInfo pipeline.
+// Launches from a hover above Corva's raised hand and gives the player FuseSeconds to steer the IR
+// strike drone into a target. The screen is held through FalconerTakeover, as the camera feed's is,
+// so the fog lifts on screen only and nothing the drone sees is revealed on the map. The skill's
+// AP and use are spent once the view is up, so a launch that fails costs nothing. Impact point
+// and flight angle set the armour facing struck (Front, Side or Back) and a steep dive onto a
+// vehicle hits harder, all through MENACE's own DamageInfo.
 public sealed class FalconerFpvStrikeSystem : JiangyuSystem
 {
     private const string FpvSkillId = "active.falconer_direct_strike_fpv";
@@ -42,12 +42,21 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private const float LaunchHeightAboveTile = 2.4f;
     private const float FuseSeconds = 10.0f;
     private const float PostImpactHoldSeconds = 0.70f;
-    private const int StaticWidth = 192;
-    private const int StaticHeight = 108;
+    private const int StaticWidth = 160;
+    private const int StaticHeight = 120;
     private const float MaxSpeed = 24.0f;
+    private const float ThrottlePerNotch = 4f;
     private const float ThrottleAccel = 16.0f;
     private const float ClimbSpeed = 10.0f;
     private const float KeyTurnSpeed = 85.0f;
+
+    // Throttle and turn are vanilla's pan binds, pitch its rotate binds, abort its Back bind. Climb,
+    // descend and detonate have no vanilla counterpart, so they are fixed keys, placed by position
+    // as vanilla places its own.
+    private const Key ClimbKey = Key.Space;
+    private const Key DescendKey = Key.C;
+    private const Key DescendAltKey = Key.LeftCtrl;
+    private const Key DetonateKey = Key.F;
     private const float MinPitch = -85.0f;
     private const float MaxPitch = 45.0f;
     // Quadcopter inertia & aerodynamic drag constants (decoupled pointing vs velocity vector).
@@ -58,7 +67,8 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private const float TurnSpeedBleed = 0.30f;
     private const float AngularInertia = 18.0f;
     private const float ProbeRadius = 0.28f;
-    private const float FpvFov = 78.0f;
+    // Wide for the lens, whose bend magnifies the middle of the picture.
+    private const float FpvFov = 105.0f;
     private const float FpvFarClip = 1500.0f;
     private const float DegToRad = MathF.PI / 180f;
 
@@ -66,25 +76,66 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     // Steep top-down dives apply vanilla Tankbuster (+25% Damage and +25% Armour Penetration)
     // against vehicles.
     private const int DirectDamage = 100;
-    private const int DirectArmorPen = 135;
+    private const int DirectArmourPen = 135;
     private const float TopAttackTankbusterMult = 1.25f;
-    private const int DirectArmorDamage = 70;
+    private const int DirectArmourDamage = 70;
     private const float DirectSuppression = 30f;
 
     private const float SplashRadius = 6.0f;
     private const int SplashDamage = 35;
-    private const int SplashArmorPen = 45;
-    private const int SplashArmorDamage = 20;
+    private const int SplashArmourPen = 45;
+    private const int SplashArmourDamage = 20;
     private const float SplashSuppression = 22f;
 
-    private static readonly Color FrameDark = new(18f / 255f, 20f / 255f, 22f / 255f, 0.84f);
-    private static readonly Color FrameButton = new(30f / 255f, 34f / 255f, 38f / 255f, 0.94f);
-    private static readonly Color DangerBg = new(112f / 255f, 32f / 255f, 32f / 255f, 0.95f);
-    private static readonly Color BorderSteel = new(135f / 255f, 152f / 255f, 160f / 255f, 0.85f);
-    private static readonly Color OsdCyan = new(138f / 255f, 232f / 255f, 212f / 255f, 0.95f);
-    private static readonly Color OsdAmber = new(245f / 255f, 196f / 255f, 88f / 255f, 0.96f);
-    private static readonly Color OsdRed = new(240f / 255f, 82f / 255f, 72f / 255f, 0.96f);
-    private static readonly Color TextLight = new(235f / 255f, 240f / 255f, 238f / 255f, 0.96f);
+    // The goggles' display (UI/falconer/fpv.uxml) reads as an analog flight controller's. Its
+    // battery drains with flight time and sags with throttle, and its link fades with range and
+    // with height lost near the ground, which is what fills the picture with noise. None of it
+    // touches the flight: the fuse is the display's timer.
+    private const int CellCount = 4;
+    private const float CellFullVolts = 4.14f;
+    private const float CellEmptyVolts = 3.3f;
+    private const float CellDrainPerSecond = 0.045f;
+    private const float CellSagPerThrottle = 0.0022f;
+    private const float LinkClearRange = 20f;
+    private const float LinkLossPerMetre = 0.55f;
+    private const float LinkLowHeight = 3f;
+    private const float LinkLossPerLowMetre = 8f;
+    private const int LinkFloor = 18;
+    private const float LinkReportSeconds = 0.2f;
+    private const float DbmAtFullLink = -58f;
+    private const float DbmPerLinkPoint = 0.42f;
+    private const int RssiLowDbm = -86;
+    private const float NoiseFromLink = 0.6f;
+    private const float NoiseFrameSeconds = 0.04f;
+    private const float FuseWarnSeconds = 3f;
+    private const float ArmedSeconds = 1.4f;
+    // The goggles start recording a moment before launch, as a pilot starts the recorder first.
+    private const float RecordingLeadSeconds = 3f;
+    private const float MarkHalfSizeMetres = 1.4f;
+    private const float MinBarWidth = 150f;
+
+    // The display's grid on a 4:3 picture is 30 by 16 characters, 32 by 45 units of the 960 by 720
+    // picture. Its horizon line is one short stroke in each of the cells either side of the
+    // crosshair, travels three rows at most, and steps by a ninth of a row, the line glyph's
+    // resolution.
+    private const float FeedWidth = 960f;
+    private const float FeedCentreX = 480f;
+    private const float FeedCentreY = 360f;
+    private const float GridCellWidth = 32f;
+    private static readonly int[] HorizonCells = { -4, -3, -2, 2, 3, 4 };
+    private const float HorizonTravel = 135f;
+    private const float HorizonStep = 5f;
+    // Display units per unit of a view angle's tangent, from the camera's vertical field of view.
+    private static readonly float HorizonFocal = FeedCentreY / MathF.Tan(FpvFov * 0.5f * MathF.PI / 180f);
+
+    // A small wide-angle camera's barrel bend, through the renderer's own lens distortion. Its scale
+    // keeps the picture's corners inside what the camera drew.
+    private const float LensIntensity = 0.75f;
+    private const float LensScale = 1.28f;
+    // HDRP's PrepareLensDistortionParameters, for a positive intensity.
+    private static readonly float LensTheta = MathF.Min(160f, 1.6f * MathF.Max(LensIntensity * 100f, 1f)) * MathF.PI / 180f;
+    private static readonly float LensSigma = 2f * MathF.Tan(LensTheta * 0.5f);
+    private static readonly NVector2 ScreenMiddle = new(0.5f, 0.5f);
 
     internal static FalconerFpvStrikeSystem Instance { get; private set; }
 
@@ -92,73 +143,72 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private bool _detonated;
     private Actor _owner;
     private Skill _skill;
-    private Vector3 _launchOrigin;
-    private Vector3 _pos;
+    // Flight state is kept in System.Numerics, since Unity's vector maths is a native call from mod
+    // code, and is handed to Unity only where a transform, raycast or damage call needs it.
+    private NVector3 _launchOrigin;
+    private NVector3 _pos;
     private float _yaw;
     private float _pitch;
     private float _roll;
     private float _speed;
     private float _verticalSpeed;
-    private Vector3 _velocity;
+    private NVector3 _velocity;
     private float _yawRate;
     private float _pitchRate;
     private float _elapsed;
     private float _impactHoldLeft;
     private bool _viewportDragging;
     private bool _tickErrorLogged;
-    private int _suppressMenuUntilFrame = -1;
 
-    // Saved camera, UI, and input state restored cleanly on exit.
+    private FalconerTakeover _takeover;
     private Camera _camera;
-    private TacticalCamera _tacticalCamera;
-    private bool _savedTacticalCamEnabled;
-    private Vector3 _savedCamPos;
-    private Quaternion _savedCamRot;
-    private float _savedCamFov;
-    private float _savedFarClip;
-    private bool _savedOcclusion;
-    private CursorLockMode _savedCursorLock;
-    private bool _savedCursorVisible;
-    private bool _savedTooltipGate;
-    private bool _savedMarkersGate;
-    private bool _hasSavedInputFocus;
-    private bool _savedInputFocus;
-    private bool _hasSavedTilePp;
-    private bool _savedTilePpEnabled;
-    private bool _hasSavedFow;
-    private bool _savedMapUseFow;
-    private Map _fowMap;
-    private float _nextEnemyRefresh;
-    private readonly Dictionary<IntPtr, (Actor Enemy, Renderer Renderer, bool Enabled, bool ForceOff)> _revealedRenderers = new();
-
-    private readonly List<(VisualElement Element, StyleEnum<DisplayStyle> Previous)> _hiddenUiSiblings = new();
-    private HarmonyPatcher _harmony;
+    private SkillTemplate _markTemplate;
+    private readonly Dictionary<IntPtr, List<(Renderer Renderer, string Name)>> _hullRenderers = new();
 
     // HDRP volume applying White-Hot IR optics and disabling DepthOfField and Fog during FPV flight.
     private GameObject _volumeGo;
     private Volume _volume;
     private Texture3D _whotLut;
 
-    // UI Toolkit FPV goggle OSD.
     private VisualElement _overlay;
-    private VisualElement _markersLayer;
-    private VisualElement _staticScreen;
+    private VisualElement _canvas;
+    private VisualElement _feed;
+    private VisualElement _osd;
+    private VisualElement _goggles;
+    private VisualElement _noise;
+    private VisualElement _marksLayer;
+    private VisualElement _barLeft;
+    private VisualElement _barRight;
+    private VisualElement _strip;
+    private VisualElement _legend;
+    private VisualElement _buttons;
+    private VisualElement _batteryIcon;
+    private VisualElement _homeArrow;
+    private VisualElement _timerRow;
+    private Label _voltLabel;
+    private Label _altLabel;
+    private Label _linkLabel;
+    private Label _dbmLabel;
+    private Label _speedLabel;
+    private Label _throttleLabel;
+    private Label _homeLabel;
+    private Label _timerLabel;
+    private Label _warningLabel;
+    private Label _recLabel;
+    private readonly VisualElement[] _horizon = new VisualElement[HorizonCells.Length];
+    private readonly int[] _horizonTop = new int[HorizonCells.Length];
+    private readonly List<FalconerHud.CornerBox> _marks = new();
+    private float _canvasWidth;
+    private float _canvasScale;
+    private float _feedLeft;
+    private float _batteryShown = -1f;
+    private int _linkReport = 100;
+    private float _nextLinkReport;
+    private bool _noiseShown;
     private Texture2D _staticTex;
     private Color32[] _staticPixels;
     private uint _staticSeed = 0x9E3779B9u;
     private float _nextStaticFrame;
-    private Label _telemetryLabel;
-    private Label _fuseLabel;
-    private VisualElement _fuseFill;
-    private Label _statusBanner;
-
-    private sealed class TargetBracket
-    {
-        public VisualElement Box;
-        public Label Tag;
-    }
-
-    private readonly List<TargetBracket> _markerPool = new();
 
     private static bool _driverRegistered;
     private GameObject _driver;
@@ -167,15 +217,9 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     public override void OnInit()
     {
         Instance = this;
-        _harmony = new HarmonyPatcher("WOMENACE.FalconerFpvStrike");
-        foreach (var methodName in new[] { nameof(KeyBinding.IsPressed), nameof(KeyBinding.IsJustPressed), nameof(KeyBinding.IsJustReleased) })
-        {
-            var m = AccessTools.DeclaredMethod(typeof(KeyBinding), methodName, Type.EmptyTypes);
-            if (m != null)
-                _harmony.Patch(m, prefix: new HarmonyMethod(typeof(FalconerFpvStrikeSystem), nameof(BlockKeyBinding)));
-        }
+        _takeover = new FalconerTakeover(Context.Log, "falconer fpv");
         Context.Patches.Prefix("Il2CppMenace.States.TacticalState", "TrySelectSkill", OnTrySelectSkill);
-        Context.Patches.Prefix("Il2CppMenace.UI.Tactical.SkillBar", "OnBackKeyUp", OnBackKey);
+        // The pause menu opening by any other way (the window losing focus) ends the flight first.
         Context.Patches.Prefix("Il2CppMenace.UI.UIManager", "OpenScreen", OnOpenScreen);
     }
 
@@ -183,9 +227,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
 
     public override void OnUnload()
     {
-        try { _harmony?.UnpatchSelf(); }
-        catch { }
-        _harmony = null;
         Close();
         if (_whotLut != null)
         {
@@ -207,15 +248,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             Instance = null;
     }
 
-    private static bool BlockKeyBinding(ref bool __result)
-    {
-        var self = Instance;
-        if (self == null || (!self._active && Time.frameCount > self._suppressMenuUntilFrame))
-            return true;
-        __result = false;
-        return false;
-    }
-
     private void OnTrySelectSkill(PatchInfo info)
     {
         try
@@ -227,23 +259,27 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             info.Skip = true;
             info.Result = false;
 
-            if (_active || !skill.IsUsable())
+            if (_active || !skill.IsUsable() || !skill.IsAffordable())
                 return;
 
             var actor = skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor();
-            if (actor == null || !actor.IsAlive() || actor.GetTile() == null)
+            var tile = actor?.GetTile();
+            if (actor == null || !actor.IsAlive() || tile == null || actor.GetSkills()?.IsBusy() == true)
                 return;
 
-            // Spend AP and one shared Direct Strike use before entering FPV flight.
+            TacticalState.Get()?.CancelCurrentAction();
+            if (!Launch(actor, skill))
+                return;
+
+            // The flight is the skill's use, paid once the view is up. Direct Strike's automatic
+            // launch draws on the same pool.
             var apCost = skill.GetActionPointCost();
             if (apCost > 0)
                 actor.SetActionPoints(Math.Max(0, actor.GetActionPoints() - apCost));
-            var remaining = Math.Max(0, skill.GetUses() - 1);
-            skill.SetUses(remaining);
-            SyncSiblingUses(actor, remaining);
+            skill.SetUses(Math.Max(0, skill.GetUses() - 1));
+            AmmoSwapSystem.SyncGroup(skill);
+            AmmoSwapSystem.RecordManualUse(actor, skill, tile);
             AmmoSwapSystem.Bar()?.UpdateSkills();
-
-            Launch(actor, skill);
         }
         catch (Exception ex)
         {
@@ -251,238 +287,100 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         }
     }
 
-    private static void SyncSiblingUses(Actor actor, int remaining)
+    private bool Launch(Actor owner, Skill skill)
     {
-        var all = actor?.GetSkills()?.GetAllSkills();
-        for (var i = 0; all != null && i < all.Count; i++)
-        {
-            var other = all[i]?.TryCast<Skill>();
-            if (other?.GetTemplate()?.GetID() == AutoSkillId)
-                other.SetUses(remaining);
-        }
-    }
-
-    private void Launch(Actor owner, Skill skill)
-    {
-        var cam = Camera.main;
         var tile = owner?.GetTile();
-        if (cam == null || tile == null)
-            return;
-
-        EnsureDriver();
-        _owner = owner;
-        _skill = skill;
-        _camera = cam;
-        _tacticalCamera = cam.GetComponent(Il2CppType.Of<TacticalCamera>())?.TryCast<TacticalCamera>()
-            ?? UnityEngine.Object.FindObjectOfType(Il2CppType.Of<TacticalCamera>())?.TryCast<TacticalCamera>();
-
-        _savedCamPos = cam.transform.position;
-        _savedCamRot = cam.transform.rotation;
-        _savedCamFov = cam.fieldOfView;
-        _savedFarClip = cam.farClipPlane;
-        _savedOcclusion = cam.useOcclusionCulling;
-        if (_tacticalCamera != null)
+        if (tile == null || !_takeover.Begin(owner, FpvFarClip))
+            return false;
+        try
         {
-            _savedTacticalCamEnabled = _tacticalCamera.enabled;
-            _tacticalCamera.enabled = false;
+            EnsureDriver();
+            _owner = owner;
+            _skill = skill;
+            _camera = _takeover.Camera;
+            _camera.farClipPlane = _takeover.FarClip(FpvFarClip);
+            _camera.fieldOfView = FpvFov;
+            _viewportDragging = false;
+
+            // Spawn hovering ~1 m above Corva's raised hand over Falconer's tile.
+            _launchOrigin = N(tile.GetPos()) + NVector3.UnitY * LaunchHeightAboveTile;
+            _pos = _launchOrigin;
+            var element = owner.GetElement(0);
+            var fwd = element != null ? element.transform.forward : _camera.transform.forward;
+            _yaw = fwd.x * fwd.x + fwd.z * fwd.z > 0.000001f ? MathF.Atan2(fwd.x, fwd.z) / DegToRad : _camera.transform.eulerAngles.y;
+            if (_yaw < 0f)
+                _yaw += 360f;
+            _pitch = -8f;
+            _roll = 0f;
+            _speed = 0f;
+            _verticalSpeed = 0f;
+            _velocity = NVector3.Zero;
+            _yawRate = 0f;
+            _pitchRate = 0f;
+            _elapsed = 0f;
+            _detonated = false;
+            _tickErrorLogged = false;
+            _impactHoldLeft = 0f;
+
+            EnsureOpticsVolume();
+            BuildOverlay();
+
+            _active = true;
+            Sound.Click();
+            FalconerPayloadSystem.PlayDroneLaunch(U(_launchOrigin));
+            ApplyCameraTransform();
+            UpdateOsd();
+
+            Context.Log.Debug($"falconer fpv: launched hover at ({_pos.X:0.0}, {_pos.Y:0.0}, {_pos.Z:0.0}), yaw={_yaw:0}");
+            return true;
         }
-        cam.farClipPlane = MathF.Max(_savedFarClip, FpvFarClip);
-        cam.useOcclusionCulling = false;
-
-        _savedCursorLock = UnityEngine.Cursor.lockState;
-        _savedCursorVisible = UnityEngine.Cursor.visible;
-        _viewportDragging = false;
-        UnityEngine.Cursor.lockState = CursorLockMode.None;
-        UnityEngine.Cursor.visible = true;
-
-        // Spawn hovering ~1 m above Corva's raised hand over Falconer's tile.
-        _launchOrigin = tile.GetPos() + Vector3.up * LaunchHeightAboveTile;
-        _pos = _launchOrigin;
-        var fwd = owner.GetElement(0)?.transform.forward ?? cam.transform.forward;
-        fwd.y = 0f;
-        _yaw = fwd.sqrMagnitude > 0.001f ? Quaternion.LookRotation(fwd.normalized, Vector3.up).eulerAngles.y : cam.transform.eulerAngles.y;
-        _pitch = -8f;
-        _roll = 0f;
-        _speed = 0f;
-        _verticalSpeed = 0f;
-        _velocity = Vector3.zero;
-        _yawRate = 0f;
-        _pitchRate = 0f;
-        _elapsed = 0f;
-        _detonated = false;
-        _tickErrorLogged = false;
-        _impactHoldLeft = 0f;
-
-        SetTacticalUiVisible(false);
-        if (!_hasSavedInputFocus)
+        catch (Exception ex)
         {
-            _savedInputFocus = KeyBinding.IsInputFocused;
-            _hasSavedInputFocus = true;
+            Context.Log.Warn($"falconer fpv: launch failed: {ex.GetType().Name}: {ex.Message}");
+            Close();
+            return false;
         }
-        KeyBinding.IsInputFocused = true;
-
-        EnsureOpticsVolume();
-        LiftMapFogOfWar();
-        RevealHostileRenderers();
-        _nextEnemyRefresh = Time.unscaledTime + 0.5f;
-        BuildOverlay();
-
-        _active = true;
-        Sound.Click();
-        FalconerPayloadSystem.PlayDroneLaunch(_launchOrigin);
-        ApplyCameraTransform();
-        UpdateOsd();
-
-        Context.Log.Debug($"falconer fpv: launched hover at ({_pos.x:0.0}, {_pos.y:0.0}, {_pos.z:0.0}), yaw={_yaw:0}");
     }
 
-    internal void Close()
+    private void Close()
     {
-        if (!_active && _overlay == null && _volumeGo == null && _hiddenUiSiblings.Count == 0 && !_hasSavedInputFocus)
-            return;
         _active = false;
         _detonated = false;
         _viewportDragging = false;
         _owner = null;
         _skill = null;
-
-        try
+        if (_overlay != null)
         {
-            if (_overlay != null)
-            {
-                _overlay.RemoveFromHierarchy();
-                _overlay = null;
-            }
+            _overlay.RemoveFromHierarchy();
+            _overlay = null;
         }
-        catch { _overlay = null; }
-        _markersLayer = null;
-        _staticScreen = null;
-        _markerPool.Clear();
+        _noise = null;
+        _marksLayer = null;
+        _marks.Clear();
+        _canvasWidth = 0f;
+        _canvasScale = 0f;
+        _batteryShown = -1f;
+        _linkReport = 100;
+        _nextLinkReport = 0f;
+        _noiseShown = false;
+        _hullRenderers.Clear();
+        _markTemplate = null;
 
         if (_volumeGo != null)
         {
-            if (_volume?.sharedProfile != null)
-                UnityEngine.Object.Destroy(_volume.sharedProfile);
-            UnityEngine.Object.Destroy(_volumeGo);
+            FalconerTakeover.DestroyVolume(_volumeGo, _volume);
             _volumeGo = null;
             _volume = null;
         }
 
-        RestoreHostileRenderers();
-        RestoreMapFogOfWar();
-
-        if (_hasSavedInputFocus)
-        {
-            try { KeyBinding.IsInputFocused = _savedInputFocus; }
-            catch { }
-            _hasSavedInputFocus = false;
-        }
-
-        try
-        {
-            if (_camera != null)
-            {
-                _camera.transform.SetPositionAndRotation(_savedCamPos, _savedCamRot);
-                _camera.fieldOfView = _savedCamFov;
-                _camera.farClipPlane = _savedFarClip;
-                _camera.useOcclusionCulling = _savedOcclusion;
-            }
-            if (_tacticalCamera != null)
-                _tacticalCamera.enabled = _savedTacticalCamEnabled;
-        }
-        catch { }
-
-        UnityEngine.Cursor.lockState = _savedCursorLock;
-        UnityEngine.Cursor.visible = _savedCursorVisible;
-        SetTacticalUiVisible(true);
+        _takeover?.End();
         _camera = null;
-        _tacticalCamera = null;
-    }
-
-    private void OnBackKey(PatchInfo info)
-    {
-        if (!_active)
-            return;
-        _suppressMenuUntilFrame = Time.frameCount + 2;
-        TriggerAbortOrDetonate();
-        info.Skip = true;
-        info.Result = true;
     }
 
     private void OnOpenScreen(PatchInfo info)
     {
-        var name = info.Args is { Count: > 0 } ? info.Args[0] as string : null;
-        if (name != TitleUIScreen.PREFAB_NAME)
-            return;
-        if (!_active && Time.frameCount > _suppressMenuUntilFrame)
-            return;
-        if (_active)
-        {
-            _suppressMenuUntilFrame = Time.frameCount + 2;
-            TriggerAbortOrDetonate();
-        }
-        info.Skip = true;
-        info.Result = null;
-    }
-
-    private void SetTacticalUiVisible(bool visible)
-    {
-        try
-        {
-            var manager = UIManager.Get();
-            var ui = TacticalState.Get()?.GetUI() ?? manager?.GetActiveScreen()?.TryCast<UITactical>();
-            if (!visible)
-            {
-                manager?.RemoveAllTooltips();
-                _savedMarkersGate = BaseHUD.s_RenderWorldSpaceMarkers;
-                _savedTooltipGate = TacticalState.s_TooltipsEnabled;
-                _hiddenUiSiblings.Clear();
-
-                var permanent = manager?.GetPermanentLayersRoot();
-                var container = permanent?.parent ?? ui?.GetRootElement();
-                if (container != null)
-                {
-                    var count = container.childCount;
-                    for (var i = 0; i < count; i++)
-                    {
-                        var child = container.ElementAt(i);
-                        if (child == null || (permanent != null && child.Pointer == permanent.Pointer) || child.name == "PermanentLayers")
-                            continue;
-                        _hiddenUiSiblings.Add((child, child.style.display));
-                        child.style.display = DisplayStyle.None;
-                    }
-                }
-                ui?.GetHUD()?.SetVisibility(false);
-                var topRight = manager?.GetTopRightElements();
-                if (topRight != null)
-                    topRight.style.display = DisplayStyle.None;
-                BaseHUD.s_RenderWorldSpaceMarkers = false;
-                TacticalState.s_TooltipsEnabled = false;
-            }
-            else
-            {
-                for (var i = 0; i < _hiddenUiSiblings.Count; i++)
-                {
-                    var entry = _hiddenUiSiblings[i];
-                    if (entry.Element != null)
-                        entry.Element.style.display = entry.Previous;
-                }
-                _hiddenUiSiblings.Clear();
-                ui?.GetHUD()?.SetVisibility(true);
-                var topRight = manager?.GetTopRightElements();
-                if (topRight != null)
-                {
-                    topRight.style.display = StyleKeyword.Null;
-                    manager.RestoreTopRightButtonsVisibility();
-                }
-                BaseHUD.s_RenderWorldSpaceMarkers = _savedMarkersGate;
-                TacticalState.s_TooltipsEnabled = _savedTooltipGate;
-            }
-        }
-        catch (Exception ex)
-        {
-            Context.Log.Warn($"falconer fpv: tactical UI toggle failed: {ex.GetType().Name}: {ex.Message}");
-        }
+        if (_active && info.Args is { Count: > 0 } && info.Args[0] as string == TitleUIScreen.PREFAB_NAME)
+            Close();
     }
 
     private void EnsureOpticsVolume()
@@ -501,22 +399,31 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             var profile = ScriptableObject.CreateInstance(Il2CppType.Of<VolumeProfile>()).Cast<VolumeProfile>();
             profile.name = "FalconerFpvProfile";
             profile.hideFlags = HideFlags.HideAndDontSave;
+            _volume.sharedProfile = profile;
 
-            var dof = FalconerCameraFeedSystem.AddVolumeComponent<DepthOfField>(profile);
+            var dof = FalconerTakeover.AddVolumeComponent<DepthOfField>(profile);
             dof.focusMode.Override(DepthOfFieldMode.Off);
 
-            var fog = FalconerCameraFeedSystem.AddVolumeComponent<Fog>(profile);
+            var fog = FalconerTakeover.AddVolumeComponent<Fog>(profile);
             if (fog != null)
             {
                 fog.enabled.Override(false);
                 fog.enableVolumetricFog.Override(false);
             }
 
-            var tonemapping = FalconerCameraFeedSystem.AddVolumeComponent<Tonemapping>(profile);
-            var exposure = FalconerCameraFeedSystem.AddVolumeComponent<Exposure>(profile);
-            var colorAdjust = FalconerCameraFeedSystem.AddVolumeComponent<ColorAdjustments>(profile);
-            var vignette = FalconerCameraFeedSystem.AddVolumeComponent<Vignette>(profile);
-            var grain = FalconerCameraFeedSystem.AddVolumeComponent<FilmGrain>(profile);
+            var tonemapping = FalconerTakeover.AddVolumeComponent<Tonemapping>(profile);
+            var exposure = FalconerTakeover.AddVolumeComponent<Exposure>(profile);
+            var colorAdjust = FalconerTakeover.AddVolumeComponent<ColorAdjustments>(profile);
+            var vignette = FalconerTakeover.AddVolumeComponent<Vignette>(profile);
+            var lens = FalconerTakeover.AddVolumeComponent<LensDistortion>(profile);
+            if (lens != null)
+            {
+                lens.intensity.Override(LensIntensity);
+                lens.scale.Override(LensScale);
+                lens.center.Override(new Vector2(0.5f, 0.5f));
+                lens.xMultiplier.Override(1f);
+                lens.yMultiplier.Override(1f);
+            }
 
             if (exposure != null)
             {
@@ -559,10 +466,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
                 vignette.intensity.Override(0.24f);
                 vignette.color.Override(Color.black);
             }
-            if (grain != null)
-                grain.intensity.Override(0.16f);
-
-            _volume.sharedProfile = profile;
         }
         catch (Exception ex)
         {
@@ -570,176 +473,67 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         }
     }
 
+    // A frame that throws ends the flight, so a fault never leaves the screen held.
     internal void Tick()
     {
         if (!_active)
             return;
+        try
+        {
+            Step();
+        }
+        catch (Exception ex)
+        {
+            LogTickErrorOnce("frame", ex);
+            Close();
+        }
+    }
+
+    private void Step()
+    {
         if (_camera == null)
         {
             Close();
             return;
         }
 
-        if (!KeyBinding.IsInputFocused)
-            KeyBinding.IsInputFocused = true;
-        if (TileHighlightPostProcess.s_Enabled)
-            TileHighlightPostProcess.s_Enabled = false;
-        if (_hasSavedFow && _fowMap != null && _fowMap.IsUsingFogOfWar())
-            _fowMap.SetUseFogOfWar(false);
-        if (Time.unscaledTime >= _nextEnemyRefresh)
-        {
-            _nextEnemyRefresh = Time.unscaledTime + 0.5f;
-            RevealHostileRenderers();
-        }
+        _takeover.Reassert();
 
         var dt = MathF.Min(0.05f, Time.unscaledDeltaTime);
 
         if (_detonated)
         {
-            UpdateStaticNoise();
+            UpdateNoise(1f);
             _impactHoldLeft -= dt;
-            if (_impactHoldLeft <= 0f)
+            if (_impactHoldLeft <= 0f || VanillaBinds.WasReleased(KeyBindPlayerSetting.Back))
                 Close();
             return;
         }
 
         _elapsed += dt;
-        var kb = Keyboard.current;
-        if (kb != null && kb.escapeKey.wasPressedThisFrame)
+        if (VanillaBinds.WasReleased(KeyBindPlayerSetting.Back))
         {
-            _suppressMenuUntilFrame = Time.frameCount + 2;
             TriggerAbortOrDetonate();
             return;
         }
 
-        if (kb != null && kb.fKey.wasPressedThisFrame)
+        if (KeyBinding.WasPressedThisFrame(DetonateKey))
         {
-            DetonateAt(_pos, ComputeForward(), directTarget: null);
+            DetonateAt(U(_pos), U(ComputeForward()), directTarget: null);
             return;
         }
 
         if (_elapsed >= FuseSeconds)
         {
-            DetonateAt(_pos, ComputeForward(), directTarget: null);
+            DetonateAt(U(_pos), U(ComputeForward()), directTarget: null);
             return;
         }
 
-        UpdateFlightControls(kb, dt);
+        UpdateFlightControls(dt);
         try { StepFlightAndCollide(dt); }
         catch (Exception ex) { LogTickErrorOnce("step", ex); }
         ApplyCameraTransform();
         UpdateOsd();
-    }
-
-    private void LiftMapFogOfWar()
-    {
-        try
-        {
-            if (!_hasSavedTilePp)
-            {
-                _savedTilePpEnabled = TileHighlightPostProcess.s_Enabled;
-                _hasSavedTilePp = true;
-            }
-            TileHighlightPostProcess.s_Enabled = false;
-
-            var map = TacticalManager.Get()?.GetMap();
-            if (map == null)
-                return;
-            if (!_hasSavedFow)
-            {
-                _fowMap = map;
-                _savedMapUseFow = map.IsUsingFogOfWar();
-                _hasSavedFow = true;
-            }
-            if (map.IsUsingFogOfWar())
-                map.SetUseFogOfWar(false);
-        }
-        catch { }
-    }
-
-    private void RestoreMapFogOfWar()
-    {
-        if (_hasSavedTilePp)
-        {
-            try { TileHighlightPostProcess.s_Enabled = _savedTilePpEnabled; }
-            catch { }
-            _hasSavedTilePp = false;
-        }
-        if (_hasSavedFow)
-        {
-            try
-            {
-                if (_fowMap != null)
-                    _fowMap.SetUseFogOfWar(_savedMapUseFow);
-            }
-            catch { }
-            _fowMap = null;
-            _hasSavedFow = false;
-        }
-    }
-
-    private void RevealHostileRenderers()
-    {
-        try
-        {
-            var tm = TacticalManager.Get();
-            if (tm == null)
-                return;
-            foreach (var baseFaction in tm.GetFactions())
-            {
-                var faction = baseFaction?.TryCast<AIFaction>();
-                if (faction == null || faction.IsAlliedWithPlayer())
-                    continue;
-                foreach (var enemy in faction.GetActors())
-                {
-                    if (enemy == null || !enemy.IsAlive() || enemy.Is3DModelVisibleToPlayer())
-                        continue;
-                    var elements = enemy.GetElements();
-                    for (var i = 0; elements != null && i < elements.Count; i++)
-                    {
-                        var element = elements[i];
-                        if (element == null)
-                            continue;
-                        var renderers = element.GetComponentsInChildren(Il2CppType.Of<Renderer>(), false);
-                        for (var r = 0; renderers != null && r < renderers.Length; r++)
-                        {
-                            var renderer = renderers[r]?.TryCast<Renderer>();
-                            if (renderer == null || !renderer.gameObject.activeInHierarchy)
-                                continue;
-                            if (renderer.TryCast<MeshRenderer>() == null && renderer.TryCast<SkinnedMeshRenderer>() == null)
-                                continue;
-                            if (!renderer.enabled || renderer.forceRenderingOff)
-                            {
-                                if (!_revealedRenderers.ContainsKey(renderer.Pointer))
-                                    _revealedRenderers[renderer.Pointer] = (enemy, renderer, renderer.enabled, renderer.forceRenderingOff);
-                                renderer.enabled = true;
-                                renderer.forceRenderingOff = false;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        catch { }
-    }
-
-    private void RestoreHostileRenderers()
-    {
-        foreach (var entry in _revealedRenderers.Values)
-        {
-            try
-            {
-                if (entry.Renderer == null)
-                    continue;
-                // Never re-hide an enemy that became visible, detected, or destroyed during FPV flight.
-                if (entry.Enemy != null && (!entry.Enemy.IsAlive() || entry.Enemy.Is3DModelVisibleToPlayer() || entry.Enemy.IsDetectedByFaction(Config.PLAYER_FACTION)))
-                    continue;
-                entry.Renderer.enabled = entry.Enabled;
-                entry.Renderer.forceRenderingOff = entry.ForceOff;
-            }
-            catch { }
-        }
-        _revealedRenderers.Clear();
     }
 
     private void TriggerAbortOrDetonate()
@@ -749,10 +543,10 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             Close();
             return;
         }
-        DetonateAt(_pos, ComputeForward(), directTarget: null);
+        DetonateAt(U(_pos), U(ComputeForward()), directTarget: null);
     }
 
-    private void UpdateFlightControls(Keyboard kb, float dt)
+    private void UpdateFlightControls(float dt)
     {
         float yawDelta = 0f;
         float pitchDelta = 0f;
@@ -769,37 +563,30 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             pitchDelta += d.y * 0.22f;
         }
 
+        yawDelta += VanillaBinds.Axis(KeyBindPlayerSetting.CamPanLeft, KeyBindPlayerSetting.CamPanRight) * KeyTurnSpeed * dt;
+        // Rotate Left (E by default) lifts the nose.
+        pitchDelta += VanillaBinds.Axis(KeyBindPlayerSetting.CamRotateRight, KeyBindPlayerSetting.CamRotateLeft) * KeyTurnSpeed * 0.75f * dt;
+
+        var throttle = VanillaBinds.Axis(KeyBindPlayerSetting.CamPanDown, KeyBindPlayerSetting.CamPanUp);
+        if (throttle > 0f)
+            _speed = Math.Clamp(_speed + ThrottleAccel * dt, 0f, MaxSpeed);
+        else if (throttle < 0f)
+            _speed = Math.Clamp(_speed - ThrottleAccel * 1.25f * dt, 0f, MaxSpeed);
+
         _verticalSpeed = 0f;
-        if (kb != null)
-        {
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) yawDelta += KeyTurnSpeed * dt;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) yawDelta -= KeyTurnSpeed * dt;
-            if (kb.upArrowKey.isPressed) pitchDelta += KeyTurnSpeed * 0.75f * dt;
-            if (kb.downArrowKey.isPressed) pitchDelta -= KeyTurnSpeed * 0.75f * dt;
+        if (KeyBinding.IsPressed(ClimbKey))
+            _verticalSpeed += ClimbSpeed;
+        if (KeyBinding.IsPressed(DescendKey) || KeyBinding.IsPressed(DescendAltKey))
+            _verticalSpeed -= ClimbSpeed * 0.8f;
 
-            if (kb.wKey.isPressed)
-                _speed = Math.Clamp(_speed + ThrottleAccel * dt, 0f, MaxSpeed);
-            else if (kb.sKey.isPressed)
-                _speed = Math.Clamp(_speed - ThrottleAccel * 1.25f * dt, 0f, MaxSpeed);
-
-            if (kb.spaceKey.isPressed)
-                _verticalSpeed += ClimbSpeed;
-            if (kb.leftCtrlKey.isPressed || kb.cKey.isPressed)
-                _verticalSpeed -= ClimbSpeed * 0.8f;
-        }
-
-        var scroll = mouse != null ? mouse.scroll.ReadValue().y : 0f;
-        if (scroll > 10f)
-            _speed = Math.Clamp(_speed + 4f, 0f, MaxSpeed);
-        else if (scroll < -10f)
-            _speed = Math.Clamp(_speed - 4f, 0f, MaxSpeed);
+        _speed = Math.Clamp(_speed + MouseWheel.Notches() * ThrottlePerNotch, 0f, MaxSpeed);
 
         var safeDt = MathF.Max(dt, 0.0001f);
         var desiredYawRate = yawDelta / safeDt;
         var desiredPitchRate = pitchDelta / safeDt;
         var rotBlend = 1f - MathF.Exp(-AngularInertia * safeDt);
-        _yawRate = Mathf.Lerp(_yawRate, desiredYawRate, rotBlend);
-        _pitchRate = Mathf.Lerp(_pitchRate, desiredPitchRate, rotBlend);
+        _yawRate = Lerp(_yawRate, desiredYawRate, rotBlend);
+        _pitchRate = Lerp(_pitchRate, desiredPitchRate, rotBlend);
 
         _yaw = (_yaw + _yawRate * dt) % 360f;
         if (_yaw < 0f)
@@ -813,133 +600,136 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             _speed = MathF.Max(0f, _speed - _speed * TurnSpeedBleed * turnSeverity * dt);
 
         var fwd = ComputeForward();
-        var right = Vector3.Cross(Vector3.up, fwd);
-        if (right.sqrMagnitude > 0.0001f)
-            right.Normalize();
-        var lateralSlip = Vector3.Dot(_velocity, right);
+        var right = NVector3.Cross(NVector3.UnitY, fwd);
+        if (right.LengthSquared() > 0.0001f)
+            right = NVector3.Normalize(right);
+        var lateralSlip = NVector3.Dot(_velocity, right);
         var targetRoll = Math.Clamp(-_yawRate * 0.16f - lateralSlip * 1.15f, -26f, 26f);
-        _roll = Mathf.Lerp(_roll, targetRoll, Math.Clamp(dt * 7.5f, 0f, 1f));
+        _roll = Lerp(_roll, targetRoll, Math.Clamp(dt * 7.5f, 0f, 1f));
     }
 
-    private Vector3 ComputeForward()
+    private NVector3 ComputeForward()
     {
         var pitchRad = -_pitch * DegToRad;
         var yawRad = _yaw * DegToRad;
         var q = NQuaternion.CreateFromAxisAngle(NVector3.UnitY, yawRad)
               * NQuaternion.CreateFromAxisAngle(NVector3.UnitX, pitchRad);
-        var f = NVector3.Transform(NVector3.UnitZ, q);
-        return new Vector3(f.X, f.Y, f.Z).normalized;
+        return NVector3.Normalize(NVector3.Transform(NVector3.UnitZ, q));
     }
+
+    private static float Lerp(float a, float b, float t) => a + (b - a) * t;
+
+    private static NVector3 N(Vector3 v) => new(v.x, v.y, v.z);
+
+    private static Vector3 U(NVector3 v) => new(v.X, v.Y, v.Z);
 
     private void StepFlightAndCollide(float dt)
     {
         var fwd = ComputeForward();
-        var desiredVel = fwd * _speed + Vector3.up * _verticalSpeed;
+        var desiredVel = fwd * _speed + NVector3.UnitY * _verticalSpeed;
 
         // Decompose velocity error into nose-aligned thrust vs sideways drift so turning at speed
         // produces realistic quadcopter lateral slide while rotor/air drag bleeds off the slip.
-        var fwdSpeedCur = Vector3.Dot(_velocity, fwd);
-        var fwdSpeedDes = Vector3.Dot(desiredVel, fwd);
-        var fwdComp = fwd * Mathf.Lerp(fwdSpeedCur, fwdSpeedDes, 1f - MathF.Exp(-ForwardThrustResponse * dt));
+        var fwdSpeedCur = NVector3.Dot(_velocity, fwd);
+        var fwdSpeedDes = NVector3.Dot(desiredVel, fwd);
+        var fwdComp = fwd * Lerp(fwdSpeedCur, fwdSpeedDes, 1f - MathF.Exp(-ForwardThrustResponse * dt));
 
         var curOrth = _velocity - fwd * fwdSpeedCur;
         var desOrth = desiredVel - fwd * fwdSpeedDes;
-        var curVert = curOrth.y;
-        var desVert = desOrth.y;
-        var curLat = new Vector3(curOrth.x, 0f, curOrth.z);
-        var desLat = new Vector3(desOrth.x, 0f, desOrth.z);
+        var curLat = new NVector3(curOrth.X, 0f, curOrth.Z);
+        var desLat = new NVector3(desOrth.X, 0f, desOrth.Z);
 
-        var latComp = Vector3.Lerp(curLat, desLat, 1f - MathF.Exp(-LateralDriftDrag * dt));
-        var vertComp = Mathf.Lerp(curVert, desVert, 1f - MathF.Exp(-VerticalThrustResponse * dt));
+        var latComp = NVector3.Lerp(curLat, desLat, 1f - MathF.Exp(-LateralDriftDrag * dt));
+        var vertComp = Lerp(curOrth.Y, desOrth.Y, 1f - MathF.Exp(-VerticalThrustResponse * dt));
 
-        _velocity = fwdComp + latComp + Vector3.up * vertComp;
-        var speedMag = _velocity.magnitude;
+        _velocity = fwdComp + latComp + NVector3.UnitY * vertComp;
+        var speedMag = _velocity.Length();
         if (speedMag > 0.01f)
-        {
-            var dragFactor = MathF.Max(0f, 1f - QuadraticAirDrag * speedMag * dt);
-            _velocity *= dragFactor;
-        }
+            _velocity *= MathF.Max(0f, 1f - QuadraticAirDrag * speedMag * dt);
 
-        var vel = _velocity;
-        var stepDist = vel.magnitude * dt;
+        var stepDist = _velocity.Length() * dt;
         if (stepDist <= 0.001f)
             return;
 
-        var dir = vel.normalized;
-        var nextPos = _pos + vel * dt;
+        var dir = NVector3.Normalize(_velocity);
+        var nextPos = _pos + _velocity * dt;
+        var origin = U(_pos);
+        var udir = U(dir);
 
-        // 1. Test exact visible 3D hull/body mesh bounds of every living hostile along this step.
-        var boundsHit = FindHostileBoundsHit(_pos, dir, stepDist, out var boundsImpactPoint, out var hitMeshInfo);
-        if (boundsHit != null)
+        // A hostile's hull and solid scenery are both tested along the step, and the nearer one
+        // stops the drone, so a target standing behind a wall is never struck through it.
+        var boundsHit = FindHostileBoundsHit(origin, udir, stepDist, out var boundsImpactPoint, out var hitMeshInfo);
+        var worldHit = FindSolidWorldHit(origin, udir, stepDist, out var worldHitPoint, out var worldHitName);
+        if (boundsHit != null && (!worldHit || NVector3.DistanceSquared(N(boundsImpactPoint), _pos) <= NVector3.DistanceSquared(N(worldHitPoint), _pos)))
         {
-            _pos = boundsImpactPoint;
+            _pos = N(boundsImpactPoint);
             Context.Log.Debug($"falconer fpv: mesh hit {hitMeshInfo} at ({boundsImpactPoint.x:0.0},{boundsImpactPoint.y:0.0},{boundsImpactPoint.z:0.0})");
-            DetonateAt(boundsImpactPoint, dir, boundsHit);
+            DetonateAt(boundsImpactPoint, udir, boundsHit);
             return;
         }
 
-        // 2. Test solid world geometry ONLY (buildings, walls, rocks) using the proven unstripped
-        // 3-arg Physics.Raycast. Ignore trigger colliders, ALL Element colliders (handled by #1),
-        // and any invisible collider that has no visible MeshRenderer.
-        if (FindSolidWorldHit(_pos, dir, stepDist, out var worldHitPoint, out var worldHitName))
+        if (worldHit)
         {
-            _pos = worldHitPoint;
-            var hitBuilding = FindOccupiedBuildingAt(worldHitPoint, dir);
+            _pos = N(worldHitPoint);
+            var hitBuilding = FindOccupiedBuildingAt(worldHitPoint, udir);
             Context.Log.Debug($"falconer fpv: world hit '{worldHitName}' at ({worldHitPoint.x:0.0},{worldHitPoint.y:0.0},{worldHitPoint.z:0.0}) building={hitBuilding != null}");
             if (hitBuilding != null)
-                DetonateOnStructure(worldHitPoint, dir, hitBuilding);
+                DetonateOnStructure(worldHitPoint, udir, hitBuilding);
             else
-                DetonateAt(worldHitPoint, dir, FindActorNear(worldHitPoint, 2.5f));
+                DetonateAt(worldHitPoint, udir, FindActorNear(worldHitPoint, 2.5f));
             return;
         }
 
-        // 3. Test ground terrain elevation.
         var map = TacticalManager.Get()?.GetMap();
-        var groundY = map != null ? map.GetElevation(nextPos, false) : _launchOrigin.y - LaunchHeightAboveTile;
-        if (nextPos.y <= groundY + 0.25f)
+        var groundY = map != null ? map.GetElevation(U(nextPos), false) : _launchOrigin.Y - LaunchHeightAboveTile;
+        if (nextPos.Y <= groundY + 0.25f)
         {
-            nextPos.y = groundY + 0.25f;
+            nextPos.Y = groundY + 0.25f;
             _pos = nextPos;
-            DetonateAt(_pos, dir, FindActorNear(_pos, 2.5f));
+            var ground = U(_pos);
+            DetonateAt(ground, udir, FindActorNear(ground, 2.5f));
             return;
         }
 
         _pos = nextPos;
     }
 
-    private static bool FindSolidWorldHit(Vector3 origin, Vector3 dir, float stepDist, out Vector3 hitPoint, out string hitName)
+    // Solid scenery only: buildings, walls and rocks. Trigger volumes, unit click boxes (hulls are
+    // tested separately) and invisible line-of-sight blockers are passed through, and the ray is cast
+    // again from beyond them, since Physics.Raycast reports only the first collider it meets.
+    private bool FindSolidWorldHit(Vector3 origin, Vector3 dir, float stepDist, out Vector3 hitPoint, out string hitName)
     {
         hitPoint = origin + dir * stepDist;
         hitName = null;
         try
         {
-            var ray = new Ray(origin, dir);
-            if (!Physics.Raycast(ray, out var h, stepDist + ProbeRadius))
-                return false;
-            var col = h.collider;
-            if (col == null || col.isTrigger)
-                return false;
-            // Never collide with any Actor/Element click-box or tall vehicle selection box here.
-            if (col.GetComponentInParent(Il2CppType.Of<Element>()) != null)
-                return false;
-            // Require a visible MeshRenderer on this solid object so invisible LOS/cover/tile
-            // blocker boxes in midair cannot detonate the drone.
-            var hasVisual = col.GetComponent(Il2CppType.Of<MeshRenderer>()) != null
-                || col.GetComponentInChildren(Il2CppType.Of<MeshRenderer>(), false) != null;
-            if (!hasVisual)
-                return false;
-            hitPoint = h.point;
-            hitName = col.gameObject.name;
-            return true;
+            var from = origin;
+            var remaining = stepDist + ProbeRadius;
+            for (var pass = 0; pass < 4 && remaining > 0f; pass++)
+            {
+                if (!Physics.Raycast(new Ray(from, dir), out var h, remaining))
+                    return false;
+                var col = h.collider;
+                if (col != null && !col.isTrigger && col.GetComponentInParent(Il2CppType.Of<Element>()) == null
+                    && (col.GetComponent(Il2CppType.Of<MeshRenderer>()) != null || col.GetComponentInChildren(Il2CppType.Of<MeshRenderer>(), false) != null))
+                {
+                    hitPoint = h.point;
+                    hitName = col.gameObject.name;
+                    return true;
+                }
+                remaining -= h.distance + 0.01f;
+                from = h.point + dir * 0.01f;
+            }
+            return false;
         }
         catch (Exception ex)
         {
-            Instance?.LogTickErrorOnce("world hit", ex);
+            LogTickErrorOnce("world hit", ex);
             return false;
         }
     }
 
-    internal void LogTickErrorOnce(string stage, Exception ex)
+    private void LogTickErrorOnce(string stage, Exception ex)
     {
         if (_tickErrorLogged)
             return;
@@ -947,7 +737,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         Context.Log.Warn($"falconer fpv: {stage} error: {ex.GetType().Name}: {ex.Message}");
     }
 
-    private static Actor FindHostileBoundsHit(Vector3 origin, Vector3 dir, float stepDist, out Vector3 impactPoint, out string hitInfo)
+    private Actor FindHostileBoundsHit(Vector3 origin, Vector3 dir, float stepDist, out Vector3 impactPoint, out string hitInfo)
     {
         impactPoint = origin + dir * stepDist;
         hitInfo = null;
@@ -967,10 +757,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
                 continue;
             foreach (var enemy in faction.GetActors())
             {
-                if (enemy == null || !enemy.IsAlive())
-                    continue;
-                // Passengers riding inside an armoured transport are struck via the transport hull.
-                if (enemy.IsContainedWithinAnotherEntity() && !Buildings.IsBuilding(enemy.GetContainerEntity()))
+                if (!FalconerTakeover.IsTarget(_owner, enemy))
                     continue;
                 var tile = enemy.GetTile();
                 if (tile == null)
@@ -990,18 +777,9 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
                     if (elem == null)
                         continue;
                     var elemPos = elem.transform.position;
-                    var renderers = elem.GetComponentsInChildren(Il2CppType.Of<Renderer>(), false);
-                    for (var r = 0; renderers != null && r < renderers.Length; r++)
+                    foreach (var (rend, rName) in HullRenderers(elem))
                     {
-                        var rend = renderers[r]?.TryCast<Renderer>();
                         if (rend == null || !rend.enabled || rend.forceRenderingOff || !rend.gameObject.activeInHierarchy)
-                            continue;
-                        // Only collide with actual 3D body/hull meshes, skipping ParticleSystemRenderer,
-                        // TrailRenderer, and SpriteRenderer.
-                        if (rend.TryCast<MeshRenderer>() == null && rend.TryCast<SkinnedMeshRenderer>() == null)
-                            continue;
-                        var rName = rend.gameObject.name ?? string.Empty;
-                        if (IsAuxiliaryMeshName(rName))
                             continue;
                         var b = rend.bounds;
                         if (b.size.sqrMagnitude < 0.001f)
@@ -1036,6 +814,28 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         return bestActor;
     }
 
+    // An element's body and hull meshes, found once per flight: the search walks every child, and
+    // which meshes an element has does not change in the seconds the drone flies. Particle, trail
+    // and sprite renderers and named effect meshes are left out.
+    private List<(Renderer Renderer, string Name)> HullRenderers(Element element)
+    {
+        if (_hullRenderers.TryGetValue(element.Pointer, out var cached))
+            return cached;
+        var found = new List<(Renderer, string)>();
+        var renderers = element.GetComponentsInChildren(Il2CppType.Of<Renderer>(), true);
+        for (var r = 0; renderers != null && r < renderers.Length; r++)
+        {
+            var rend = renderers[r]?.TryCast<Renderer>();
+            if (rend == null || rend.TryCast<MeshRenderer>() == null && rend.TryCast<SkinnedMeshRenderer>() == null)
+                continue;
+            var name = rend.gameObject.name ?? string.Empty;
+            if (!IsAuxiliaryMeshName(name))
+                found.Add((rend, name));
+        }
+        _hullRenderers[element.Pointer] = found;
+        return found;
+    }
+
     private static bool IsAuxiliaryMeshName(string name)
     {
         if (string.IsNullOrEmpty(name))
@@ -1053,7 +853,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             || name.IndexOf("select", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
-    private static Actor FindActorNear(Vector3 point, float radius)
+    private Actor FindActorNear(Vector3 point, float radius)
     {
         var tm = TacticalManager.Get();
         if (tm == null)
@@ -1067,13 +867,13 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
                 continue;
             foreach (var enemy in faction.GetActors())
             {
-                if (enemy == null || !enemy.IsAlive())
+                if (!FalconerTakeover.IsTarget(_owner, enemy))
                     continue;
                 var tile = enemy.GetTile();
                 if (tile == null)
                     continue;
-                var center = tile.GetPos() + Vector3.up * 1.0f;
-                var d2 = (center - point).sqrMagnitude;
+                var centre = tile.GetPos() + Vector3.up * 1.0f;
+                var d2 = (centre - point).sqrMagnitude;
                 if (d2 < bestDist2)
                 {
                     bestDist2 = d2;
@@ -1100,39 +900,38 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         return null;
     }
 
+    // A hostile squad inside the building takes the hit. A building holding friendly or bystander
+    // troops is spared and only the blast reaches outside it. An empty building takes the hit
+    // itself. The blast reaches whoever stands beside the wall either way.
     private void DetonateOnStructure(Vector3 point, Vector3 flightDir, Structure structure)
     {
+        var occupant = structure.GetContainedEntity()?.TryCast<Actor>();
+        if (occupant != null && occupant.IsAlive())
+        {
+            if (Pierce.IsHostileTo(_owner, occupant))
+                Detonate(point, flightDir, occupant, splash: false);
+            else
+                Detonate(point, flightDir, null, splash: true);
+            return;
+        }
         if (_detonated)
             return;
-        _detonated = true;
-        _impactHoldLeft = PostImpactHoldSeconds;
-        _speed = 0f;
-        _velocity = Vector3.zero;
-
+        BeginDetonation(point);
         try
         {
-            var template = Templates.ById<SkillTemplate>(FpvSkillId);
-            if (template?.DefaultImpactEffect != null)
-            {
-                var fx = UnityEngine.Object.Instantiate(template.DefaultImpactEffect, point, Quaternion.identity);
-                if (fx != null)
-                    UnityEngine.Object.Destroy(fx, 5f);
-            }
-            FalconerPayloadSystem.PlayWarheadExplosion(point);
-
             var targetTile = structure.GetTile();
             var info = new DamageInfo();
             if (_skill != null && targetTile != null)
             {
                 try { _skill.FillDamageInfo(info, _owner?.GetTile() ?? targetTile, targetTile, false); }
-                catch { }
+                catch (Exception ex) { LogTickErrorOnce("structure damage info", ex); }
             }
             if (info.Damage <= 0)
                 info.Damage = DirectDamage;
             if (info.ArmorPenetration <= 0)
-                info.ArmorPenetration = DirectArmorPen;
+                info.ArmorPenetration = DirectArmourPen;
             if (info.ArmorDamage <= 0)
-                info.ArmorDamage = DirectArmorDamage;
+                info.ArmorDamage = DirectArmourDamage;
 
             info.TargetTile = targetTile;
             info.ImpactPoint = point;
@@ -1143,58 +942,68 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             info.IsAbleToInflictDefects = true;
 
             structure.OnDamageReceived(_owner, _skill, info);
+            ApplySplash(point, flightDir);
             Context.Log.Debug($"falconer fpv: structure hit '{structure.GetTemplate()?.GetID()}' (dmg={info.Damage}, pen={info.ArmorPenetration})");
         }
         catch (Exception ex)
         {
             Context.Log.Warn($"falconer fpv: structure detonation failed: {ex.GetType().Name}: {ex.Message}");
         }
-
         ShowSignalLost();
     }
 
-    private void ShowSignalLost()
+    private void BeginDetonation(Vector3 point)
     {
-        if (_staticScreen != null)
-        {
-            _nextStaticFrame = 0f;
-            UpdateStaticNoise();
-            _staticScreen.style.display = DisplayStyle.Flex;
-        }
-        if (_statusBanner != null)
-        {
-            _statusBanner.text = "SIGNAL LOST";
-            _statusBanner.style.display = DisplayStyle.Flex;
-        }
-    }
-
-    private void DetonateAt(Vector3 point, Vector3 flightDir, Actor directTarget)
-    {
-        if (_detonated)
-            return;
         _detonated = true;
         _impactHoldLeft = PostImpactHoldSeconds;
         _speed = 0f;
-        _velocity = Vector3.zero;
+        _velocity = NVector3.Zero;
+        var template = _skill?.GetTemplate()?.TryCast<SkillTemplate>();
+        if (template?.DefaultImpactEffect != null)
+        {
+            var fx = UnityEngine.Object.Instantiate(template.DefaultImpactEffect, point, Quaternion.identity);
+            if (fx != null)
+                UnityEngine.Object.Destroy(fx, 5f);
+        }
+        FalconerPayloadSystem.PlayWarheadExplosion(point);
+    }
 
+    // The drone's picture and display go with it, and the goggles show snow under their own
+    // channel and recording counter.
+    private void ShowSignalLost()
+    {
+        if (_overlay == null)
+            return;
+        if (_osd != null)
+            _osd.style.display = DisplayStyle.None;
+        if (_marksLayer != null)
+            _marksLayer.style.display = DisplayStyle.None;
+        if (_goggles != null)
+            _goggles.style.display = DisplayStyle.Flex;
+        if (_recLabel != null)
+            _recLabel.text = $"REC 00:{(int)(_elapsed + RecordingLeadSeconds):00}";
+        _nextStaticFrame = 0f;
+        UpdateNoise(1f);
+    }
+
+    private void DetonateAt(Vector3 point, Vector3 flightDir, Actor directTarget)
+        => Detonate(point, flightDir, FalconerTakeover.IsTarget(_owner, directTarget) ? directTarget : null, splash: true);
+
+    // Strikes target directly when there is one, else bursts as a near miss when splash is set.
+    private void Detonate(Vector3 point, Vector3 flightDir, Actor directTarget, bool splash)
+    {
+        if (_detonated)
+            return;
+        BeginDetonation(point);
         try
         {
-            var template = Templates.ById<SkillTemplate>(FpvSkillId);
-            if (template?.DefaultImpactEffect != null)
-            {
-                var fx = UnityEngine.Object.Instantiate(template.DefaultImpactEffect, point, Quaternion.identity);
-                if (fx != null)
-                    UnityEngine.Object.Destroy(fx, 5f);
-            }
-            FalconerPayloadSystem.PlayWarheadExplosion(point);
-
-            if (directTarget != null && directTarget.IsAlive() && IsHostile(directTarget))
+            if (directTarget != null)
             {
                 var targetTile = directTarget.GetTile();
-                var armorDir = ComputeArmorDirectionFromFlight(directTarget, flightDir);
+                var armourDir = ComputeArmorDirectionFromFlight(directTarget, flightDir);
                 var topAttack = flightDir.y < -0.60f;
-                if (topAttack && armorDir == ArmorDirection.Front)
-                    armorDir = ArmorDirection.Side;
+                if (topAttack && armourDir == ArmorDirection.Front)
+                    armourDir = ArmorDirection.Side;
 
                 var elemCount = directTarget.GetElements()?.Count ?? 1;
                 var elementsHit = (byte)Math.Clamp(3, 1, Math.Max(1, elemCount));
@@ -1203,18 +1012,18 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
                 if (_skill != null && targetTile != null)
                 {
                     try { _skill.FillDamageInfo(info, _owner?.GetTile() ?? targetTile, targetTile, false); }
-                    catch { }
+                    catch (Exception ex) { LogTickErrorOnce("direct damage info", ex); }
                 }
                 if (info.Damage <= 0)
                     info.Damage = DirectDamage;
                 if (info.ArmorPenetration <= 0)
-                    info.ArmorPenetration = DirectArmorPen;
+                    info.ArmorPenetration = DirectArmourPen;
                 if (info.ArmorDamage <= 0)
-                    info.ArmorDamage = DirectArmorDamage;
+                    info.ArmorDamage = DirectArmourDamage;
 
                 info.TargetTile = targetTile;
                 info.ImpactPoint = point;
-                info.ArmorDirection = armorDir;
+                info.ArmorDirection = armourDir;
                 var tankbuster = topAttack && directTarget.IsVehicle();
                 if (tankbuster)
                 {
@@ -1228,11 +1037,11 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
 
                 directTarget.OnDamageReceived(_owner, _skill, info);
                 if (directTarget.IsAlive())
-                    directTarget.ApplySuppression(DirectSuppression, true, null, null);
+                    directTarget.ApplySuppression(DirectSuppression, true, _owner, _skill);
 
-                Context.Log.Debug($"falconer fpv: direct hit on '{directTarget.GetTemplate()?.GetID()}' ({armorDir}, topAttack={topAttack}, tankbuster={tankbuster}, dmg={info.Damage}, pen={info.ArmorPenetration}, armorDmg={info.ArmorDamage}, elems={elementsHit})");
+                Context.Log.Debug($"falconer fpv: direct hit on '{directTarget.GetTemplate()?.GetID()}' ({armourDir}, topAttack={topAttack}, tankbuster={tankbuster}, dmg={info.Damage}, pen={info.ArmorPenetration}, armorDmg={info.ArmorDamage}, elems={elementsHit})");
             }
-            else
+            else if (splash)
             {
                 ApplySplash(point, flightDir);
             }
@@ -1252,17 +1061,30 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         _staticTex = new Texture2D(StaticWidth, StaticHeight, TextureFormat.RGBA32, false);
         _staticTex.name = "FalconerFpvStatic";
         _staticTex.hideFlags = HideFlags.HideAndDontSave;
-        _staticTex.filterMode = FilterMode.Point;
+        _staticTex.filterMode = FilterMode.Bilinear;
         _staticTex.wrapMode = TextureWrapMode.Clamp;
         _staticPixels = new Color32[StaticWidth * StaticHeight];
     }
 
-    private void UpdateStaticNoise()
+    // The picture's analog noise, a small texture the noise layer stretches over the picture: none
+    // while the link is good, then grain, tear bands and flecks of colour that thicken as it fades,
+    // and opaque snow at 1.
+    private void UpdateNoise(float level)
     {
-        if (_staticTex == null || _staticPixels == null || Time.unscaledTime < _nextStaticFrame)
+        if (_noise == null || _staticTex == null || _staticPixels == null)
             return;
-        _nextStaticFrame = Time.unscaledTime + 0.04f;
+        var shown = level >= 0.03f;
+        if (shown != _noiseShown)
+        {
+            _noiseShown = shown;
+            _noise.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+        if (!shown || Time.unscaledTime < _nextStaticFrame)
+            return;
+        _nextStaticFrame = Time.unscaledTime + NoiseFrameSeconds;
 
+        var snow = level >= 1f;
+        var tint = (uint)(31f * level);
         var s = _staticSeed;
         // Two horizontal analog sync-tear bands that shift each frame.
         s ^= s << 13; s ^= s >> 17; s ^= s << 5;
@@ -1275,18 +1097,29 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         {
             var inBand = Math.Abs(y - bandA) <= 2 || Math.Abs(y - bandB) <= 1;
             var scanDim = (y & 1) == 0 ? 18 : 0;
+            var rowAlpha = snow ? 255f : MathF.Min(255f, level * (inBand ? 1.7f : 0.9f) * 255f);
             for (var x = 0; x < StaticWidth; x++)
             {
                 s ^= s << 13;
                 s ^= s >> 17;
                 s ^= s << 5;
-                var v = (int)(s & 0xFFu);
-                if (inBand)
-                    v = Math.Min(255, (v >> 1) + 128);
-                else
-                    v = Math.Max(0, v - scanDim);
-                var b = (byte)v;
-                _staticPixels[idx++] = new Color32(b, b, b, 255);
+                var n = (int)(s & 0xFFu);
+                var v = inBand ? Math.Min(255, (n >> 1) + 128) : Math.Max(0, n - scanDim);
+                int r = v, g = v, b = v;
+                if (((s >> 8) & 0xFFu) < tint)
+                {
+                    if (((s >> 16) & 1u) == 0)
+                    {
+                        r += 50; g -= 30; b += 40;
+                    }
+                    else
+                    {
+                        r -= 25; g += 45; b -= 25;
+                    }
+                }
+                var a = snow ? 255 : (int)(rowAlpha * (0.35f + 0.65f * n / 255f));
+                _staticPixels[idx++] = new Color32(
+                    (byte)Math.Clamp(r, 0, 255), (byte)Math.Clamp(g, 0, 255), (byte)Math.Clamp(b, 0, 255), (byte)a);
             }
         }
         _staticSeed = s;
@@ -1310,13 +1143,13 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
                 continue;
             foreach (var enemy in faction.GetActors())
             {
-                if (enemy == null || !enemy.IsAlive())
+                if (!FalconerTakeover.IsTarget(_owner, enemy))
                     continue;
                 var tile = enemy.GetTile();
                 if (tile == null)
                     continue;
-                var center = tile.GetPos() + Vector3.up * 0.9f;
-                if ((center - point).sqrMagnitude <= r2)
+                var centre = tile.GetPos() + Vector3.up * 0.9f;
+                if ((centre - point).sqrMagnitude <= r2)
                     targets.Add((enemy, tile));
             }
         }
@@ -1333,8 +1166,8 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
                 ImpactPoint = point,
                 Damage = SplashDamage,
                 ArmorDirection = ComputeArmorDirectionFromFlight(enemy, flightDir),
-                ArmorPenetration = SplashArmorPen,
-                ArmorDamage = SplashArmorDamage,
+                ArmorPenetration = SplashArmourPen,
+                ArmorDamage = SplashArmourDamage,
                 ElementsHit = elementsHit,
                 DamageVisualizationType = DamageVisualizationType.Bullet,
                 IsAbleToPenetrate = true,
@@ -1342,7 +1175,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             };
             enemy.OnDamageReceived(_owner, _skill, info);
             if (enemy.IsAlive())
-                enemy.ApplySuppression(SplashSuppression, true, null, null);
+                enemy.ApplySuppression(SplashSuppression, true, _owner, _skill);
         }
     }
 
@@ -1373,189 +1206,193 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
               * NQuaternion.CreateFromAxisAngle(NVector3.UnitX, pitchRad)
               * NQuaternion.CreateFromAxisAngle(NVector3.UnitZ, rollRad);
 
-        _camera.transform.SetPositionAndRotation(_pos, new Quaternion(q.X, q.Y, q.Z, q.W));
-        _camera.fieldOfView = FpvFov;
-        _camera.farClipPlane = MathF.Max(_savedFarClip, FpvFarClip);
-        _camera.useOcclusionCulling = false;
+        _camera.transform.SetPositionAndRotation(U(_pos), new Quaternion(q.X, q.Y, q.Z, q.W));
     }
 
     private void BuildOverlay()
     {
-        var manager = UIManager.Get();
-        var host = manager?.GetLayer(PermanentUILayers.Dialogs) ?? manager?.GetPermanentLayersRoot();
-        if (host == null)
+        var root = FalconerHud.Open(Context, "falconer/fpv", "falconer fpv");
+        if (root == null)
             return;
-
-        var root = new VisualElement { name = "wmgfl-falconer-fpv" };
-        root.style.position = Position.Absolute;
-        root.style.left = 0f;
-        root.style.right = 0f;
-        root.style.top = 0f;
-        root.style.bottom = 0f;
-        root.pickingMode = PickingMode.Ignore;
-
-        var catcher = new VisualElement { name = "wmgfl-falconer-fpv-catcher", pickingMode = PickingMode.Position };
-        catcher.style.position = Position.Absolute;
-        catcher.style.left = 0f;
-        catcher.style.right = 0f;
-        catcher.style.top = 0f;
-        catcher.style.bottom = 0f;
-        catcher.RegisterCallback(DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(
-            (Action<PointerDownEvent>)(evt =>
-            {
-                _viewportDragging = true;
-                evt.StopPropagation();
-            })));
-        catcher.RegisterCallback(DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(
-            (Action<PointerUpEvent>)(evt =>
-            {
-                _viewportDragging = false;
-                evt.StopPropagation();
-            })));
-        catcher.RegisterCallback(DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(
-            (Action<PointerLeaveEvent>)(_ => _viewportDragging = false)));
-        root.Add(catcher);
-
-        _markersLayer = new VisualElement { pickingMode = PickingMode.Ignore };
-        _markersLayer.style.position = Position.Absolute;
-        _markersLayer.style.left = 0f;
-        _markersLayer.style.right = 0f;
-        _markersLayer.style.top = 0f;
-        _markersLayer.style.bottom = 0f;
-        root.Add(_markersLayer);
-
-        // Top-left FPV telemetry card.
-        var topLeft = MakePanel(24f, null, 20f, null, 280f, null);
-        topLeft.style.paddingLeft = 12f;
-        topLeft.style.paddingRight = 12f;
-        topLeft.style.paddingTop = 8f;
-        topLeft.style.paddingBottom = 8f;
-        topLeft.Add(MakeLabel("FALCONER FPV-01 // IR STRIKE", 12f, OsdCyan, FontStyle.Bold));
-        _telemetryLabel = MakeLabel("SPD 0.0 m/s   ALT 2.4 m   RNG 0 m", 11f, TextLight);
-        topLeft.Add(_telemetryLabel);
-        root.Add(topLeft);
-
-        // Top-centre fuse countdown bar.
-        var fusePanel = MakePanel(null, null, 20f, null, 340f, null);
-        fusePanel.style.left = Length.Percent(50f);
-        fusePanel.style.marginLeft = -170f;
-        fusePanel.style.paddingLeft = 12f;
-        fusePanel.style.paddingRight = 12f;
-        fusePanel.style.paddingTop = 6f;
-        fusePanel.style.paddingBottom = 8f;
-        fusePanel.style.alignItems = Align.Center;
-
-        _fuseLabel = MakeLabel("FUSE TIMER : 10.0 s", 13f, OsdAmber, FontStyle.Bold);
-        fusePanel.Add(_fuseLabel);
-
-        var track = new VisualElement { pickingMode = PickingMode.Ignore };
-        track.style.width = 310f;
-        track.style.height = 8f;
-        track.style.marginTop = 5f;
-        track.style.backgroundColor = new Color(0.12f, 0.14f, 0.15f, 0.95f);
-        SetBorder(track, BorderSteel, 1f);
-
-        _fuseFill = new VisualElement { pickingMode = PickingMode.Ignore };
-        _fuseFill.style.height = Length.Percent(100f);
-        _fuseFill.style.width = Length.Percent(100f);
-        _fuseFill.style.backgroundColor = OsdCyan;
-        track.Add(_fuseFill);
-        fusePanel.Add(track);
-        root.Add(fusePanel);
-
-        // Centre FPV flight reticle.
-        var reticle = new VisualElement { pickingMode = PickingMode.Ignore };
-        reticle.style.position = Position.Absolute;
-        reticle.style.left = Length.Percent(50f);
-        reticle.style.top = Length.Percent(50f);
-        reticle.style.width = 80f;
-        reticle.style.height = 80f;
-        reticle.style.marginLeft = -40f;
-        reticle.style.marginTop = -40f;
-        AddLine(reticle, 8f, 39f, 22f, 2f, OsdCyan);
-        AddLine(reticle, 50f, 39f, 22f, 2f, OsdCyan);
-        AddLine(reticle, 39f, 8f, 2f, 22f, OsdCyan);
-        AddLine(reticle, 39f, 50f, 2f, 22f, OsdCyan);
-        AddLine(reticle, 38f, 38f, 4f, 4f, OsdAmber);
-        root.Add(reticle);
-
-        // Bottom-left hints and bottom-right buttons.
-        var hintsPanel = MakePanel(24f, null, null, 20f, 560f, null);
-        hintsPanel.style.paddingLeft = 12f;
-        hintsPanel.style.paddingRight = 12f;
-        hintsPanel.style.paddingTop = 8f;
-        hintsPanel.style.paddingBottom = 8f;
-        hintsPanel.Add(MakeLabel("DRAG / A,D / ARROWS: STEER   W / S / WHEEL: THROTTLE   SPACE: CLIMB   F: DETONATE   ESC: ABORT", 9.5f, TextLight));
-        root.Add(hintsPanel);
-
-        var rightBar = new VisualElement { pickingMode = PickingMode.Ignore };
-        rightBar.style.position = Position.Absolute;
-        rightBar.style.right = 24f;
-        rightBar.style.bottom = 20f;
-        rightBar.style.flexDirection = FlexDirection.Row;
-        MakeButton(rightBar, "DETONATE [F]", OsdAmber, OsdAmber, FrameButton, () => DetonateAt(_pos, ComputeForward(), null));
-        MakeButton(rightBar, "ABORT [ESC]", Color.white, OsdRed, DangerBg, TriggerAbortOrDetonate, bold: true);
-        root.Add(rightBar);
-
-        // Full-screen analog RF static snow and SIGNAL LOST banner sit on top of all HUD elements
-        // so no flight telemetry, hints, or impact details remain visible once link is lost.
-        EnsureStaticTexture();
-        _staticScreen = new VisualElement { name = "wmgfl-falconer-fpv-static", pickingMode = PickingMode.Ignore };
-        _staticScreen.style.position = Position.Absolute;
-        _staticScreen.style.left = 0f;
-        _staticScreen.style.right = 0f;
-        _staticScreen.style.top = 0f;
-        _staticScreen.style.bottom = 0f;
-        if (_staticTex != null)
-            _staticScreen.style.backgroundImage = Background.FromTexture2D(_staticTex);
-        _staticScreen.style.display = DisplayStyle.None;
-        root.Add(_staticScreen);
-
-        _statusBanner = MakeLabel("SIGNAL LOST", 20f, OsdRed, FontStyle.Bold);
-        _statusBanner.style.position = Position.Absolute;
-        _statusBanner.style.left = Length.Percent(50f);
-        _statusBanner.style.top = Length.Percent(40f);
-        _statusBanner.style.width = 420f;
-        _statusBanner.style.marginLeft = -210f;
-        _statusBanner.style.unityTextAlign = TextAnchor.MiddleCenter;
-        _statusBanner.style.backgroundColor = FrameDark;
-        _statusBanner.style.paddingTop = 8f;
-        _statusBanner.style.paddingBottom = 8f;
-        SetBorder(_statusBanner, OsdRed, 1.5f);
-        _statusBanner.style.display = DisplayStyle.None;
-        root.Add(_statusBanner);
-
-        host.Add(root);
         _overlay = root;
+        _canvas = FalconerHud.Find(root, "wm-fpv-canvas");
+        _feed = FalconerHud.Find(root, "wm-fpv-feed");
+        _osd = FalconerHud.Find(root, "wm-fpv-osd");
+        _goggles = FalconerHud.Find(root, "wm-fpv-goggles");
+        _noise = FalconerHud.Find(root, "wm-fpv-noise");
+        _marksLayer = FalconerHud.Find(root, "wm-fpv-marks");
+        _barLeft = FalconerHud.Find(root, "wm-fpv-bar-left");
+        _barRight = FalconerHud.Find(root, "wm-fpv-bar-right");
+        _strip = FalconerHud.Find(root, "wm-fpv-strip");
+        _legend = FalconerHud.Find(root, "wm-fpv-legend");
+        _buttons = FalconerHud.Find(root, "wm-fpv-buttons");
+        _timerRow = FalconerHud.Find(root, "wm-fpv-timer-row");
+        _voltLabel = FalconerHud.Find<Label>(root, "wm-fpv-volt");
+        _altLabel = FalconerHud.Find<Label>(root, "wm-fpv-alt");
+        _linkLabel = FalconerHud.Find<Label>(root, "wm-fpv-lq");
+        _dbmLabel = FalconerHud.Find<Label>(root, "wm-fpv-dbm");
+        _speedLabel = FalconerHud.Find<Label>(root, "wm-fpv-speed");
+        _throttleLabel = FalconerHud.Find<Label>(root, "wm-fpv-throttle");
+        _homeLabel = FalconerHud.Find<Label>(root, "wm-fpv-home");
+        _timerLabel = FalconerHud.Find<Label>(root, "wm-fpv-timer");
+        _warningLabel = FalconerHud.Find<Label>(root, "wm-fpv-warning");
+        _recLabel = FalconerHud.Find<Label>(root, "wm-fpv-rec");
+        for (var i = 0; i < _horizon.Length; i++)
+        {
+            _horizon[i] = FalconerHud.Find(root, $"wm-fpv-ahi-{i}");
+            _horizonTop[i] = int.MinValue;
+            if (_horizon[i] != null)
+                _horizon[i].style.left = FeedCentreX + HorizonCells[i] * GridCellWidth - 11f;
+        }
+
+        _batteryIcon = FalconerHud.Find(root, "wm-fpv-battery");
+        FalconerOsdIcons.Battery(_batteryIcon, () => _batteryShown);
+        FalconerOsdIcons.Altitude(FalconerHud.Find(root, "wm-fpv-altitude"));
+        _homeArrow = FalconerHud.Find(root, "wm-fpv-home-arrow");
+        FalconerOsdIcons.Arrow(_homeArrow);
+        FalconerOsdIcons.Stopwatch(FalconerHud.Find(root, "wm-fpv-stopwatch"));
+
+        // Hidden until the first layout pass has sized it, so it never shows at the wrong size.
+        if (_canvas != null)
+            _canvas.style.visibility = Visibility.Hidden;
+        if (_goggles != null)
+            _goggles.style.display = DisplayStyle.None;
+        EnsureStaticTexture();
+        if (_noise != null)
+        {
+            _noise.style.backgroundImage = Background.FromTexture2D(_staticTex);
+            _noise.style.display = DisplayStyle.None;
+        }
+
+        FalconerHud.OnDrag(FalconerHud.Find(root, "wm-fpv-catcher"), dragging => _viewportDragging = dragging);
+        // Key names are read when the view opens, so a rebind or another layout shows its own keys.
+        var wheel = Locale.Text("WOMENACE::ui/falconer/wheel", "WHEEL");
+        var drag = Locale.Text("WOMENACE::ui/falconer/drag", "DRAG");
+        FalconerHud.SetText(root, "wm-fpv-keys-turn",
+            $"{VanillaBinds.Label(KeyBindPlayerSetting.CamPanLeft, KeyBindPlayerSetting.CamPanRight)} / {drag}");
+        FalconerHud.SetText(root, "wm-fpv-keys-nose",
+            VanillaBinds.Label(KeyBindPlayerSetting.CamRotateLeft, KeyBindPlayerSetting.CamRotateRight));
+        FalconerHud.SetText(root, "wm-fpv-keys-throttle",
+            $"{VanillaBinds.Label(KeyBindPlayerSetting.CamPanUp, KeyBindPlayerSetting.CamPanDown)} / {wheel}");
+        FalconerHud.SetText(root, "wm-fpv-keys-climb", VanillaBinds.Label(ClimbKey));
+        FalconerHud.SetText(root, "wm-fpv-keys-descend", $"{VanillaBinds.Label(DescendKey)} / {VanillaBinds.Label(DescendAltKey)}");
+        FalconerHud.SetText(root, "wm-fpv-detonate-key", VanillaBinds.Label(DetonateKey));
+        FalconerHud.SetText(root, "wm-fpv-abort-key", VanillaBinds.Label(KeyBindPlayerSetting.Back));
+        FalconerHud.OnClick(root, "wm-fpv-detonate", () => DetonateAt(U(_pos), U(ComputeForward()), null));
+        FalconerHud.OnClick(root, "wm-fpv-abort", TriggerAbortOrDetonate);
+    }
+
+    // The goggles' 4:3 picture in the middle of the canvas with black either side. The controls sit
+    // in the black where it has room for them, and along a strip at the foot where the screen is
+    // too narrow to leave any.
+    private void FitCanvas()
+    {
+        if (!FalconerHud.Fit(_overlay, _canvas, ref _canvasWidth, ref _canvasScale))
+            return;
+        _feedLeft = (_canvasWidth - FeedWidth) * 0.5f;
+        var side = MathF.Max(0f, _feedLeft);
+        if (_feed != null)
+            _feed.style.left = _feedLeft;
+        if (_barLeft != null)
+            _barLeft.style.width = side;
+        if (_barRight != null)
+            _barRight.style.width = side;
+        var roomy = side >= MinBarWidth;
+        if (_strip != null)
+            _strip.style.display = roomy ? DisplayStyle.None : DisplayStyle.Flex;
+        FalconerHud.MoveTo(_legend, roomy ? _barLeft : _strip);
+        FalconerHud.MoveTo(_buttons, roomy ? _barRight : _strip);
+        _legend?.EnableInClassList("wm-fc-inline", !roomy);
+        _buttons?.EnableInClassList("wm-fc-inline", !roomy);
+        if (_canvas != null)
+            _canvas.style.visibility = Visibility.Visible;
     }
 
     private void UpdateOsd()
     {
         if (_overlay == null)
             return;
+        FitCanvas();
+
+        var now = Time.unscaledTime;
         var rem = MathF.Max(0f, FuseSeconds - _elapsed);
         var map = TacticalManager.Get()?.GetMap();
-        var groundY = map != null ? map.GetElevation(_pos, false) : _launchOrigin.y - LaunchHeightAboveTile;
-        var agl = MathF.Max(0f, _pos.y - groundY);
-        var rng = Vector3.Distance(_pos, _launchOrigin);
+        var groundY = map != null ? map.GetElevation(U(_pos), false) : _launchOrigin.Y - LaunchHeightAboveTile;
+        var agl = MathF.Max(0f, _pos.Y - groundY);
+        var toHome = _launchOrigin - _pos;
+        var range = toHome.Length();
+        var throttle = (int)MathF.Round(Math.Clamp(_speed / MaxSpeed, 0f, 1f) * 100f);
+        var cell = CellFullVolts - _elapsed * CellDrainPerSecond - throttle * CellSagPerThrottle;
+        var link = Math.Clamp(100f - MathF.Max(0f, range - LinkClearRange) * LinkLossPerMetre
+            - MathF.Max(0f, LinkLowHeight - agl) * LinkLossPerLowMetre, LinkFloor, 100f);
+        if (now >= _nextLinkReport)
+        {
+            // A receiver's link quality wanders by a few points from one report to the next.
+            _nextLinkReport = now + LinkReportSeconds;
+            _linkReport = Math.Max(LinkFloor, (int)MathF.Round(link) - System.Random.Shared.Next(0, 5));
+        }
+        var dbm = (int)MathF.Round(DbmAtFullLink - (100 - _linkReport) * DbmPerLinkPoint);
 
-        _telemetryLabel.text = $"SPD {_velocity.magnitude:0.0} m/s   ALT {agl:0.0} m   RNG {rng:0} m";
-        _fuseLabel.text = $"FUSE TIMER : {rem:0.0} s";
-        var frac = Math.Clamp(rem / FuseSeconds, 0f, 1f);
-        _fuseFill.style.width = Length.Percent(frac * 100f);
-        var barColour = rem <= 1.5f ? OsdRed : rem <= 3.0f ? OsdAmber : OsdCyan;
-        _fuseFill.style.backgroundColor = barColour;
-        _fuseLabel.style.color = barColour;
+        SetText(_voltLabel, $"{cell * CellCount:0.0}<size=60%>V</size>");
+        SetText(_altLabel, $"{agl:0}<size=60%>M</size>");
+        SetText(_linkLabel, $"<size=60%>LQ</size>2:{_linkReport}");
+        SetText(_dbmLabel, $"{dbm}<size=60%>DBM</size>");
+        SetText(_speedLabel, $"{_velocity.Length() * 3.6f:0}<size=60%>KMH</size>");
+        SetText(_throttleLabel, $"<size=60%>THR</size>{throttle}");
+        SetText(_homeLabel, $"{range:0}<size=60%>M</size>");
+        SetText(_timerLabel, $"00:{rem:00.0}");
 
+        var battery = MathF.Round(Math.Clamp((cell - CellEmptyVolts) / (CellFullVolts - CellEmptyVolts), 0f, 1f) * 10f) / 10f;
+        if (battery != _batteryShown)
+        {
+            _batteryShown = battery;
+            _batteryIcon?.MarkDirtyRepaint();
+        }
+        if (_homeArrow != null && range > 0.5f)
+        {
+            var bearing = MathF.Atan2(toHome.X, toHome.Z) / DegToRad;
+            _homeArrow.style.rotate = new Rotate(new Angle(bearing - _yaw, AngleUnit.Degree));
+        }
+        if (_timerRow != null)
+            _timerRow.style.visibility = rem > FuseWarnSeconds || (int)(now * 4f) % 2 == 0 ? Visibility.Visible : Visibility.Hidden;
+        var warning = _elapsed < ArmedSeconds ? "ARMED"
+            : dbm < RssiLowDbm && (int)(now * 3f) % 2 == 0 ? "RSSI LOW"
+            : "";
+        SetText(_warningLabel, warning);
+
+        // The horizon line sits where the true horizon is: below the crosshair with the nose up,
+        // tilted against the roll.
+        var offset = Math.Clamp(MathF.Tan(_pitch * DegToRad) * HorizonFocal, -HorizonTravel, HorizonTravel);
+        var slope = MathF.Tan(_roll * DegToRad);
+        for (var i = 0; i < _horizon.Length; i++)
+        {
+            if (_horizon[i] == null)
+                continue;
+            var y = FeedCentreY + offset + slope * HorizonCells[i] * GridCellWidth;
+            var top = (int)(MathF.Round(y / HorizonStep) * HorizonStep) - 4;
+            if (top == _horizonTop[i])
+                continue;
+            _horizonTop[i] = top;
+            _horizon[i].style.top = top;
+        }
+
+        UpdateNoise(MathF.Pow((100f - link) / 100f, 1.6f) * NoiseFromLink);
         UpdateMarkedTargetBoxes();
     }
 
+    private static void SetText(Label label, string text)
+    {
+        if (label != null)
+            label.text = text;
+    }
+
+    // Four corner strokes round each target the UAV marked, sized by its distance.
     private void UpdateMarkedTargetBoxes()
     {
-        if (_markersLayer == null || _camera == null || _overlay?.panel == null)
+        if (_marksLayer == null || _camera == null)
             return;
 
-        var markTemplate = Templates.ById<SkillTemplate>(MarkEffectId);
+        var markTemplate = _markTemplate ??= Templates.ById<SkillTemplate>(MarkEffectId);
         var used = 0;
         var tm = TacticalManager.Get();
         if (tm != null && markTemplate != null)
@@ -1574,121 +1411,43 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
                         continue;
                     if (SkillEffects.FindInstance(enemy.GetSkills(), markTemplate) == null)
                         continue;
-                    var world = tile.GetPos() + Vector3.up * 1.1f;
-                    var screen = _camera.WorldToScreenPoint(world);
+                    var tilePos = tile.GetPos();
+                    var screen = _camera.WorldToScreenPoint(new Vector3(tilePos.x, tilePos.y + 1.1f, tilePos.z));
                     if (screen.z <= 0.1f)
                         continue;
-                    var uiPos = RuntimePanelUtils.ScreenToPanel(_overlay.panel, new Vector2(screen.x, Screen.height - screen.y));
-                    var bracket = BorrowMarker(used++);
-                    bracket.Box.style.display = DisplayStyle.Flex;
-                    bracket.Box.style.left = uiPos.x - 19f;
-                    bracket.Box.style.top = uiPos.y - 19f;
+                    var size = new NVector2(Screen.width, Screen.height);
+                    var shown = ThroughLens(new NVector2(screen.x, screen.y) / size) * size;
+                    if (!FalconerHud.ScreenToCanvas(_overlay, _canvasScale, shown.X, shown.Y, out var x, out var y))
+                        continue;
+                    var half = Math.Clamp(MarkHalfSizeMetres * HorizonFocal / screen.z, 16f, 150f);
+                    var box = BorrowMark(used++);
+                    box.Place(x - _feedLeft, y, half, half, MathF.Max(8f, half * 0.45f), 7f);
+                    box.Show(true);
                 }
             }
         }
 
-        for (var i = used; i < _markerPool.Count; i++)
-            _markerPool[i].Box.style.display = DisplayStyle.None;
+        for (var i = used; i < _marks.Count; i++)
+            _marks[i].Show(false);
     }
 
-    private TargetBracket BorrowMarker(int index)
+    // Where the lens shows a point of the camera's picture, both as fractions of the screen. The
+    // renderer samples outwards by tan(radius * theta) / sigma. Its analytic inverse keeps
+    // markers aligned even at the edges, where iteration becomes unstable with a strong bend.
+    private static NVector2 ThroughLens(NVector2 picture)
     {
-        while (_markerPool.Count <= index)
-        {
-            var box = new VisualElement { pickingMode = PickingMode.Ignore };
-            box.style.position = Position.Absolute;
-            box.style.width = 38f;
-            box.style.height = 38f;
-            SetBorder(box, OsdRed, 2f);
-
-            var tag = MakeLabel("MARKED", 9f, OsdRed, FontStyle.Bold);
-            tag.style.position = Position.Absolute;
-            tag.style.left = 0f;
-            tag.style.top = -14f;
-            box.Add(tag);
-
-            _markersLayer.Add(box);
-            _markerPool.Add(new TargetBracket { Box = box, Tag = tag });
-        }
-        return _markerPool[index];
+        var offset = picture - ScreenMiddle;
+        var r = offset.Length();
+        var stretch = r < 1e-5f ? LensScale * LensSigma / LensTheta
+            : LensScale * MathF.Atan(r * LensSigma) / (r * LensTheta);
+        return ScreenMiddle + offset * stretch;
     }
 
-    private static bool IsHostile(Actor actor)
+    private FalconerHud.CornerBox BorrowMark(int index)
     {
-        var tm = TacticalManager.Get();
-        if (tm == null)
-            return false;
-        var fid = actor.GetFactionID();
-        foreach (var faction in tm.GetFactions())
-        {
-            if (faction == null || faction.GetIndex() != fid)
-                continue;
-            return !faction.IsAlliedWithPlayer();
-        }
-        return false;
-    }
-
-    private static VisualElement MakePanel(float? left, float? right, float? top, float? bottom, float? width, float? height)
-    {
-        var panel = new VisualElement { pickingMode = PickingMode.Ignore };
-        panel.style.position = Position.Absolute;
-        panel.style.backgroundColor = FrameDark;
-        SetBorder(panel, BorderSteel, 1f);
-        if (left.HasValue) panel.style.left = left.Value;
-        if (right.HasValue) panel.style.right = right.Value;
-        if (top.HasValue) panel.style.top = top.Value;
-        if (bottom.HasValue) panel.style.bottom = bottom.Value;
-        if (width.HasValue) panel.style.width = width.Value;
-        if (height.HasValue) panel.style.height = height.Value;
-        return panel;
-    }
-
-    private static Label MakeLabel(string text, float fontSize, Color colour, FontStyle style = FontStyle.Normal)
-    {
-        var label = new Label(text) { pickingMode = PickingMode.Ignore };
-        label.style.fontSize = fontSize;
-        label.style.color = colour;
-        label.style.unityFontStyleAndWeight = style;
-        return label;
-    }
-
-    private static void MakeButton(VisualElement parent, string text, Color textColour, Color borderColour, Color bgColour, Action onClick, bool bold = false)
-    {
-        var btn = new Button(onClick) { focusable = false };
-        btn.style.height = 34f;
-        btn.style.marginLeft = 8f;
-        btn.style.paddingLeft = 12f;
-        btn.style.paddingRight = 12f;
-        btn.style.justifyContent = Justify.Center;
-        btn.style.alignItems = Align.Center;
-        btn.style.backgroundColor = bgColour;
-        SetBorder(btn, borderColour, 1.2f);
-        btn.Add(MakeLabel(text, 11f, textColour, bold ? FontStyle.Bold : FontStyle.Normal));
-        parent.Add(btn);
-    }
-
-    private static void AddLine(VisualElement parent, float left, float top, float width, float height, Color colour)
-    {
-        var line = new VisualElement { pickingMode = PickingMode.Ignore };
-        line.style.position = Position.Absolute;
-        line.style.left = left;
-        line.style.top = top;
-        line.style.width = width;
-        line.style.height = height;
-        line.style.backgroundColor = colour;
-        parent.Add(line);
-    }
-
-    private static void SetBorder(VisualElement element, Color colour, float width)
-    {
-        element.style.borderLeftWidth = width;
-        element.style.borderRightWidth = width;
-        element.style.borderTopWidth = width;
-        element.style.borderBottomWidth = width;
-        element.style.borderLeftColor = colour;
-        element.style.borderRightColor = colour;
-        element.style.borderTopColor = colour;
-        element.style.borderBottomColor = colour;
+        while (_marks.Count <= index)
+            _marks.Add(new FalconerHud.CornerBox(_marksLayer, "wm-osd-bar"));
+        return _marks[index];
     }
 
     private void EnsureDriver()
@@ -1721,9 +1480,5 @@ public sealed class FalconerFpvDriver : MonoBehaviour
 {
     public FalconerFpvDriver(IntPtr pointer) : base(pointer) { }
 
-    public void LateUpdate()
-    {
-        try { FalconerFpvStrikeSystem.Instance?.Tick(); }
-        catch (Exception ex) { FalconerFpvStrikeSystem.Instance?.LogTickErrorOnce("tick", ex); }
-    }
+    public void LateUpdate() => FalconerFpvStrikeSystem.Instance?.Tick();
 }

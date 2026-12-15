@@ -78,7 +78,7 @@ public sealed partial class StrategyDiorama
                 _missions.PlanetYawTarget = Math.Clamp(_missions.PlanetYawTarget + delta.x * OrbitDegreesPerPixel, start.Yaw - PlanetOrbitTurnBack, start.Yaw + PlanetOrbitTurnOn);
                 _missions.PlanetTiltTarget = Math.Clamp(_missions.PlanetTiltTarget - delta.y * OrbitDegreesPerPixel, PlanetOrbitTiltMin, PlanetOrbitTiltMax);
             }
-            var scroll = WheelNotches(mouse.scroll.ReadValue().y);
+            var scroll = MouseWheel.Notches(mouse.scroll.ReadValue().y);
             if (MathF.Abs(scroll) > 0.01f && PointerOverPlanet())
                 _missions.PlanetDistanceTarget = Math.Clamp(_missions.PlanetDistanceTarget * OrbitZoom(scroll), PlanetOrbitNearest, start.Distance);
         }

@@ -1,0 +1,109 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="falconer.uss" />
+    <ui:VisualElement name="wm-fpv" class="wm-fc-fill" picking-mode="Ignore">
+        <ui:VisualElement name="wm-fpv-catcher" class="wm-fc-fill" picking-mode="Position" />
+        <ui:VisualElement name="wm-fpv-canvas" class="wm-fc-canvas" picking-mode="Ignore">
+            <ui:VisualElement name="wm-fpv-feed" class="wm-fpv-feed" picking-mode="Ignore">
+                <ui:VisualElement name="wm-fpv-noise" class="wm-fc-fill" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-fpv-marks" class="wm-fc-fill" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-fpv-osd" class="wm-fc-fill" picking-mode="Ignore">
+                    <ui:VisualElement class="wm-osd-row wm-osd-l wm-osd-r1" picking-mode="Ignore">
+                        <ui:VisualElement name="wm-fpv-battery" class="wm-osd-icon" picking-mode="Ignore" />
+                        <ui:Label name="wm-fpv-volt" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-osd-row wm-osd-l wm-osd-r2" picking-mode="Ignore">
+                        <ui:VisualElement name="wm-fpv-altitude" class="wm-osd-icon" picking-mode="Ignore" />
+                        <ui:Label name="wm-fpv-alt" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-osd-row wm-osd-r wm-osd-r1" picking-mode="Ignore">
+                        <ui:Label name="wm-fpv-lq" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-osd-row wm-osd-r wm-osd-r2" picking-mode="Ignore">
+                        <ui:Label name="wm-fpv-dbm" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-osd-row wm-osd-l wm-osd-r13" picking-mode="Ignore">
+                        <ui:Label name="wm-fpv-speed" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-osd-row wm-osd-l wm-osd-r14" picking-mode="Ignore">
+                        <ui:Label name="wm-fpv-throttle" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-osd-row wm-osd-c wm-osd-r14" picking-mode="Ignore">
+                        <ui:Label text="FALCONER" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-osd-row wm-osd-r wm-osd-r13" picking-mode="Ignore">
+                        <ui:VisualElement name="wm-fpv-home-arrow" class="wm-osd-icon" picking-mode="Ignore" />
+                        <ui:Label name="wm-fpv-home" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="wm-fpv-timer-row" class="wm-osd-row wm-osd-r wm-osd-r14" picking-mode="Ignore">
+                        <ui:VisualElement name="wm-fpv-stopwatch" class="wm-osd-icon" picking-mode="Ignore" />
+                        <ui:Label name="wm-fpv-timer" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-osd-row wm-osd-c wm-osd-r11" picking-mode="Ignore">
+                        <ui:Label name="wm-fpv-warning" class="wm-osd-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-osd-bar" style="left: 434px; top: 356px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar" style="left: 500px; top: 356px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar" style="left: 475px; top: 355px; width: 10px; height: 10px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick" style="left: 249px; top: 266px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick" style="left: 249px; top: 311px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick-wide" style="left: 245px; top: 356px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick" style="left: 249px; top: 401px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick" style="left: 249px; top: 446px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick" style="left: 697px; top: 266px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick" style="left: 697px; top: 311px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick-wide" style="left: 693px; top: 356px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick" style="left: 697px; top: 401px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-osd-bar wm-osd-tick" style="left: 697px; top: 446px;" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-fpv-ahi-0" class="wm-osd-bar wm-osd-ahi" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-fpv-ahi-1" class="wm-osd-bar wm-osd-ahi" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-fpv-ahi-2" class="wm-osd-bar wm-osd-ahi" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-fpv-ahi-3" class="wm-osd-bar wm-osd-ahi" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-fpv-ahi-4" class="wm-osd-bar wm-osd-ahi" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-fpv-ahi-5" class="wm-osd-bar wm-osd-ahi" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="wm-fpv-goggles" class="wm-fc-fill wm-fc-game" picking-mode="Ignore">
+                    <ui:Label name="wm-fpv-channel" text="R8 5917" class="wm-goggle-text" style="left: 28px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-goggle-rec" picking-mode="Ignore">
+                        <ui:VisualElement class="wm-goggle-dot" picking-mode="Ignore" />
+                        <ui:Label name="wm-fpv-rec" class="wm-goggle-text" style="position: relative; top: 0;" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="wm-fpv-bar-left" class="wm-fpv-bar wm-fpv-bar-left" picking-mode="Ignore" />
+            <ui:VisualElement name="wm-fpv-bar-right" class="wm-fpv-bar wm-fpv-bar-right" picking-mode="Ignore" />
+            <ui:VisualElement name="wm-fpv-strip" class="wm-fc-strip wm-fpv-strip" picking-mode="Ignore" />
+            <ui:VisualElement name="wm-fpv-legend" class="wm-fc-legend wm-fc-game" picking-mode="Ignore">
+                <ui:VisualElement class="wm-fc-legend-item" picking-mode="Ignore">
+                    <ui:Label name="@WOMENACE::ui/falconer/turn" text="Turn" class="wm-fc-legend-action" picking-mode="Ignore" />
+                    <ui:Label name="wm-fpv-keys-turn" class="wm-fc-legend-keys" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-fc-legend-item" picking-mode="Ignore">
+                    <ui:Label name="@WOMENACE::ui/falconer/nose" text="Nose up / down" class="wm-fc-legend-action" picking-mode="Ignore" />
+                    <ui:Label name="wm-fpv-keys-nose" class="wm-fc-legend-keys" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-fc-legend-item" picking-mode="Ignore">
+                    <ui:Label name="@WOMENACE::ui/falconer/throttle" text="Throttle" class="wm-fc-legend-action" picking-mode="Ignore" />
+                    <ui:Label name="wm-fpv-keys-throttle" class="wm-fc-legend-keys" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-fc-legend-item" picking-mode="Ignore">
+                    <ui:Label name="@WOMENACE::ui/falconer/climb" text="Climb" class="wm-fc-legend-action" picking-mode="Ignore" />
+                    <ui:Label name="wm-fpv-keys-climb" class="wm-fc-legend-keys" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-fc-legend-item" picking-mode="Ignore">
+                    <ui:Label name="@WOMENACE::ui/falconer/descend" text="Descend" class="wm-fc-legend-action" picking-mode="Ignore" />
+                    <ui:Label name="wm-fpv-keys-descend" class="wm-fc-legend-keys" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="wm-fpv-buttons" class="wm-fc-buttons wm-fc-game" picking-mode="Ignore">
+                <ui:Button name="wm-fpv-detonate" class="wm-fc-button" focusable="false">
+                    <ui:Label name="@WOMENACE::ui/falconer/detonate" text="Detonate" class="wm-fc-button-label" picking-mode="Ignore" />
+                    <ui:Label name="wm-fpv-detonate-key" class="wm-fc-button-key" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="wm-fpv-abort" class="wm-fc-button wm-fc-danger" focusable="false">
+                    <ui:Label name="@WOMENACE::ui/falconer/abort" text="Abort" class="wm-fc-button-label" picking-mode="Ignore" />
+                    <ui:Label name="wm-fpv-abort-key" class="wm-fc-button-key" picking-mode="Ignore" />
+                </ui:Button>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

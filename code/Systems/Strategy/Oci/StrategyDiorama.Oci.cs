@@ -166,7 +166,7 @@ public sealed partial class StrategyDiorama
                 // round, the camera sees out of the room's windows.
                 _oci.YawTarget = Math.Clamp(_oci.YawTarget + mouse.delta.ReadValue().x * OrbitDegreesPerPixel, _oci.Start.Yaw - OciTurn, _oci.Start.Yaw + OciTurn);
             }
-            var scroll = WheelNotches(mouse.scroll.ReadValue().y);
+            var scroll = MouseWheel.Notches(mouse.scroll.ReadValue().y);
             if (MathF.Abs(scroll) > 0.01f && PointerOverOciRoom())
                 _oci.DistanceTarget = Math.Clamp(_oci.DistanceTarget * OrbitZoom(scroll), OciNearest, _oci.Start.Distance);
         }

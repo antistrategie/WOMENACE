@@ -7,18 +7,18 @@ using UnityEngine.TextCore.Text;
 
 namespace Womenace.EditorTools
 {
-    // Bakes the mod's UI faces (Assets/UI/fonts/Jura-<weight>.ttf) into signed distance field font
-    // assets beside them (Jura-<weight>-SDF.asset), which the stylesheets name. Other fonts in the
-    // folder are left as they are. The mod draws its own UI in
-    // MENACE's face, Jura Bold, and ships it rather than borrow the game's copy, whose life is the
-    // game's to end.
+    // Bakes the mod's UI faces (Assets/UI/fonts/<face>.ttf) into signed distance field font assets
+    // beside them (<face>-SDF.asset), which the stylesheets name. A face that already has its asset
+    // is left as it is, so a new face does not remake the others and move what names them, and
+    // -rebuild bakes them all again. The mod draws its own UI in MENACE's face, Jura Bold, and ships
+    // it rather than borrow the game's copy, whose life is the game's to end.
     //
     // The atlas is baked whole and static: a dynamic one adds a glyph the first time text needs it,
     // which UI Toolkit can ask for from its job threads. A character outside the set falls back to
     // the game's own fonts.
     //
     //   Unity -batchmode -nographics -quit -projectPath unity/ \
-    //     -executeMethod Womenace.EditorTools.BuildFonts.Run
+    //     -executeMethod Womenace.EditorTools.BuildFonts.Run [-rebuild]
     public static class BuildFonts
     {
         private const string Folder = "Assets/UI/fonts";
@@ -28,17 +28,23 @@ namespace Womenace.EditorTools
 
         public static void Run()
         {
-            Build();
+            Build(System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-rebuild") >= 0);
             EditorApplication.Exit(0);
         }
 
-        public static void Build()
+        public static void Build(bool rebuild = false)
         {
             AssetDatabase.Refresh();
-            foreach (var source in Directory.GetFiles(Folder, "Jura-*.ttf"))
-                Bake(source.Replace('\\', '/'));
+            foreach (var source in Directory.GetFiles(Folder, "*.ttf"))
+            {
+                var path = source.Replace('\\', '/');
+                if (rebuild || !File.Exists(Target(path)))
+                    Bake(path);
+            }
             AssetDatabase.SaveAssets();
         }
+
+        private static string Target(string source) => $"{Folder}/{Path.GetFileNameWithoutExtension(source)}-SDF.asset";
 
         // Latin with its accents, the punctuation the mod's text uses, and Cyrillic.
         private static string Characters()
@@ -62,7 +68,7 @@ namespace Womenace.EditorTools
             var font = AssetDatabase.LoadAssetAtPath<Font>(source);
             if (font == null)
                 throw new InvalidDataException($"'{source}' did not import as a font");
-            var target = $"{Folder}/{Path.GetFileNameWithoutExtension(source)}-SDF.asset";
+            var target = Target(source);
             AssetDatabase.DeleteAsset(target);
 
             var asset = FontAsset.CreateFontAsset(font, SamplingPointSize, AtlasPadding, GlyphRenderMode.SDFAA,
