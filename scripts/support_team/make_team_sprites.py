@@ -144,7 +144,7 @@ def slot(whole, lead):
     return doll.place(whole, lead, doll.BARK_SIZE, *BARK_HEAD)
 
 
-def stand(whole, heads, lead, outline):
+def stand(whole, heads, lead, outline, back_head_top=STAND_BACK_HEAD_TOP, back_offset_x=0.0):
     """The leader in front and the rest of the crew behind her as the art draws them, inside the
     part of the stand image the roster and recruitment frames show."""
     others = [head for i, head in enumerate(heads) if i != lead]
@@ -171,7 +171,7 @@ def stand(whole, heads, lead, outline):
         return premultiplied(doll.warp(art, s, head_cx - (hx + hs / 2) * s, y + head_top - hy * s, size))
 
     middle = (np.mean([hx + hs / 2 for hx, _, hs in others]), np.mean([hy for _, hy, _ in others]))
-    back = view(back_art, (middle[0], middle[1], 0), s_back, cx, STAND_BACK_HEAD_TOP)
+    back = view(back_art, (middle[0], middle[1], 0), s_back, cx + back_offset_x, back_head_top)
     back[..., :3] *= STAND_BACK_GAIN
     front = view(front_art, heads[lead], s_front, cx, STAND_FRONT_HEAD_TOP)
     return straight(front + back * (1 - front[..., 3:4] / 255))
@@ -285,6 +285,10 @@ def main():
     ap.add_argument("--logo", required=True, help="the faction's logo (Img_Guild_Faction_Logo_<n>.png)")
     ap.add_argument("--icon", required=True, help="the team's active skill icon (Skill_<Team>_Active.png)")
     ap.add_argument("--emblem-out", help="also save the composed emblem here, for review")
+    ap.add_argument("--back-head-top", type=float, default=STAND_BACK_HEAD_TOP,
+                    help="vertical offset below STAND_BOX top for rear crew heads")
+    ap.add_argument("--back-offset-x", type=float, default=0.0,
+                    help="horizontal shift in stand-image pixels for the rear crew layer")
     ap.add_argument("--item", nargs="+", default=[], metavar="NAME=PATH",
                     help="an accessory's art, written as sprites/<team>/items/<NAME>.png and <NAME>_disabled.png")
     args = ap.parse_args()
@@ -298,7 +302,7 @@ def main():
     portrait = bark(whole, lead)
     roster = slot(whole, lead)
     outline = [tuple(int(v) for v in point.split(",")) for point in args.front_outline]
-    standing = stand(whole, heads, args.lead, outline)
+    standing = stand(whole, heads, args.lead, outline, back_head_top=args.back_head_top, back_offset_x=args.back_offset_x)
     write(sprites / "bark.png", portrait)
     write(sprites / "slot.png", roster)
     write(sprites / "slot_inactive.png", doll.slot_inactive(roster))

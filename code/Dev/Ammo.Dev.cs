@@ -102,8 +102,8 @@ public static class AmmoVerbs
             fires = AmmoLoadout.FiresOf(target).Select(fire => new
             {
                 fire,
-                boxes = boxes.Count(b => b?.FireSkillId == fire),
-                bonus = boxes.Where(b => b?.FireSkillId == fire).Sum(b => b.UsesPerBox),
+                boxes = boxes.Count(b => b != null && Array.IndexOf(b.FireSkillIds, fire) >= 0),
+                bonus = boxes.Where(b => b != null && Array.IndexOf(b.FireSkillIds, fire) >= 0).Sum(b => b.UsesPerBox),
             }).ToArray(),
         };
     }

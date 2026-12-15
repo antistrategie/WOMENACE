@@ -188,7 +188,7 @@ internal sealed class AmmoSwitchPanel
         var affordable = actor.GetActionPoints() >= switchSkill.GetActionPointCost();
         var skills = SkillsById(actor);
         _picks.Clear();
-        foreach (var fire in AmmoLoadout.FiresOf(ammo.Team))
+        foreach (var fire in AmmoLoadout.PrimaryFiresOf(ammo.Team))
         {
             if (fire != ammo.Team.AmmoBaseFire && ammo.BoxesFor(fire) == 0)
                 continue;
@@ -217,10 +217,13 @@ internal sealed class AmmoSwitchPanel
         string fire, Skill skill, bool affordable)
     {
         var template = skill.GetTemplate();
-        var title = Templates.DefaultText(template?.Title, fire);
+        var box = AmmoLoadout.BoxForFire(ammo.Team, fire);
+        var title = box != null && box.FireSkillIds.Length > 1
+            ? Templates.DefaultText(Templates.ById<ItemTemplate>(box.Id)?.ShortName, Templates.DefaultText(template?.Title, fire))
+            : Templates.DefaultText(template?.Title, fire);
         var limited = skill.HasLimitedUses();
         var empty = limited && skill.GetUses() <= 0;
-        var current = ammo.Selected == fire;
+        var current = ammo.IsSelected(fire);
         var enabled = current || (!empty && affordable);
         var rest = current ? ChosenWash : Color.clear;
 

@@ -27,6 +27,7 @@ namespace WOMENACE.Code;
 // The choice lasts for the mission. A mission loaded from a save starts back on the base fire.
 public sealed class AmmoSwapSystem : JiangyuSystem
 {
+    internal const string EfficientPackingId = "perk.wmgfl_support_efficient_packing";
     internal static AmmoSwapSystem Instance;
     private HarmonyPatcher _harmony;
 
@@ -44,6 +45,10 @@ public sealed class AmmoSwapSystem : JiangyuSystem
         {
             Team = team;
             Selected = team.AmmoBaseFire;
+            var baseBox = AmmoLoadout.BoxForFire(team, team.AmmoBaseFire);
+            if (baseBox != null && baseBox.FireSkillIds.Length > 1)
+                foreach (var fire in baseBox.FireSkillIds)
+                    _groups[fire] = baseBox.FireSkillIds;
         }
 
         public SupportTeams.Team Team { get; }
@@ -54,16 +59,31 @@ public sealed class AmmoSwapSystem : JiangyuSystem
 
         private readonly Dictionary<string, int> _boxes = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _bonus = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string[]> _groups = new(StringComparer.Ordinal);
 
         public int BoxesFor(string fire) => _boxes.TryGetValue(fire, out var n) ? n : 0;
         public int BonusFor(string fire) => _bonus.TryGetValue(fire, out var n) ? n : 0;
+        public string[] GroupOf(string fire) => _groups.TryGetValue(fire, out var group) ? group : null;
+
+        public bool IsSelected(string fire)
+        {
+            if (Selected == fire)
+                return true;
+            var group = GroupOf(fire);
+            return group != null && Array.IndexOf(group, Selected) >= 0;
+        }
 
         public void Add(AmmoLoadout.Box box)
         {
-            _boxes[box.FireSkillId] = BoxesFor(box.FireSkillId) + 1;
-            _bonus[box.FireSkillId] = BonusFor(box.FireSkillId) + box.UsesPerBox;
             if (box.FireSkillId != Team.AmmoBaseFire)
                 HasOtherAmmo = true;
+            foreach (var fire in box.FireSkillIds)
+            {
+                _boxes[fire] = BoxesFor(fire) + 1;
+                _bonus[fire] = BonusFor(fire) + box.UsesPerBox;
+                if (box.FireSkillIds.Length > 1)
+                    _groups[fire] = box.FireSkillIds;
+            }
         }
     }
 
@@ -86,6 +106,7 @@ public sealed class AmmoSwapSystem : JiangyuSystem
                 ?? throw new MissingMethodException(typeof(Skill).FullName, nameof(Skill.IsHidden)),
             postfix: new HarmonyMethod(typeof(AmmoSwapSystem), nameof(OnIsHidden)));
         Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "OnMissionStarted", 0, OnSkillMissionStarted);
+        Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "OnAfterUse", 1, OnSkillAfterUse);
         Context.Patches.Prefix("Il2CppMenace.States.TacticalState", "TrySelectSkill", OnTrySelectSkill);
         Context.Patches.Postfix("Il2CppMenace.States.TacticalState", "OnActiveActorChanged", _ => _panel.Close());
         Context.Patches.Prefix("Il2CppMenace.UI.Tactical.SkillBar", "OnBackKeyUp", OnBackKey);
@@ -122,7 +143,8 @@ public sealed class AmmoSwapSystem : JiangyuSystem
         {
             if (!team.HasAmmoLoadout || id == null)
                 continue;
-            if (id == team.AmmoBaseFire)
+            var baseBox = AmmoLoadout.BoxForFire(team, team.AmmoBaseFire);
+            if (id == team.AmmoBaseFire || (baseBox != null && Array.IndexOf(baseBox.FireSkillIds, id) >= 0))
                 role = new Role(Kind.Base, team, id);
             else if (id == team.SwitchAmmoId)
                 role = new Role(Kind.Switch, team, id);
@@ -177,8 +199,8 @@ public sealed class AmmoSwapSystem : JiangyuSystem
             var ammo = self.For(__instance.GetActor(), role.Team);
             __result = role.Kind switch
             {
-                Kind.Base => ammo != null && ammo.Selected != role.Id,
-                Kind.Fire => ammo == null || ammo.Selected != role.Id || ammo.BoxesFor(role.Id) == 0,
+                Kind.Base => ammo != null && !ammo.IsSelected(role.Id),
+                Kind.Fire => ammo == null || !ammo.IsSelected(role.Id) || ammo.BoxesFor(role.Id) == 0,
                 Kind.Switch => ammo == null || !ammo.HasOtherAmmo,
                 _ => false,
             };
@@ -201,14 +223,72 @@ public sealed class AmmoSwapSystem : JiangyuSystem
                 Context.Log.Warn($"loadout: '{role.Id}' started a mission with no actor, so its boxes add no uses");
                 return;
             }
-            var bonus = ammo.BonusFor(role.Id);
+            var boxes = ammo.BoxesFor(role.Id);
+            var extraPerBox = ExtraUsesPerBox(actor);
+            var bonus = ammo.BonusFor(role.Id) + boxes * extraPerBox;
             if (bonus <= 0)
                 return;
             skill.SetMaxUses(skill.GetMaxUses() + bonus);
             skill.SetUses(skill.GetUses() + bonus);
-            Context.Log.Debug($"loadout: '{role.Id}' +{bonus} uses from {ammo.BoxesFor(role.Id)} box(es), now {skill.GetUses()}/{skill.GetMaxUses()}");
+            Context.Log.Debug($"loadout: '{role.Id}' +{bonus} uses from {boxes} box(es) (extraPerBox={extraPerBox}), now {skill.GetUses()}/{skill.GetMaxUses()}");
         }
         catch (Exception ex) { ReportOnce("mission-start uses", ex); }
+    }
+
+    internal static int ExtraUsesPerBox(Actor actor)
+    {
+        try
+        {
+            var skills = actor?.GetSkills()?.GetAllSkills();
+            for (var i = 0; skills != null && i < skills.Count; i++)
+                if (skills[i]?.TryCast<Skill>()?.GetTemplate()?.GetID() == EfficientPackingId)
+                    return 1;
+        }
+        catch { }
+        return 0;
+    }
+
+    internal static int ExtraUsesPerBox(Il2CppMenace.Strategy.BaseUnitLeader leader)
+    {
+        try
+        {
+            if (leader == null)
+                return 0;
+            var perk = Templates.ById<Il2CppMenace.Strategy.PerkTemplate>(EfficientPackingId);
+            return perk != null && leader.HasPerk(perk) ? 1 : 0;
+        }
+        catch { }
+        return 0;
+    }
+
+    // Modes sharing a multi-skill box deduct from one uses pool, so consuming one updates every
+    // sibling mode on the actor.
+    private void OnSkillAfterUse(PatchInfo info)
+    {
+        try
+        {
+            var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
+            var role = RoleOf(skill?.GetTemplate());
+            if (role.Kind is not (Kind.Base or Kind.Fire))
+                return;
+            var actor = skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor();
+            var ammo = For(actor, role.Team);
+            var group = ammo?.GroupOf(role.Id);
+            if (group == null || group.Length <= 1)
+                return;
+            var remaining = skill.GetUses();
+            var all = actor?.GetSkills()?.GetAllSkills();
+            for (var i = 0; all != null && i < all.Count; i++)
+            {
+                var other = all[i]?.TryCast<Skill>();
+                var otherId = other?.GetTemplate()?.GetID();
+                if (other == null || otherId == null || otherId == role.Id)
+                    continue;
+                if (Array.IndexOf(group, otherId) >= 0)
+                    other.SetUses(remaining);
+            }
+        }
+        catch (Exception ex) { ReportOnce("shared pool sync", ex); }
     }
 
     private void OnTrySelectSkill(PatchInfo info)

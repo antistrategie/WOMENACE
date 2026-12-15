@@ -33,10 +33,14 @@ public static class AmmoLoadout
     public sealed class Box
     {
         public Box(string team, string id, string fireSkillId, int usesPerBox, Tier tier)
+            : this(team, id, new[] { fireSkillId }, usesPerBox, tier) { }
+
+        public Box(string team, string id, string[] fireSkillIds, int usesPerBox, Tier tier)
         {
             Team = team;
             Id = id;
-            FireSkillId = fireSkillId;
+            FireSkillIds = fireSkillIds;
+            FireSkillId = fireSkillIds[0];
             UsesPerBox = usesPerBox;
             Tier = tier;
         }
@@ -44,6 +48,7 @@ public static class AmmoLoadout
         public string Team { get; }
         public string Id { get; }
         public string FireSkillId { get; }
+        public string[] FireSkillIds { get; }
         public int UsesPerBox { get; }
         public Tier Tier { get; }
     }
@@ -66,6 +71,11 @@ public static class AmmoLoadout
         new("fabric", "accessory.fabric_white_phosphorus_round", "active.fabric_white_phosphorus_round", 3, Tier.Standard),
         new("fabric", "accessory.fabric_guided_mortar_round", "active.fabric_guided_mortar_round", 5, Tier.Standard),
         new("fabric", "accessory.fabric_nl_idfm_round", "active.fabric_nl_idfm_round", 3, Tier.Elite),
+
+        new("falconer", "accessory.falconer_direct_strike", new[] { "active.falconer_direct_strike", "active.falconer_direct_strike_fpv" }, 5, Tier.Basic),
+        new("falconer", "accessory.falconer_loitering_ambush", "active.falconer_loitering_ambush", 4, Tier.Standard),
+        new("falconer", "accessory.falconer_mine_dispenser", "active.falconer_mine_dispenser", 4, Tier.Standard),
+        new("falconer", "accessory.falconer_drone_swarm", new[] { "active.falconer_swarm_harassment", "active.falconer_swarm_coordinated_strike" }, 3, Tier.Elite),
     };
 
     private static readonly Dictionary<string, Box> ById = IndexBoxes();
@@ -86,9 +96,24 @@ public static class AmmoLoadout
 
     public static Box BoxOf(Item item) => BoxOf(item?.GetTemplate());
 
-    // The team's fire skills in the order the switch panel lists them: the base fire, then each
-    // skill a box loads, in the order of the registry.
+    // Every fire skill a team's boxes can load, in registry order.
     public static List<string> FiresOf(SupportTeams.Team team)
+    {
+        var fires = new List<string>();
+        if (team?.AmmoBaseFire == null)
+            return fires;
+        fires.Add(team.AmmoBaseFire);
+        foreach (var box in Boxes)
+            if (box.Team == team.Name)
+                foreach (var fire in box.FireSkillIds)
+                    if (!fires.Contains(fire))
+                        fires.Add(fire);
+        return fires;
+    }
+
+    // One primary fire skill per box, shown as rows in the Switch Ammo panel. A multi-mode box
+    // appears once under its first skill ID and opens all of its modes together on the bar.
+    public static List<string> PrimaryFiresOf(SupportTeams.Team team)
     {
         var fires = new List<string>();
         if (team?.AmmoBaseFire == null)
@@ -98,6 +123,16 @@ public static class AmmoLoadout
             if (box.Team == team.Name && !fires.Contains(box.FireSkillId))
                 fires.Add(box.FireSkillId);
         return fires;
+    }
+
+    public static Box BoxForFire(SupportTeams.Team team, string fireSkillId)
+    {
+        if (team == null || fireSkillId == null)
+            return null;
+        foreach (var box in Boxes)
+            if (box.Team == team.Name && Array.IndexOf(box.FireSkillIds, fireSkillId) >= 0)
+                return box;
+        return null;
     }
 
     public static string[] Loadout(ModContext context, SupportTeams.Team team)

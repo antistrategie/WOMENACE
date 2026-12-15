@@ -95,6 +95,16 @@ namespace WOMENACE.Editor
             public float fire_blend = 0.15f;
             // Optional secondary rifle layer for a team that has one member carrying a rifle.
             public RifleSpec rifle;
+            // Optional one-shot trigger states branching from and returning to a line stance.
+            public TriggerSpec[] triggers;
+        }
+
+        [Serializable]
+        private class TriggerSpec
+        {
+            public string state;
+            public string param;
+            public string from = "IdleDeployed";
         }
 
         [Serializable]
@@ -229,6 +239,9 @@ namespace WOMENACE.Editor
                 : new[] { "Kneel" });
             if (spec.rifle is { Active: true })
                 needed = needed.Concat(new[] { spec.rifle.AimState, spec.rifle.FireState });
+            if (spec.triggers is { Length: > 0 })
+                needed = needed.Concat(spec.triggers.Select(t => t.state));
+            needed = needed.Distinct();
             var absent = needed.Where(s => !takes.ContainsKey(s)).ToList();
             if (absent.Count > 0) { Debug.LogError(team.Log("states.json has no " + string.Join(", ", absent))); return false; }
 
@@ -438,6 +451,26 @@ namespace WOMENACE.Editor
             Any(hit, "Hit", idleS, 0.95f, also: atRest);
             Any(vaultS, "Vault", run, 0.95f);
             Any(death, "OnDeath", null, 0f);
+            if (team.Spec.triggers is { Length: > 0 })
+            {
+                foreach (var trig in team.Spec.triggers)
+                {
+                    var srcName = string.IsNullOrEmpty(trig.from) ? "IdleDeployed" : trig.from;
+                    var src = sm.states.FirstOrDefault(cs => cs.state.name == srcName).state ?? idleS;
+                    if (!ac.parameters.Any(p => p.name == trig.param))
+                        ac.AddParameter(trig.param, AnimatorControllerParameterType.Trigger);
+                    var dst = sm.AddState(trig.state);
+                    dst.motion = takes[trig.state];
+                    var enter = src.AddTransition(dst);
+                    enter.hasExitTime = false;
+                    enter.duration = 0.1f;
+                    enter.AddCondition(AnimatorConditionMode.If, 0f, trig.param);
+                    var exit = dst.AddTransition(src);
+                    exit.hasExitTime = true;
+                    exit.exitTime = 0.98f;
+                    exit.duration = 0.12f;
+                }
+            }
             if (team.Spec.rifle is { Active: true })
                 BuildRifleLayer(team, ac, takes, bodyPaths);
             return ac;
@@ -815,7 +848,7 @@ namespace WOMENACE.Editor
         private static void AssignMaterials(Team team, GameObject inst)
         {
             var built = new Dictionary<string, Material>(StringComparer.Ordinal);
-            var crew = new Regex($@"^(c_(?:{string.Join("|", team.States.crew.Select(Regex.Escape))})_slg)_(\w+?)(_?uber)?$");
+            var crew = new Regex($@"^(c_(?:{string.Join("|", team.States.crew.Select(Regex.Escape))})_slg)_(\w+?)(_?uber(trans)?)?$");
 
             // Every material is built before any is assigned. Building one imports its textures,
             // and the FBX's own materials search for those textures by name, so an import can
@@ -860,6 +893,7 @@ namespace WOMENACE.Editor
             var m = crew.Match(material);
             if (!m.Success) return null;
             var (prefix, part) = (m.Groups[1].Value, m.Groups[2].Value);
+            var suffix = m.Groups[4].Success ? "__trans" : "";
             return part switch
             {
                 "eyenewadd" => prefix + "_eyeadd",
@@ -867,7 +901,7 @@ namespace WOMENACE.Editor
                 "eyenew" => prefix + "_eye",
                 "eyelash" or "face" => prefix + "_face",
                 "fringe" or "hair" => prefix + "_hair",
-                _ => prefix + "_" + part,
+                _ => prefix + "_" + part + suffix,
             };
         }
 
@@ -876,20 +910,23 @@ namespace WOMENACE.Editor
         {
             var texDir = $"{team.SrcDir}/textures";
             var name = $"{team.Name}_{set}";
-            bool Is(string part) => set.EndsWith(part, StringComparison.Ordinal);
+            var trans = set.EndsWith("__trans", StringComparison.Ordinal);
+            var texBase = trans ? set.Substring(0, set.Length - "__trans".Length) : set;
+            bool Is(string part) => texBase.EndsWith(part, StringComparison.Ordinal);
 
             Material mat;
             if (Is("_eyeadd") || Is("_eyemul"))
             {
-                var blend = BakeAssets.LoadTex(texDir, set.Substring(0, set.Length - "_eyeadd".Length) + "_eyeblend", new[] { "" }, sRGB: true, isNormal: false);
+                var blend = BakeAssets.LoadTex(texDir, texBase.Substring(0, texBase.Length - "_eyeadd".Length) + "_eyeblend", new[] { "" }, sRGB: true, isNormal: false);
                 mat = Gfl2Materials.Eye(Is("_eyeadd") ? "Womenace/DollEyeHighlight" : "Womenace/DollEyeShadow", name, blend);
             }
             else if (Is("_eye"))
-                mat = Gfl2Materials.Eye("Womenace/DollEye", name, BakeAssets.LoadTex(texDir, set, new[] { "_d" }, sRGB: true, isNormal: false));
+                mat = Gfl2Materials.Eye("Womenace/DollEye", name, BakeAssets.LoadTex(texDir, texBase, new[] { "_d" }, sRGB: true, isNormal: false));
             else
             {
                 var ramp = team.Spec.ramps?.FirstOrDefault(r => Is(r.part))?.ramp ?? team.Spec.default_ramp;
-                mat = Gfl2Materials.Doll("Womenace/DollToon", name, texDir, set, ramp, Is("_face") ? Gfl2Materials.SharedFaceSdf : null);
+                mat = Gfl2Materials.Doll(trans ? "Womenace/DollToonTrans" : "Womenace/DollToon", name, texDir, texBase, ramp,
+                    !trans && Is("_face") ? Gfl2Materials.SharedFaceSdf : null, preferAlpha: trans);
             }
             var path = $"{team.AnimDir}/{mat.name}.mat";
             AssetDatabase.DeleteAsset(path);

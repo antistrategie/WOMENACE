@@ -38,12 +38,19 @@ ICONS = {
 DISABLED_BRIGHTNESS = 0.55
 
 
+def team_weapon_render(name: str) -> dict:
+    spec = TEAMS / name / "team.json"
+    if not spec.is_file():
+        return {}
+    return json.loads(spec.read_text()).get("weapon_render", {})
+
+
 def render(name: str, tmp: Path, width: int, height: int, px_per_m: float, min_px: float, padding: float,
-           blender: str):
+           blender: str, foot_off: bool = True):
     exr = tmp / f"{name}_{width}x{height}.exr"
     s = SUPERSAMPLE
     if (TEAMS / name).is_dir():
-        source = ["--team", name, "--foot-off"]
+        source = ["--team", name] + (["--foot-off"] if foot_off else [])
     else:
         source = ["--weapon", str(ROOT / "unity/Assets/Authored/weapon" / name),
                   "--px-per-m", str(px_per_m * s), "--min-px", str(min_px * s)]
@@ -61,14 +68,21 @@ def main(names: list[str], blender: str) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         for name in names:
             dest = ROOT / "assets/sprites/weapon" / name
+            is_team = (TEAMS / name).is_dir()
+            team_render = team_weapon_render(name) if is_team else {}
+            foot_off = bool(team_render.get("foot_off", True))
             for icon, (w, h, px_per_m, min_px, padding) in ICONS.items():
-                painted, m_per_px = render(name, Path(tmp), w, h, px_per_m, min_px, padding, blender)
+                painted, m_per_px = render(name, Path(tmp), w, h, px_per_m, min_px, padding, blender, foot_off)
                 image = paint_icon.fit(painted, w, h)
                 paint_icon.save(image, dest / f"{icon}.png")
                 paint_icon.save(paint_icon.disabled(image, DISABLED_BRIGHTNESS), dest / f"{icon}Disabled.png")
                 if icon == "IconEquipment":
-                    span = paint_icon.HEAVY_SQUARE_SPAN_M if (TEAMS / name).is_dir() else paint_icon.SQUARE_SPAN_M
-                    paint_icon.save(paint_icon.catalogue_square(painted, m_per_px, span), dest / "Icon.png")
+                    span_val = team_render.get("square_span_m", paint_icon.HEAVY_SQUARE_SPAN_M) if is_team else paint_icon.SQUARE_SPAN_M
+                    span = None if span_val == "fit" else float(span_val)
+                    centre = bool(team_render.get("square_center", False)) if is_team else False
+                    turn_deg = float(team_render.get("square_turn", paint_icon.SQUARE_TURN)) if is_team else paint_icon.SQUARE_TURN
+                    paint_icon.save(paint_icon.catalogue_square(painted, m_per_px, span, centre=centre, turn_deg=turn_deg),
+                                    dest / "Icon.png")
             print(dest.relative_to(ROOT))
 
 

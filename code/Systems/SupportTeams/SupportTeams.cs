@@ -46,8 +46,9 @@ public static class SupportTeams
         public string AmmoBaseFire { get; init; }
         public bool HasAmmoLoadout => AmmoBaseFire != null;
         public string SwitchAmmoId => "active." + Name + "_switch_ammo";
+        private readonly string _weaponId;
         // The team's own weapon and outfit, which it is hired with and never parts with.
-        public string WeaponId => "weapon." + Name;
+        public string WeaponId { get => _weaponId ?? "weapon." + Name; init => _weaponId = value; }
         public string ArmorId => "armor." + Name + "_default";
         // On the team's squad, and on an item made for this team alone, as a tag or in its
         // OnlyEquipableBy.
@@ -148,6 +149,17 @@ public static class SupportTeams
             new Member("AGL01_MemberB", "Sancai"))
         {
             AmmoBaseFire = "active.porcelain_launch_frag_grenade_salvo",
+        },
+        // Maggie leads and provides rifle security, Corva operates the coax-rotor UAV and Gleda
+        // runs the laptop ground control station.
+        new("UAV01", "falconer",
+            new RifleMember("UAV01_MemberA", "falconer_AndorisR01_WL", "active.falconer_rifle_security_burst"),
+            new Member("UAV01_MemberA", "Maggie"),
+            new Member("UAV01_MemberB", "Corva"),
+            new Member("UAV01_MemberC", "Gleda"))
+        {
+            WeaponId = "weapon.wmgfl_falconer",
+            AmmoBaseFire = "active.falconer_direct_strike",
         },
     };
 

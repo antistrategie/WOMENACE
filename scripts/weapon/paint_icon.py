@@ -179,11 +179,22 @@ def busiest(img: np.ndarray, side: float) -> tuple[float, float]:
     return float(cy), float(cx)
 
 
-def catalogue_square(img: np.ndarray, m_per_px: float, span_m: float = SQUARE_SPAN_M) -> np.ndarray:
-    """The square catalogue icon: a close crop on the weapon's busiest stretch, turned muzzle up."""
-    side = span_m / m_per_px
-    cy, cx = busiest(img, side)
-    turn = cv2.getRotationMatrix2D((cx, cy), SQUARE_TURN, 1.0)
+def catalogue_square(img: np.ndarray, m_per_px: float, span_m: float | None = SQUARE_SPAN_M,
+                     centre: bool = False, turn_deg: float = SQUARE_TURN) -> np.ndarray:
+    """The square catalogue icon: a close crop on the weapon's busiest stretch, or its centred
+    silhouette when `centre` is set, turned by `turn_deg`."""
+    if centre:
+        ys, xs = np.where(img[..., 3] > 0.5)
+        cy = float(ys.min() + ys.max()) / 2.0
+        cx = float(xs.min() + xs.max()) / 2.0
+        if span_m is None:
+            side = max(16.0, float(max(ys.max() - ys.min(), xs.max() - xs.min())) * 1.12)
+        else:
+            side = span_m / m_per_px
+    else:
+        side = span_m / m_per_px
+        cy, cx = busiest(img, side)
+    turn = cv2.getRotationMatrix2D((cx, cy), turn_deg, 1.0)
     turn[0, 2] += side / 2 - cx
     turn[1, 2] += side / 2 - cy
     n = int(round(side))

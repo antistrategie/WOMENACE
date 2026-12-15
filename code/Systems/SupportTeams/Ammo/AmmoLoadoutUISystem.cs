@@ -122,7 +122,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
             }
             PositionRow(row, slot);
             row.SetVisible(true);
-            RebuildTiles(row, team);
+            RebuildTiles(row, team, Affinity.LeaderOf(window));
         }
         catch (Exception ex)
         {
@@ -271,13 +271,16 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
                     "Load an ammo box to add its uses to the fire skill it loads. Two copies of one box load it twice."));
         var template = item.GetTemplate();
         var skill = Templates.ById<Il2CppMenace.Tactical.Skills.SkillTemplate>(box.FireSkillId);
-        var skillName = Templates.DefaultText(skill?.Title, box.FireSkillId);
+        var skillName = box.FireSkillIds.Length > 1
+            ? Templates.DefaultText(template?.ShortName, Templates.DefaultText(skill?.Title, box.FireSkillId))
+            : Templates.DefaultText(skill?.Title, box.FireSkillId);
+        var totalUses = box.UsesPerBox + AmmoSwapSystem.ExtraUsesPerBox(Affinity.LeaderOf(window));
         return new Tooltip("wm-ammo-box", 240)
             .Subheading(Templates.DefaultText(template?.Title, box.Id))
             .Line()
             .Paragraph(Templates.DefaultText(template?.Description))
             .Line()
-            .Paragraph($"+{box.UsesPerBox} " + Locale.Text("WOMENACE::ui/load_out_uses", "uses for") + $" {skillName}");
+            .Paragraph($"+{totalUses} " + Locale.Text("WOMENACE::ui/load_out_uses", "uses for") + $" {skillName}");
     }
 
     // Floats the row over the slot's pickable area. Row and slot share a parent, so the slot's
@@ -326,13 +329,14 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
         }
     }
 
-    private void RebuildTiles(VisualElement row, SupportTeams.Team team)
+    private void RebuildTiles(VisualElement row, SupportTeams.Team team, Il2CppMenace.Strategy.BaseUnitLeader leader = null)
     {
         // A sold box leaves its guid behind. Clear those before painting, so a gone box stops
         // answering a right click on an empty-looking tile.
         var pruned = AmmoLoadout.Prune(Context, team);
         if (pruned > 0)
             Context.Log.Debug($"loadout: cleared {pruned} slot(s) of '{team.Name}' whose box is no longer owned");
+        var extraPerBox = AmmoSwapSystem.ExtraUsesPerBox(leader);
         var slots = AmmoLoadout.LoadoutOrNull(Context, team) ?? new string[AmmoLoadout.SlotCount];
         for (var i = 0; i < AmmoLoadout.SlotCount && i < row.childCount; i++)
         {
@@ -353,7 +357,7 @@ public sealed class AmmoLoadoutUISystem : JiangyuSystem
                 name.text = filled ? Templates.DefaultText(template.ShortName, Templates.DefaultText(template.Title, box.Id)) : string.Empty;
             var uses = UI.Find(tile, UiSelector.Name("Uses"))?.TryCast<Label>();
             if (uses != null)
-                uses.text = filled ? $"+{box.UsesPerBox}" : string.Empty;
+                uses.text = filled ? $"+{box.UsesPerBox + extraPerBox}" : string.Empty;
             UI.Find(tile, UiSelector.Name("Plus"))?.SetVisible(!filled);
             UI.Find(tile, UiSelector.Name("Selected"))?.SetVisible(_pickSlot == i);
         }

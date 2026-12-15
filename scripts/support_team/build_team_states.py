@@ -431,12 +431,93 @@ def fcurves(action):
 
 
 # ---- fold the per-object exports into one team ----
+def _promote_root(arm, holder, name, added_actions):
+    """Promote an object-level root armature (under its named wrapper) to a root bone."""
+    target_name = name if name.startswith("ref_") else holder.name.split(".")[0]
+    rest_loc = arm.location.copy()
+    rest_rot = arm.rotation_euler.copy()
+    holder_loc = holder.location.copy()
+    holder_rot = holder.rotation_euler.copy()
+    holder.name = f"{holder.name}_holder"
+    arm.name = target_name
+    if arm.animation_data:
+        arm.animation_data_clear()
+    arm.parent = root
+    arm.matrix_parent_inverse = Matrix.Identity(4)
+    arm.location = holder_loc
+    arm.rotation_mode = "XYZ"
+    arm.rotation_euler = holder_rot
+    arm.scale = (1.0, 1.0, 1.0)
+    for ch in list(holder.children):
+        w = ch.matrix_world.copy()
+        ch.parent = arm
+        ch.matrix_world = w
+    bpy.data.objects.remove(holder, do_unlink=True)
+    bpy.context.view_layer.update()
+
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    top_bones = [eb for eb in arm.data.edit_bones if eb.parent is None]
+    root_eb = arm.data.edit_bones.new("root")
+    root_eb.head = Vector((0.0, 0.0, 0.0))
+    root_eb.tail = Vector((0.0, 0.8439, 0.0))
+    root_eb.roll = 0.0
+    for eb in top_bones:
+        eb.use_connect = False
+        eb.parent = root_eb
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    for act in added_actions:
+        head = act.name.split("|", 1)[0]
+        if head.split(".")[0] != "root":
+            continue
+        f0 = int(round(act.frame_range[0]))
+        f1 = int(round(act.frame_range[1]))
+        if f1 < f0:
+            f0 = f1 = 1
+        for layer in act.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    loc_fc = {fc.array_index: fc for fc in bag.fcurves if fc.data_path == "location"}
+                    rot_fc = {fc.array_index: fc for fc in bag.fcurves if fc.data_path == "rotation_euler"}
+                    locs, rots = [], []
+                    prev_q = None
+                    for f in range(f0, f1 + 1):
+                        lx = loc_fc[0].evaluate(f) if 0 in loc_fc else rest_loc.x
+                        ly = loc_fc[1].evaluate(f) if 1 in loc_fc else rest_loc.y
+                        lz = loc_fc[2].evaluate(f) if 2 in loc_fc else rest_loc.z
+                        rx = rot_fc[0].evaluate(f) if 0 in rot_fc else rest_rot.x
+                        ry = rot_fc[1].evaluate(f) if 1 in rot_fc else rest_rot.y
+                        rz = rot_fc[2].evaluate(f) if 2 in rot_fc else rest_rot.z
+                        q = Euler((rx, ry, rz), "XYZ").to_quaternion()
+                        if prev_q is not None:
+                            q.make_compatible(prev_q)
+                        prev_q = q
+                        locs.append((f, (lx, ly, lz)))
+                        rots.append((f, (q.w, q.x, q.y, q.z)))
+                    for fc in [c for c in bag.fcurves if c.data_path in ("location", "rotation_euler", "rotation_quaternion", "scale")]:
+                        bag.fcurves.remove(fc)
+                    for idx in range(3):
+                        nf = bag.fcurves.new('pose.bones["root"].location', index=idx)
+                        for f, v in locs:
+                            nf.keyframe_points.insert(f, v[idx], options={"FAST"})
+                        nf.update()
+                    for idx in range(4):
+                        nf = bag.fcurves.new('pose.bones["root"].rotation_quaternion', index=idx)
+                        for f, v in rots:
+                            nf.keyframe_points.insert(f, v[idx], options={"FAST"})
+                        nf.update()
+        act.name = f"{target_name}|{act.name.split('|', 1)[1]}"
+
+
 def load(src, name, free=False):
     """Import one AssetStudio export and fold its 0.01 scene root into the team root. Returns the
     objects it added and its armature."""
     before = set(bpy.data.objects)
+    before_actions = set(bpy.data.actions)
     bpy.ops.import_scene.fbx(filepath=src, use_anim=True, automatic_bone_orientation=False, ignore_leaf_bones=False)
     added = [o for o in bpy.data.objects if o not in before]
+    added_actions = set(bpy.data.actions) - before_actions
     old_roots = [o for o in added if o.parent is None and o.type == "EMPTY" and abs(o.scale.x - 0.01) < 1e-6]
     for arm in [o for o in added if o.parent is None and o.type == "ARMATURE" and abs(o.scale.x - 0.01) < 1e-6]:
         arm.scale = (1.0, 1.0, 1.0)
@@ -455,6 +536,10 @@ def load(src, name, free=False):
     for old in old_roots:
         bpy.data.objects.remove(old)
     arm = next(o for o in kept if o.type == "ARMATURE")
+    if spec.get("promote_root") and arm.parent != root and arm.name.split(".")[0] == "root" and "root" not in arm.data.bones:
+        holder = arm.parent
+        _promote_root(arm, holder, name, added_actions)
+        kept = [o for o in kept if o != holder]
     # The importer connects a bone whose head sits on its parent's tail, and a connected bone
     # ignores its location keys. GFL2 prop takes move a prop's bones by location, so a prop's
     # bones are freed (<free>). Its rest stays where it was. A crew rig stays connected: donor
@@ -477,7 +562,7 @@ for src in spec["members"]:
 for src in spec["props"]:
     load(src, f"{team}_{stem_of(src)}", free=True)
 for o in list(bpy.data.objects):
-    if o.type == "MESH" and o.name.endswith("_lod1"):
+    if o.type == "MESH" and (o.name.endswith("_lod1") or (spec.get("promote_root") and "_lod1." in o.name)):
         bpy.data.objects.remove(o)
 
 
@@ -562,6 +647,11 @@ for a in bpy.data.actions:
 
 def action_for(arm, clip):
     """The import of <clip> made for this armature: the one whose bones it animates."""
+    donor = spec.get("donor_prefix")
+    if donor:
+        for a in clips.get(clip, []):
+            if any('pose.bones["' in c.data_path for c in fcurves(a)) and a.name.startswith(donor):
+                return a
     for a in clips.get(clip, []):
         if any('pose.bones["' in c.data_path for c in fcurves(a)) and a.name.startswith(arm.name.split(".")[0]):
             return a
@@ -828,7 +918,7 @@ def sling(obj, prop, how):
         # for a hand the carrier cannot reach there (a front grip, with her chest square on).
         g = how["grips_ref"]
         out = {}
-        for side in ("L", "R"):
+        for side in g.get("sides", ("L", "R")):
             move = Matrix.Translation(Vector(g.get("shift", {}).get(side, (0.0, 0.0, 0.0))))
             out[side] = {"whole": move @ tracks[("grip", g["prop_ref"], g["carrier_ref"], side, g["frame"])],
                          "elbow": move @ tracks[("grip_elbow", g["prop_ref"], g["carrier_ref"], side, g["frame"])]}
@@ -836,6 +926,10 @@ def sling(obj, prop, how):
             # to swing that arm's elbow out from her body where it would cut through it.
             if side in g.get("elbow_push", {}):
                 out[side]["push"] = Vector(g["elbow_push"][side])
+            if "close" in g:
+                out[side]["close"] = g["close"]
+            if g.get("hinge"):
+                out[side]["hinge"] = True
         return out
     grips = {}
     back = desired.to_3x3().inverted()
@@ -1003,7 +1097,10 @@ def match(obj, prop, how):
     c = obj.constraints.new("CHILD_OF")
     c.target, c.subtarget = arm, bone
     c.use_scale_x = c.use_scale_y = c.use_scale_z = False
-    c.inverse_matrix = tracks[("match", m["prop_ref"], m["carrier_ref"], bone, m["frame"])]
+    inv = tracks[("match", m["prop_ref"], m["carrier_ref"], bone, m["frame"])]
+    if "offset" in m:
+        inv = inv @ Matrix.Translation(Vector(m["offset"]))
+    c.inverse_matrix = inv
 
 
 def follow(obj, how, offset, length):
@@ -1158,6 +1255,19 @@ def carry_bones(obj, how, length):
             # A bone at no scale makes its matrix singular for the visual bake, so a thousandth.
             pb.scale = (1.0, 1.0, 1.0) if f < int(start) else (0.001, 0.001, 0.001)
             pb.keyframe_insert("scale", frame=f)
+    for bname, sp in how.get("spins", {}).items():
+        pb = obj.pose.bones[bname]
+        axis_ch = sp.get("axis", "Y")
+        dps = float(sp.get("dps", 1080.0))
+        base_q = pb.rotation_quaternion.copy()
+        for f in range(1, length + 1):
+            scene.frame_set(f)
+            ang = math.radians(dps * (f - 1) / float(scene.render.fps))
+            q = base_q @ Quaternion(Vector((1.0 if axis_ch == "X" else 0.0, 1.0 if axis_ch == "Y" else 0.0, 1.0 if axis_ch == "Z" else 0.0)), ang)
+            if f > 1:
+                q.make_compatible(pb.rotation_quaternion)
+            pb.rotation_quaternion = q
+            pb.keyframe_insert("rotation_quaternion", frame=f)
 
 
 def animates(action, bone):
@@ -1270,7 +1380,7 @@ def scapula_rhythm(arm, side, target):
     turn_about(sc, q, sc.head.copy())
 
 
-def anat_reach(arm, side, target, pole, limb, hand=None, weight=1.0, memo=None, pole_lock=False):
+def anat_reach(arm, side, target, pole, limb, hand=None, weight=1.0, memo=None, pole_lock=False, elbow_clear=0.0):
     """Two-bone reach that moves as the joints do. The upper bone points the middle joint where
     <pole> says and rolls along its length (shared with its twist bone) only by as much as the
     reach changes the plane the limb bends in, so a pose's own set of its joints is kept: a reach
@@ -1382,11 +1492,23 @@ def anat_reach(arm, side, target, pole, limb, hand=None, weight=1.0, memo=None, 
         elif memo is not None:
             memo.pop("release", None)
 
+        trunk = (arm.pose.bones["Root_M"].head.copy(), arm.pose.bones["Neck_M"].head.copy(),
+                 0.16 + float(elbow_clear)) if elbow_clear > 0.0 else None
+
         def eval_ph(ph):
             at = s + line * x + (bend * math.cos(ph) + side_b * math.sin(ph)) * radius
             cost = abs(ph) + 3.0 * max(0.0, abs(roll_needed(at)) - math.radians(60.0))
             if strain is not None:
                 cost += strain(at)
+            if trunk is not None:
+                ta, tb, trad = trunk
+                tab = tb - ta
+                tlen2 = max(tab.length_squared, 1e-9)
+                for pt in (at, s.lerp(at, 0.5), at.lerp(goal, 0.5)):
+                    tu = max(0.0, min(1.0, (pt - ta).dot(tab) / tlen2))
+                    td = (pt - (ta + tab * tu)).length
+                    if td < trad:
+                        cost += 40.0 * (trad - td)
             miss = 0.0
             if last is not None:
                 away = (chest @ last).angle(at - s)
@@ -1712,7 +1834,7 @@ def swing_coat(arm, length):
                 key_pose(pb, f)
 
 
-def reach(arm, side, target, pole=None, hinge=False, limb=("Shoulder", "Elbow", "Wrist"), hand=None, weight=1.0, memo=None, pole_lock=False):
+def reach(arm, side, target, pole=None, hinge=False, limb=("Shoulder", "Elbow", "Wrist"), hand=None, weight=1.0, memo=None, pole_lock=False, elbow_clear=0.0):
     """Two-bone IK in armature space: bend the arm (Shoulder, Elbow) so the wrist reaches <target>,
     with the elbow towards <pole>, or on the side the clip already bends it to. The rig's bone
     tails do not point at their children, so Blender's own IK, which reaches with tails, does
@@ -1721,8 +1843,8 @@ def reach(arm, side, target, pole=None, hinge=False, limb=("Shoulder", "Elbow", 
     the forearm folds the way the rig's elbow folds at rest. <limb> names another chain of
     two (Hip, Knee, Ankle bends a leg to plant its foot)."""
     if ANAT["on"] and limb[1] in HINGE:
-        # <hand>, <weight>, <memo> and <pole_lock> are for an anatomical reach only (see anat_reach).
-        anat_reach(arm, side, target, pole, limb, hand, weight, memo, pole_lock)
+        # <hand>, <weight>, <memo>, <pole_lock> and <elbow_clear> are for an anatomical reach only.
+        anat_reach(arm, side, target, pole, limb, hand, weight, memo, pole_lock, elbow_clear)
         return
     sh, el, wr = (arm.pose.bones[f"{n}_{side}"] for n in limb)
     s, e, w = sh.head.copy(), el.head.copy(), wr.head.copy()
@@ -2239,6 +2361,27 @@ def build(state):
             raise_arms(arm, part["raise"], length)
         if "open" in part:
             open_elbows(arm, part["open"], length)
+        if "spine_twist" in part:
+            tw_deg = float(part["spine_twist"])
+            up_a = arm.matrix_world.inverted().to_3x3() @ Vector((0.0, 0.0, 1.0))
+            up_a.normalize()
+            sp_bones = ("Spine1_M", "Spine2_M", "Chest_M")
+            q_sp = Quaternion(up_a, math.radians(tw_deg) / len(sp_bones))
+            q_hd = Quaternion(up_a, -math.radians(tw_deg) / 2.0)
+            q_sr = Quaternion(up_a, -math.radians(tw_deg))
+            keep_aim = part.get("keep_aim", True)
+            for f in range(1, length + 1):
+                scene.frame_set(f)
+                for bn in sp_bones:
+                    turn_about(arm.pose.bones[bn], q_sp, arm.pose.bones[bn].head.copy())
+                    key_pose(arm.pose.bones[bn], f)
+                if keep_aim:
+                    for bn in ("Neck_M", "Head_M"):
+                        turn_about(arm.pose.bones[bn], q_hd, arm.pose.bones[bn].head.copy())
+                        key_pose(arm.pose.bones[bn], f)
+                    if "Shoulder_R" in arm.pose.bones:
+                        turn_about(arm.pose.bones["Shoulder_R"], q_sr, arm.pose.bones["Shoulder_R"].head.copy())
+                        key_pose(arm.pose.bones["Shoulder_R"], f)
         if mname in hair:
             hold_bones(arm, *hair[mname])
         if "breathe" in part:
@@ -2275,6 +2418,18 @@ def build(state):
             follow(obj, how, moved[how["follow"]], length)
         elif "match" in how:
             match(obj, prop, how)
+            if "grips_ref" in how:
+                g = how["grips_ref"]
+                grips = {}
+                for side in g.get("sides", ("L",)):
+                    move = Matrix.Translation(Vector(g.get("shift", {}).get(side, (0.0, 0.0, 0.0))))
+                    grips[side] = {"whole": move @ tracks[("grip", g["prop_ref"], g["carrier_ref"], side, g["frame"])],
+                                   "elbow": move @ tracks[("grip_elbow", g["prop_ref"], g["carrier_ref"], side, g["frame"])]}
+                    if side in g.get("elbow_push", {}):
+                        grips[side]["push"] = Vector(g["elbow_push"][side])
+                bpy.context.view_layer.update()
+                miss = hold(members[how["carrier"]], obj, grips, length)
+                print(f"{name}: {how['carrier']} grips {prop}, worst miss " + ", ".join(f"{k} {v:.3f}" for k, v in sorted(miss.items())))
         elif "ground" in how:
             on_ground(obj, how)
         else:
@@ -4217,6 +4372,7 @@ def build_transition(state):
                     for rj in range(j, j1 + 1):
                         ride_splines[(pb_s.name, rj)] = knots
                 j = j1 + 1
+        spin_deg = {pb.name: 0.0 for pb in order}
         for f in range(1, length + 1):
             t = (f - 1) / span
             scene.frame_set(f)
@@ -4233,6 +4389,23 @@ def build_transition(state):
                 if rule.get("hide_between"):
                     world = w1 if f == length else w0
                     hidden = 1 < f < length
+                elif "spins" in rule and pb.bone.parent is not None:
+                    cur_dps = 0.0
+                    for sp_w in rule["spins"]:
+                        st_s = float(sp_w.get("from", 0.0))
+                        en_s = float(sp_w.get("to", 1.0))
+                        if st_s <= t <= en_s:
+                            rmp = float(sp_w.get("ramp", 0.04))
+                            gain = ease(t, (st_s, min(en_s, st_s + rmp))) if rmp > 0.0 else 1.0
+                            if sp_w.get("ramp_out", 0.0) > 0.0:
+                                gain *= 1.0 - ease(t, (max(st_s, en_s - float(sp_w["ramp_out"])), en_s))
+                            cur_dps = float(sp_w["dps"]) * gain
+                            break
+                    if f > 1:
+                        spin_deg[pb.name] += cur_dps / float(scene.render.fps)
+                    p_now = whole @ poses[pb.bone.parent.name]
+                    rest_rel = pb.bone.parent.matrix_local.inverted() @ pb.bone.matrix_local
+                    world = p_now @ rest_rel @ Matrix.Rotation(math.radians(spin_deg[pb.name]), 4, rule.get("axis", "Y"))
                 elif "phases" in rule:
                     phases = rule["phases"]
                     k = next((j for j, ph in enumerate(phases) if t <= ph.get("until", 2.0)), len(phases) - 1)
@@ -4243,6 +4416,52 @@ def build_transition(state):
                             return w1, False
                         if ph.get("place") == "from" or ph.get("hide"):
                             return w0, bool(ph.get("hide"))
+                        begun = phases[k - 1].get("until", 0.0) if k > 0 else 0.0
+                        end_t = float(ph.get("until", 1.0))
+                        if ph.get("scale_in"):
+                            s = ease(t, (begun, end_t))
+                            l1, r1, k1 = w1.decompose()
+                            drop = float(ph.get("drop", 0.0)) * (1.0 - s)
+                            scl = 0.001 + 0.999 * s
+                            return Matrix.LocRotScale(l1 + Vector((0.0, 0.0, drop)), r1, k1 * scl), s <= 0.002
+                        if "hinge" in ph and pb.bone.parent is not None:
+                            prev_ang = float(ph.get("from_hinge", 0.0))
+                            for pj in range(k - 1, -1, -1):
+                                if "hinge" in phases[pj]:
+                                    prev_ang = float(phases[pj]["hinge"])
+                                    break
+                            tgt_ang = float(ph["hinge"])
+                            bl = float(ph.get("blend", max(1e-4, end_t - begun)))
+                            s = ease(t, (begun, min(end_t, begun + bl)))
+                            ang = prev_ang + (tgt_ang - prev_ang) * s
+                            p_now = whole @ poses[pb.bone.parent.name]
+                            rest_rel = pb.bone.parent.matrix_local.inverted() @ pb.bone.matrix_local
+                            return p_now @ rest_rel @ Matrix.Rotation(math.radians(ang), 4, ph.get("axis", "X")), False
+                        if "world_path" in ph:
+                            if owner is not None and pb.name != owner and pb.bone.parent is not None:
+                                p_now = whole @ poses[pb.bone.parent.name]
+                                rest_rel = pb.bone.parent.matrix_local.inverted() @ pb.bone.matrix_local
+                                return p_now @ rest_rel, p_now.to_scale().length <= 0.005
+                            if (pb.name, k, "start") not in phase:
+                                phase[pb.name, k, "start"] = last[pb.name].translation.copy()
+                                phase[pb.name, k, "start_q"] = last[pb.name].to_quaternion().copy()
+                            pts = [Vector(p) for p in ph["world_path"]]
+                            if ph.get("from_prev"):
+                                pts = [phase[pb.name, k, "start"]] + pts
+                            s = ease(t, (begun, end_t))
+                            if len(pts) == 1:
+                                pos = pts[0]
+                            elif len(pts) == 2:
+                                pos = pts[0].lerp(pts[1], s)
+                            else:
+                                pos = through(pts, s)
+                            q0 = Euler([math.radians(v) for v in ph["rot"]], "XYZ").to_quaternion() if "rot" in ph else phase[pb.name, k, "start_q"]
+                            q1 = Euler([math.radians(v) for v in ph["rot_to"]], "XYZ").to_quaternion() if "rot_to" in ph else q0
+                            q1.make_compatible(q0)
+                            sc0 = float(ph.get("scale", 1.0))
+                            sc1 = float(ph.get("scale_to", sc0))
+                            sc = sc0 + (sc1 - sc0) * s
+                            return Matrix.LocRotScale(pos, q0.slerp(q1, s), Vector((sc, sc, sc))), sc <= 0.002
                         if ph.get("opens") and k > 0:
                             # From where the phase before would hold it to where the second state
                             # has it, over this phase: the bipod's legs swing open as it is set down.
@@ -4270,7 +4489,6 @@ def build_transition(state):
                                       @ ref0.inverted() @ w0)
                             if (pb.name, k) not in phase:
                                 phase[pb.name, k] = last[pb.name]
-                            begun = phases[k - 1].get("until", 0.0) if k > 0 else 0.0
                             return mix(phase[pb.name, k], placed, ease(t, (begun, begun + float(ph.get("blend", 0.05))))), False
                         if ph.get("upright"):
                             # The part goes whole, in its first state's shape, its owning bone's
@@ -4396,7 +4614,8 @@ def build_transition(state):
                         # The elbow's aim comes and goes with the grab, swung round the arm.
                         el_memo = palms.setdefault(side + "_elbow", {})
                         reach(arm, side, target, pole=swing_pole(arm, side, target, aim, held, palms.setdefault(side, {})),
-                              hinge="elbow_out" in grab, hand=goal.to_quaternion(), weight=held, memo=el_memo)
+                              hinge="elbow_out" in grab, hand=goal.to_quaternion(), weight=held, memo=el_memo,
+                              elbow_clear=float(grab.get("elbow_clear", 0.0)))
                         if side in smooth_rec and "elbow" in el_memo:
                             smooth_rec[side].append((f, base_arm, target.copy(), goal.to_quaternion().copy(), own.copy(), held, k, el_memo["elbow"].copy()))
                         # Opt-in "wrist_limit" (degrees, 45): how far the hand may bend off its
@@ -4423,7 +4642,8 @@ def build_transition(state):
                     # The elbow's aim comes and goes with the grab, swung round the arm. With
                     # "elbow_out" the upper arm rolls so the forearm folds the way the elbow folds.
                     reach(arm, side, target, pole=swing_pole(arm, side, target, aim, k, palms[side]),
-                          hinge="elbow_out" in grab, weight=k, memo=palms.setdefault(side + "_elbow", {}) if ANAT["on"] else None)
+                          hinge="elbow_out" in grab, weight=k, memo=palms.setdefault(side + "_elbow", {}) if ANAT["on"] else None,
+                          elbow_clear=float(grab.get("elbow_clear", 0.0)))
                     settle_hand(wrist, own, goal.to_quaternion(), k,
                                     palms.setdefault(side + "_turn", {}) if grab.get("keep_turn") else None)
                     if grab.get("fingers") == "from":
@@ -4476,6 +4696,20 @@ def build_transition(state):
                     if side + "_elbow" in palms and "elbow" in palms[side + "_elbow"]:
                         side_memos[side] = (active_frames[-1], dict(palms[side + "_elbow"]))
             print(f"{name}: {mname} takes hold of {grab['prop']} at {sorted((sd, h['bone'] if isinstance(h, dict) else h) for sd, h in grab['hands'].items())}, worst miss {worst:.3f} m")
+        fh = mpart.get("flat_hands")
+        if fh:
+            for f in range(1, length + 1):
+                t = (f - 1) / max(1, length - 1)
+                k = window_weight(fh["window"], t)
+                if k <= 0.0:
+                    continue
+                scene.frame_set(f)
+                for side in fh.get("sides", ("L", "R")):
+                    hand = arm.pose.bones[f"Wrist_{side}"].children_recursive
+                    own_f = {pb.name: pb.matrix_basis.copy() for pb in hand}
+                    flat_fingers(arm, side, float(fh.get("degrees", 12.0)))
+                    for pb in hand:
+                        key_basis(pb, mix(own_f[pb.name], pb.matrix_basis.copy(), k), f)
     ANAT["on"] = False
     ANAT["easing"] = None
 
@@ -5009,15 +5243,32 @@ def read_tracks():
                 continue
             if "grips_ref" in how:
                 g = how["grips_ref"]
-                ref, carrier = extras[g["prop_ref"]], extras[g["carrier_ref"]]
-                for side in ("L", "R"):
-                    key = ("grip", g["prop_ref"], g["carrier_ref"], side, g["frame"])
-                    if key not in tracks:
-                        placed = prop_placement(ref, g["frame"])
-                        wrist = no_scale(carrier.matrix_world @ carrier.pose.bones[f"Wrist_{side}"].matrix)
-                        tracks[key] = no_scale(placed).inverted() @ wrist
-                        elbow = carrier.matrix_world @ carrier.pose.bones[f"Elbow_{side}"].head
-                        tracks[("grip_elbow",) + key[1:]] = no_scale(placed).inverted() @ elbow
+                if g["prop_ref"].startswith("idle:"):
+                    pobj, carm = props[g["prop_ref"][5:]], members[g["carrier_ref"][5:]]
+                    assign(reset(carm), action_for(carm, spec["formation_clip"][carm.name]))
+                    pad = reset(pobj)
+                    pobj.matrix_parent_inverse, pobj.matrix_basis = (x.copy() for x in prop_base[pobj.name])
+                    assign(pad, action_for(pobj, spec["prop_idle"][pobj.name]))
+                    placed = prop_placement(pobj, g["frame"])
+                    for side in ("L", "R"):
+                        key = ("grip", g["prop_ref"], g["carrier_ref"], side, g["frame"])
+                        if key not in tracks:
+                            wrist = no_scale(carm.matrix_world @ carm.pose.bones[f"Wrist_{side}"].matrix)
+                            tracks[key] = no_scale(placed).inverted() @ wrist
+                            elbow = carm.matrix_world @ carm.pose.bones[f"Elbow_{side}"].head
+                            tracks[("grip_elbow",) + key[1:]] = no_scale(placed).inverted() @ elbow
+                    reset(carm)
+                    reset(pobj)
+                else:
+                    ref, carrier = extras[g["prop_ref"]], extras[g["carrier_ref"]]
+                    for side in ("L", "R"):
+                        key = ("grip", g["prop_ref"], g["carrier_ref"], side, g["frame"])
+                        if key not in tracks:
+                            placed = prop_placement(ref, g["frame"])
+                            wrist = no_scale(carrier.matrix_world @ carrier.pose.bones[f"Wrist_{side}"].matrix)
+                            tracks[key] = no_scale(placed).inverted() @ wrist
+                            elbow = carrier.matrix_world @ carrier.pose.bones[f"Elbow_{side}"].head
+                            tracks[("grip_elbow",) + key[1:]] = no_scale(placed).inverted() @ elbow
             if "match" in how:
                 m = how["match"]
                 key = ("match", m["prop_ref"], m["carrier_ref"], how.get("bone", "Wrist_R"), m["frame"])
@@ -5105,6 +5356,8 @@ def read_closed_hands():
             if not isinstance(how, dict):
                 continue
             holds = [(how.get("carrier"), how.get("grips", {}))]
+            if isinstance(how.get("grips_ref"), dict) and how["grips_ref"].get("close"):
+                holds.append((how.get("carrier"), {"_": how["grips_ref"]}))
             holds += [(s.get("carrier"), s.get("grips", {})) for s in how.get("bone_sling", {}).values()]
             for carrier, grips in holds:
                 for g in grips.values():
@@ -5146,6 +5399,20 @@ def colour_maps():
              ("hair", "hair_d"), ("helmet", "helmet_d"), ("upper", "upper_d"), ("lower", "lower_d"))
     for mat in bpy.data.materials:
         base = re.sub(r"\.\d+$", "", mat.name).lower()
+        if spec.get("visor_alpha") and "helmet_ubertrans" in base and mat.node_tree:
+            bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is not None:
+                for n in [nd for nd in mat.node_tree.nodes if nd.type in ("TEX_IMAGE", "NORMAL_MAP")]:
+                    mat.node_tree.nodes.remove(n)
+                bsdf.inputs["Base Color"].default_value = (0.55, 0.68, 0.82, 1.0)
+                bsdf.inputs["Roughness"].default_value = 0.12
+                bsdf.inputs["Alpha"].default_value = 0.25
+                mat.diffuse_color = (0.55, 0.68, 0.82, 0.25)
+                if hasattr(mat, "surface_render_method"):
+                    mat.surface_render_method = "BLENDED"
+                if hasattr(mat, "show_transparent_back"):
+                    mat.show_transparent_back = False
+                continue
         m = re.match(r"(c_.+?_slg)_(.+)$", base)
         path = None
         if m:

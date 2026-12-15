@@ -89,6 +89,10 @@ def sprites(team, work, args):
     s = team["sprites"]
     cmd = ["uv", "run", HERE / "make_team_sprites.py", "--team", team["team"], "--whole", art_png(work, s["whole"]),
            "--heads", *s["heads"], "--lead", str(s["lead"]), "--front-outline", *s["front_outline"], "--logo", art_png(work, s["logo"]), "--icon", art_png(work, s["icon"])]
+    if "back_head_top" in s:
+        cmd += ["--back-head-top", str(s["back_head_top"])]
+    if "back_offset_x" in s:
+        cmd += ["--back-offset-x", str(s["back_offset_x"])]
     if s.get("items"):
         cmd += ["--item", *[f"{n}={art_png(work, a)}" for n, a in s["items"].items()]]
     run(cmd)

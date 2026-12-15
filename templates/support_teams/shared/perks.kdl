@@ -25,3 +25,26 @@ clone "PerkTemplate" from="perk.quick_hands" id="perk.wmgfl_support_crew_drill" 
     set "IconDisabled" asset="support_teams/perks/crew_drill_inactive"
     set "PerkIcon" asset="support_teams/perks/crew_drill"
 }
+
+clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_support_efficient_packing" {
+    set "Title" {
+        set "m_DefaultTranslation" "Efficient Packing"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "+1 use for each ammo box equipped in the team's Loadout."
+        clear "m_Placeholders"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Tighter foam inserts, folded harnesses and disciplined stowing squeeze an extra payload into every field crate.
+
+
+            <style="Highlight">• Grants +1 additional use for every ammo box equipped in the team's Loadout (stacks per equipped box).</style>
+            """
+        clear "m_Placeholders"
+    }
+    set "Icon" asset="support_teams/perks/efficient_packing"
+    set "IconDisabled" asset="support_teams/perks/efficient_packing_inactive"
+    set "PerkIcon" asset="support_teams/perks/efficient_packing"
+    clear "EventHandlers"
+}

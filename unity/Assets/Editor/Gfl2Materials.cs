@@ -24,16 +24,27 @@ namespace WOMENACE.Editor
         // which the shader reads directly, so no HDRP repack or matte mask is involved, and the
         // Doll shaders sample no decal buffer, so they need no decal opt-out. faceSdf is set on a
         // face material only: the sweep's lookup coordinates exist on the face mesh alone.
-        public static Material Doll(string shaderName, string name, string texDir, string texBase, string rampPath, string faceSdf = null)
+        public static Material Doll(string shaderName, string name, string texDir, string texBase, string rampPath, string faceSdf = null, bool preferAlpha = false)
         {
             var mat = new Material(FindShader(shaderName)) { name = name };
-            var alb = BakeAssets.LoadTex(texDir, texBase, new[] { "_d", "_da" }, sRGB: true, isNormal: false);
+            var alb = BakeAssets.LoadTex(texDir, texBase, preferAlpha ? new[] { "_da", "_d" } : new[] { "_d", "_da" }, sRGB: true, isNormal: false);
             if (alb != null) mat.SetTexture("_BaseMap", alb);
             else Debug.LogWarning($"no albedo for {texBase} in {texDir}");
             var nrm = BakeAssets.LoadTex(texDir, texBase, new[] { "_n" }, sRGB: false, isNormal: true);
             if (nrm != null) mat.SetTexture("_NormalMap", nrm);
             var rmo = BakeAssets.LoadTex(texDir, texBase, new[] { "_rmo" }, sRGB: false, isNormal: false);
-            if (rmo != null) mat.SetTexture("_MaskMap", rmo);
+            var isSmo = false;
+            if (rmo == null)
+            {
+                rmo = BakeAssets.LoadTex(texDir, texBase, new[] { "_smo" }, sRGB: false, isNormal: false);
+                isSmo = rmo != null;
+            }
+            if (rmo != null)
+            {
+                mat.SetTexture("_MaskMap", rmo);
+                if (isSmo && mat.HasProperty("_MaskRoughnessInverted"))
+                    mat.SetFloat("_MaskRoughnessInverted", 1f);
+            }
             var spc = BakeAssets.LoadTex(texDir, texBase, new[] { "_spc" }, sRGB: true, isNormal: false);
             if (spc != null)
             {
