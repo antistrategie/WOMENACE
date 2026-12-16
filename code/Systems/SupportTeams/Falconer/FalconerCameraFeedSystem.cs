@@ -44,6 +44,7 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
     private const float CameraFeedFarClip = 1500f;
 
     private const string MarkEffectId = "effect.designated_target";
+    private const string NightLightSkillId = "effect.light.night";
 
     // LogC LUT constants matching Thermal Vision HDRP calibration.
     private const int LutSize = 32;
@@ -156,7 +157,7 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
 
     // Opens the feed on uav, or closes it if open. Returns whether the feed opened, so the caller
     // spends the skill's cost only on a feed that is up.
-    internal static bool ToggleFor(Actor uav)
+    internal static bool ToggleFor(Actor uav, Actor owner = null, Skill skill = null)
     {
         if (Instance == null || uav == null)
             return false;
@@ -165,7 +166,7 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
             Instance.Close();
             return false;
         }
-        return Instance.Open(uav);
+        return Instance.Open(uav, owner, skill);
     }
 
     internal static void CloseIfTarget(Actor uav)
@@ -174,9 +175,9 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
             Instance.Close();
     }
 
-    private bool Open(Actor uav)
+    private bool Open(Actor uav, Actor owner = null, Skill skill = null)
     {
-        if (uav.GetTile() == null || !_takeover.Begin(uav, CameraFeedFarClip))
+        if (uav.GetTile() == null || !_takeover.Begin(uav, CameraFeedFarClip, owner, skill))
             return false;
         try
         {
@@ -551,9 +552,14 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
 
         if (!useLut && _tonemapping != null)
         {
+            // EO inherits the mission's own tonemapping and exposure so night battles stay dark.
+            _tonemapping.active = _optics != OpticsMode.Daylight;
             _tonemapping.mode.Override(TonemappingMode.ACES);
             _tonemapping.lutContribution.Override(0f);
         }
+
+        if (_exposure != null)
+            _exposure.active = _optics != OpticsMode.Daylight;
 
         switch (_optics)
         {
@@ -591,17 +597,49 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
                 break;
 
             case OpticsMode.Daylight:
-                if (_exposure != null) _exposure.compensation.Override(0.35f);
-                _colourAdjust.saturation.Override(-8f);
-                _colourAdjust.contrast.Override(10f);
-                _colourAdjust.postExposure.Override(0.1f);
-                _colourAdjust.colorFilter.Override(new Color(0.95f, 0.99f, 0.97f, 1f));
-                _vignette.intensity.Override(0.16f);
-                _vignette.color.Override(Color.black);
-                _grain.intensity.Override(0.08f);
+                if (IsNightMission())
+                {
+                    // Vanilla night lighting stays bright for tactical play, so dim EO slightly at
+                    // night to keep visible-light optics dark while IR and NVG modes earn their keep.
+                    _colourAdjust.saturation.Override(-28f);
+                    _colourAdjust.contrast.Override(12f);
+                    _colourAdjust.postExposure.Override(-1.6f);
+                    _colourAdjust.colorFilter.Override(new Color(0.76f, 0.84f, 0.96f, 1f));
+                    _vignette.intensity.Override(0.30f);
+                    _vignette.color.Override(Color.black);
+                    _grain.intensity.Override(0.16f);
+                }
+                else
+                {
+                    _colourAdjust.saturation.Override(-8f);
+                    _colourAdjust.contrast.Override(6f);
+                    _colourAdjust.postExposure.Override(0f);
+                    _colourAdjust.colorFilter.Override(Color.white);
+                    _vignette.intensity.Override(0.16f);
+                    _vignette.color.Override(Color.black);
+                    _grain.intensity.Override(0.06f);
+                }
                 break;
         }
         return useLut;
+    }
+
+    private static bool IsNightMission()
+    {
+        try
+        {
+            var light = TacticalManager.Get()?.GetMission()?.GetLightConditionTemplate();
+            if (light == null)
+                return false;
+            if (light.SkillToApply?.GetID() == NightLightSkillId)
+                return true;
+            var name = light.name;
+            return name != null && name.IndexOf("night", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void BuildOverlay()

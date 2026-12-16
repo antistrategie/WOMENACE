@@ -39,11 +39,12 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private const string AutoSkillId = "active.falconer_direct_strike";
     private const string MarkEffectId = "effect.designated_target";
 
-    private const float LaunchHeightAboveTile = 2.4f;
+    private const float LaunchHeightAboveTile = 2.8f;
+    private const float LaunchForwardOffset = 2.6f;
     private const float FuseSeconds = 10.0f;
     private const float PostImpactHoldSeconds = 0.70f;
-    private const int StaticWidth = 160;
-    private const int StaticHeight = 120;
+    private const int StaticWidth = 192;
+    private const int StaticHeight = 108;
     private const float MaxSpeed = 24.0f;
     private const float ThrottlePerNotch = 4f;
     private const float ThrottleAccel = 16.0f;
@@ -69,6 +70,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private const float ProbeRadius = 0.28f;
     // Wide for the lens, whose bend magnifies the middle of the picture.
     private const float FpvFov = 105.0f;
+    private const float FpvNearClip = 0.15f;
     private const float FpvFarClip = 1500.0f;
     private const float DegToRad = MathF.PI / 180f;
 
@@ -87,39 +89,30 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private const int SplashArmourDamage = 20;
     private const float SplashSuppression = 22f;
 
-    // The goggles' display (UI/falconer/fpv.uxml) reads as an analog flight controller's. Its
-    // battery drains with flight time and sags with throttle, and its link fades with range and
-    // with height lost near the ground, which is what fills the picture with noise. None of it
-    // touches the flight: the fuse is the display's timer.
+    // The goggles' display (UI/falconer/fpv.uxml) reads as a fibre-optic flight controller's. Its
+    // battery drains with flight time and sags with throttle, its optical link stays clear all the
+    // way to impact with no RF fade or static, and the top-right readout tracks the fibre spool
+    // paid out along the flight path. None of it touches the flight: the fuse is the timer, with
+    // an escalating warning beep as it runs down.
     private const int CellCount = 4;
     private const float CellFullVolts = 4.14f;
     private const float CellEmptyVolts = 3.3f;
     private const float CellDrainPerSecond = 0.045f;
     private const float CellSagPerThrottle = 0.0022f;
-    private const float LinkClearRange = 20f;
-    private const float LinkLossPerMetre = 0.55f;
-    private const float LinkLowHeight = 3f;
-    private const float LinkLossPerLowMetre = 8f;
-    private const int LinkFloor = 18;
-    private const float LinkReportSeconds = 0.2f;
-    private const float DbmAtFullLink = -58f;
-    private const float DbmPerLinkPoint = 0.42f;
-    private const int RssiLowDbm = -86;
-    private const float NoiseFromLink = 0.6f;
     private const float NoiseFrameSeconds = 0.04f;
     private const float FuseWarnSeconds = 3f;
+    private const float FuseBeepStartSeconds = 5f;
     private const float ArmedSeconds = 1.4f;
     // The goggles start recording a moment before launch, as a pilot starts the recorder first.
     private const float RecordingLeadSeconds = 3f;
     private const float MarkHalfSizeMetres = 1.4f;
     private const float MinBarWidth = 150f;
 
-    // The display's grid on a 4:3 picture is 30 by 16 characters, 32 by 45 units of the 960 by 720
-    // picture. Its horizon line is one short stroke in each of the cells either side of the
-    // crosshair, travels three rows at most, and steps by a ninth of a row, the line glyph's
-    // resolution.
-    private const float FeedWidth = 960f;
-    private const float FeedCentreX = 480f;
+    // The display's grid on a 16:9 fibre-optic picture is 1280 by 720. Its horizon line is one
+    // short stroke in each of the cells either side of the crosshair, travels three rows at most,
+    // and steps by a ninth of a row, the line glyph's resolution.
+    private const float FeedWidth = 1280f;
+    private const float FeedCentreX = 640f;
     private const float FeedCentreY = 360f;
     private const float GridCellWidth = 32f;
     private static readonly int[] HorizonCells = { -4, -3, -2, 2, 3, 4 };
@@ -202,13 +195,17 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private float _canvasScale;
     private float _feedLeft;
     private float _batteryShown = -1f;
-    private int _linkReport = 100;
-    private float _nextLinkReport;
+    private float _wirePaidOut;
+    private float _nextBeepAt;
     private bool _noiseShown;
     private Texture2D _staticTex;
     private Color32[] _staticPixels;
     private uint _staticSeed = 0x9E3779B9u;
     private float _nextStaticFrame;
+    private GameObject _beepHost;
+    private AudioSource _beepSource;
+    private AudioClip _beepClip;
+    private bool _beepClipFailed;
 
     private static bool _driverRegistered;
     private GameObject _driver;
@@ -221,6 +218,27 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         Context.Patches.Prefix("Il2CppMenace.States.TacticalState", "TrySelectSkill", OnTrySelectSkill);
         // The pause menu opening by any other way (the window losing focus) ends the flight first.
         Context.Patches.Prefix("Il2CppMenace.UI.UIManager", "OpenScreen", OnOpenScreen);
+        // Prevent Auto End Turn (or stray turn-end calls) from ending Falconer's turn while an FPV
+        // flight or UAV camera feed takeover is still active.
+        Context.Patches.Prefix("Il2CppMenace.States.TacticalState", "EndTurn", OnTacticalEndTurn);
+        Context.Patches.Prefix("Il2CppMenace.Tactical.Actor", "SetTurnDone", OnActorSetTurnDone);
+    }
+
+    private static void OnTacticalEndTurn(PatchInfo info)
+    {
+        if (FalconerTakeover.AnyHeld)
+            info.Skip = true;
+    }
+
+    private static void OnActorSetTurnDone(PatchInfo info)
+    {
+        if (!FalconerTakeover.AnyHeld)
+            return;
+        if (info.Args is { Count: > 0 } && info.Args[0] is bool done && !done)
+            return;
+        var actor = (info.Instance as Il2CppObjectBase)?.TryCast<Actor>();
+        if (FalconerTakeover.IsTurnHeldFor(actor))
+            info.Skip = true;
     }
 
     public override void OnSceneLoaded(int buildIndex, string sceneName) => Close();
@@ -238,6 +256,17 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             UnityEngine.Object.Destroy(_staticTex);
             _staticTex = null;
             _staticPixels = null;
+        }
+        if (_beepClip != null)
+        {
+            UnityEngine.Object.Destroy(_beepClip);
+            _beepClip = null;
+        }
+        if (_beepHost != null)
+        {
+            UnityEngine.Object.Destroy(_beepHost);
+            _beepHost = null;
+            _beepSource = null;
         }
         if (_driver != null)
         {
@@ -290,7 +319,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private bool Launch(Actor owner, Skill skill)
     {
         var tile = owner?.GetTile();
-        if (tile == null || !_takeover.Begin(owner, FpvFarClip))
+        if (tile == null || !_takeover.Begin(owner, FpvFarClip, owner, skill))
             return false;
         try
         {
@@ -298,18 +327,26 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             _owner = owner;
             _skill = skill;
             _camera = _takeover.Camera;
+            _camera.nearClipPlane = FpvNearClip;
             _camera.farClipPlane = _takeover.FarClip(FpvFarClip);
             _camera.fieldOfView = FpvFov;
             _viewportDragging = false;
 
-            // Spawn hovering ~1 m above Corva's raised hand over Falconer's tile.
-            _launchOrigin = N(tile.GetPos()) + NVector3.UnitY * LaunchHeightAboveTile;
-            _pos = _launchOrigin;
             var element = owner.GetElement(0);
             var fwd = element != null ? element.transform.forward : _camera.transform.forward;
             _yaw = fwd.x * fwd.x + fwd.z * fwd.z > 0.000001f ? MathF.Atan2(fwd.x, fwd.z) / DegToRad : _camera.transform.eulerAngles.y;
             if (_yaw < 0f)
                 _yaw += 360f;
+            var yawRad = _yaw * DegToRad;
+            var fwdHoriz = new NVector3(MathF.Sin(yawRad), 0f, MathF.Cos(yawRad));
+            // Launch clear ahead of Falconer's tile so the wide-angle camera never frames the crew
+            // or grounded drone model below, stopping short if a solid wall sits directly in front.
+            var baseOrigin = N(tile.GetPos()) + NVector3.UnitY * LaunchHeightAboveTile;
+            var forwardClear = LaunchForwardOffset;
+            if (FindSolidWorldHit(U(baseOrigin), U(fwdHoriz), LaunchForwardOffset, out var wallHit, out _))
+                forwardClear = MathF.Max(0f, NVector3.Distance(baseOrigin, N(wallHit)) - 0.5f);
+            _launchOrigin = baseOrigin + fwdHoriz * forwardClear;
+            _pos = _launchOrigin;
             _pitch = -8f;
             _roll = 0f;
             _speed = 0f;
@@ -318,6 +355,8 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             _yawRate = 0f;
             _pitchRate = 0f;
             _elapsed = 0f;
+            _wirePaidOut = 0f;
+            _nextBeepAt = 0f;
             _detonated = false;
             _tickErrorLogged = false;
             _impactHoldLeft = 0f;
@@ -360,8 +399,8 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         _canvasWidth = 0f;
         _canvasScale = 0f;
         _batteryShown = -1f;
-        _linkReport = 100;
-        _nextLinkReport = 0f;
+        _wirePaidOut = 0f;
+        _nextBeepAt = 0f;
         _noiseShown = false;
         _hullRenderers.Clear();
         _markTemplate = null;
@@ -503,7 +542,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
 
         if (_detonated)
         {
-            UpdateNoise(1f);
+            UpdateSignalLossStatic();
             _impactHoldLeft -= dt;
             if (_impactHoldLeft <= 0f || VanillaBinds.WasReleased(KeyBindPlayerSetting.Back))
                 Close();
@@ -692,6 +731,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         }
 
         _pos = nextPos;
+        _wirePaidOut += stepDist;
     }
 
     // Solid scenery only: buildings, walls and rocks. Trigger volumes, unit click boxes (hulls are
@@ -978,12 +1018,14 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             _osd.style.display = DisplayStyle.None;
         if (_marksLayer != null)
             _marksLayer.style.display = DisplayStyle.None;
+        if (_strip != null)
+            _strip.style.display = DisplayStyle.None;
         if (_goggles != null)
             _goggles.style.display = DisplayStyle.Flex;
         if (_recLabel != null)
             _recLabel.text = $"REC 00:{(int)(_elapsed + RecordingLeadSeconds):00}";
         _nextStaticFrame = 0f;
-        UpdateNoise(1f);
+        UpdateSignalLossStatic();
     }
 
     private void DetonateAt(Vector3 point, Vector3 flightDir, Actor directTarget)
@@ -1066,27 +1108,22 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         _staticPixels = new Color32[StaticWidth * StaticHeight];
     }
 
-    // The picture's analog noise, a small texture the noise layer stretches over the picture: none
-    // while the link is good, then grain, tear bands and flecks of colour that thicken as it fades,
-    // and opaque snow at 1.
-    private void UpdateNoise(float level)
+    // Monochrome signal-loss static shown only after the fibre link is cut on impact or abort.
+    private void UpdateSignalLossStatic()
     {
         if (_noise == null || _staticTex == null || _staticPixels == null)
             return;
-        var shown = level >= 0.03f;
-        if (shown != _noiseShown)
+        if (!_noiseShown)
         {
-            _noiseShown = shown;
-            _noise.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            _noiseShown = true;
+            _noise.style.display = DisplayStyle.Flex;
         }
-        if (!shown || Time.unscaledTime < _nextStaticFrame)
+        if (Time.unscaledTime < _nextStaticFrame)
             return;
         _nextStaticFrame = Time.unscaledTime + NoiseFrameSeconds;
 
-        var snow = level >= 1f;
-        var tint = (uint)(31f * level);
         var s = _staticSeed;
-        // Two horizontal analog sync-tear bands that shift each frame.
+        // Two horizontal sync-tear bands that shift each frame.
         s ^= s << 13; s ^= s >> 17; s ^= s << 5;
         var bandA = (int)(s % (uint)StaticHeight);
         s ^= s << 13; s ^= s >> 17; s ^= s << 5;
@@ -1097,34 +1134,95 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         {
             var inBand = Math.Abs(y - bandA) <= 2 || Math.Abs(y - bandB) <= 1;
             var scanDim = (y & 1) == 0 ? 18 : 0;
-            var rowAlpha = snow ? 255f : MathF.Min(255f, level * (inBand ? 1.7f : 0.9f) * 255f);
             for (var x = 0; x < StaticWidth; x++)
             {
                 s ^= s << 13;
                 s ^= s >> 17;
                 s ^= s << 5;
                 var n = (int)(s & 0xFFu);
-                var v = inBand ? Math.Min(255, (n >> 1) + 128) : Math.Max(0, n - scanDim);
-                int r = v, g = v, b = v;
-                if (((s >> 8) & 0xFFu) < tint)
-                {
-                    if (((s >> 16) & 1u) == 0)
-                    {
-                        r += 50; g -= 30; b += 40;
-                    }
-                    else
-                    {
-                        r -= 25; g += 45; b -= 25;
-                    }
-                }
-                var a = snow ? 255 : (int)(rowAlpha * (0.35f + 0.65f * n / 255f));
-                _staticPixels[idx++] = new Color32(
-                    (byte)Math.Clamp(r, 0, 255), (byte)Math.Clamp(g, 0, 255), (byte)Math.Clamp(b, 0, 255), (byte)a);
+                var v = (byte)(inBand ? Math.Min(255, (n >> 1) + 128) : Math.Max(0, n - scanDim));
+                _staticPixels[idx++] = new Color32(v, v, v, 255);
             }
         }
         _staticSeed = s;
         _staticTex.SetPixels32(_staticPixels);
         _staticTex.Apply(false, false);
+    }
+
+    // Plays an escalating 2D countdown beep as the fuse approaches 0 s, giving audio feedback
+    // alongside the blinking timer and FUSE LOW warning.
+    private void TickFuseBeep(float rem, float now)
+    {
+        if (rem > FuseBeepStartSeconds || rem <= 0f || now < _nextBeepAt)
+            return;
+
+        float interval;
+        float pitch;
+        float volume;
+        if (rem <= 1.2f)
+        {
+            interval = 0.18f;
+            pitch = 1.32f;
+            volume = 0.90f;
+        }
+        else if (rem <= FuseWarnSeconds)
+        {
+            interval = 0.40f;
+            pitch = 1.15f;
+            volume = 0.72f;
+        }
+        else
+        {
+            interval = 0.80f;
+            pitch = 1.0f;
+            volume = 0.55f;
+        }
+        _nextBeepAt = now + interval;
+        PlayFuseBeep(pitch, volume);
+    }
+
+    private void PlayFuseBeep(float pitch, float volume)
+    {
+        try
+        {
+            if (!_beepClipFailed && _beepClip == null)
+            {
+                const int sampleRate = 22050;
+                const int sampleCount = 1874; // ~85 ms piezo buzzer pip
+                const float freq = 1650f;
+                var data = new float[sampleCount];
+                for (var i = 0; i < sampleCount; i++)
+                {
+                    var t = i / (float)sampleRate;
+                    var env = MathF.Min(1f, MathF.Min(i / 88f, (sampleCount - 1 - i) / 264f));
+                    var wave = MathF.Sin(2f * MathF.PI * freq * t)
+                        + 0.35f * MathF.Sin(4f * MathF.PI * freq * t)
+                        + 0.20f * MathF.Sin(6f * MathF.PI * freq * t);
+                    data[i] = (wave / 1.55f) * 0.95f * env;
+                }
+                _beepClip = AudioClip.Create("FalconerFpvFuseBeep", sampleCount, 1, sampleRate, false);
+                _beepClip.SetData(data, 0);
+            }
+            if (_beepClip != null)
+            {
+                if (_beepSource == null)
+                {
+                    _beepHost = new GameObject("WOMENACE.FalconerFpvBeep");
+                    UnityEngine.Object.DontDestroyOnLoad(_beepHost);
+                    _beepSource = _beepHost.AddComponent<AudioSource>();
+                    _beepSource.playOnAwake = false;
+                    _beepSource.spatialBlend = 0f;
+                }
+                _beepSource.pitch = pitch;
+                _beepSource.PlayOneShot(_beepClip, volume);
+                return;
+            }
+        }
+        catch
+        {
+            _beepClipFailed = true;
+        }
+        Sound.Click();
     }
 
     private void ApplySplash(Vector3 point, Vector3 flightDir)
@@ -1282,9 +1380,9 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         FalconerHud.OnClick(root, "wm-fpv-abort", TriggerAbortOrDetonate);
     }
 
-    // The goggles' 4:3 picture in the middle of the canvas with black either side. The controls sit
-    // in the black where it has room for them, and along a strip at the foot where the screen is
-    // too narrow to leave any.
+    // The 16:9 fibre-optic picture centred on the canvas. On standard 16:9 screens it fills the
+    // viewport and the controls sit along the bottom strip. On ultrawide screens black side bars
+    // flank the 16:9 picture and hold the controls when wide enough.
     private void FitCanvas()
     {
         if (!FalconerHud.Fit(_overlay, _canvas, ref _canvasWidth, ref _canvasScale))
@@ -1323,20 +1421,11 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         var range = toHome.Length();
         var throttle = (int)MathF.Round(Math.Clamp(_speed / MaxSpeed, 0f, 1f) * 100f);
         var cell = CellFullVolts - _elapsed * CellDrainPerSecond - throttle * CellSagPerThrottle;
-        var link = Math.Clamp(100f - MathF.Max(0f, range - LinkClearRange) * LinkLossPerMetre
-            - MathF.Max(0f, LinkLowHeight - agl) * LinkLossPerLowMetre, LinkFloor, 100f);
-        if (now >= _nextLinkReport)
-        {
-            // A receiver's link quality wanders by a few points from one report to the next.
-            _nextLinkReport = now + LinkReportSeconds;
-            _linkReport = Math.Max(LinkFloor, (int)MathF.Round(link) - System.Random.Shared.Next(0, 5));
-        }
-        var dbm = (int)MathF.Round(DbmAtFullLink - (100 - _linkReport) * DbmPerLinkPoint);
 
         SetText(_voltLabel, $"{cell * CellCount:0.0}<size=60%>V</size>");
         SetText(_altLabel, $"{agl:0}<size=60%>M</size>");
-        SetText(_linkLabel, $"<size=60%>LQ</size>2:{_linkReport}");
-        SetText(_dbmLabel, $"{dbm}<size=60%>DBM</size>");
+        SetText(_linkLabel, "<size=60%>OPT</size> OK");
+        SetText(_dbmLabel, $"<size=60%>WIRE</size> {_wirePaidOut:0}<size=60%>M</size>");
         SetText(_speedLabel, $"{_velocity.Length() * 3.6f:0}<size=60%>KMH</size>");
         SetText(_throttleLabel, $"<size=60%>THR</size>{throttle}");
         SetText(_homeLabel, $"{range:0}<size=60%>M</size>");
@@ -1356,9 +1445,10 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         if (_timerRow != null)
             _timerRow.style.visibility = rem > FuseWarnSeconds || (int)(now * 4f) % 2 == 0 ? Visibility.Visible : Visibility.Hidden;
         var warning = _elapsed < ArmedSeconds ? "ARMED"
-            : dbm < RssiLowDbm && (int)(now * 3f) % 2 == 0 ? "RSSI LOW"
+            : rem <= FuseWarnSeconds && (int)(now * 3f) % 2 == 0 ? "FUSE LOW"
             : "";
         SetText(_warningLabel, warning);
+        TickFuseBeep(rem, now);
 
         // The horizon line sits where the true horizon is: below the crosshair with the nose up,
         // tilted against the roll.
@@ -1376,7 +1466,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             _horizon[i].style.top = top;
         }
 
-        UpdateNoise(MathF.Pow((100f - link) / 100f, 1.6f) * NoiseFromLink);
         UpdateMarkedTargetBoxes();
     }
 

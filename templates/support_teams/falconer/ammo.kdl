@@ -9,7 +9,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falc
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Basic FPV strike drones packed with shaped-charge warheads. Supports both automated Direct Strike and manual first-person FPV flight.
+            Standard Connexion-spec fibre-optic strike airframes packed with shaped-charge warheads. Runs both automated top-attack strikes and direct E-Pilot-D manual flight, even if Klukai still winces at their 720-degree test spins.
 
             <style="Highlight">+5 Direct Strike uses (shared between Auto and FPV Manual)
 
@@ -41,7 +41,7 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falc
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Standard "Waiter" loitering munitions that hold position over an objective and dive automatically on the next enemy squad moving inside the watch zone.
+            Low-signature "Waiter" drones adapted from Corva's birdwatching perches. They sit silent over an approach and dive automatically on the first hostile crossing the 3-tile watch zone (100 Damage, 135 Armour Penetration, 70 Armour Damage, up to 3 Elements).
 
             <style="Highlight">+5 Loitering Ambush uses
 
@@ -73,13 +73,19 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falc
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Standard coaxial dispenser drones carrying compact scatterable anti-personnel mines to deny approaches and choke points.
+            Coaxial dispenser drones rigged with Zoe's Port Mica release racks, scattering 5 anti-personnel mines across a 5×3 approach corridor ($1 Damage, $2 Armour Penetration, $3 Armour Damage, $4%+$5 elements, $6 Suppression).
 
             <style="Highlight">+3 Mine Dispenser uses
 
             • Goes in Team Falconer's Loadout</style>
             """
         clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].Damage"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ArmorPenetration"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].DamageToArmorDurability"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ElementsHitPercentage" format="percent"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ElementsHit"
+        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].Suppression"
     }
     set "SlotType" enum="ItemSlot" "InfantrySpecial"
     set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
@@ -105,13 +111,16 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falc
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Elite containerised drone swarm crates launching multiple linked micro-drones in either area Harassment or focused Coordinated Strike patterns.
+            Elite containerised drone crates inspired by the trio's notorious Elmo concert-lighting rigs. Launches three linked micro-drones either as autonomous P99A3 harassment units ($1 AP, $2 HP, Concealment $3) or in a converging strike on one armoured target.
 
             <style="Highlight">+3 Drone Swarm uses (shared between Harassment and Coordinated Strike)
 
             • Goes in Team Falconer's Loadout</style>
             """
         clear "m_Placeholders"
+        append "m_Placeholders" bind="EntityTemplate" "player_falconer_swarm_drone" path="Properties.ActionPoints"
+        append "m_Placeholders" bind="EntityTemplate" "player_falconer_swarm_drone" path="Properties.HitpointsPerElement"
+        append "m_Placeholders" bind="EntityTemplate" "player_falconer_swarm_drone" path="Properties.Concealment"
     }
     set "SlotType" enum="ItemSlot" "InfantrySpecial"
     set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
@@ -133,7 +142,7 @@ clone "EntityTemplate" from="player_recon_falcon_skybot" id="player_falconer_loi
         set "m_DefaultTranslation" "Loitering Ambush Drone"
     }
     set "Description" {
-        set "m_DefaultTranslation" "High-concealment coaxial loitering munition. Watches a 3-tile grid radius for up to 5 rounds, then lifts off and dives into any hostile unit that enters or ends its turn inside the ambush zone (100 Damage, 135 Armour Penetration, 70 Armour Damage, up to 3 Elements, 28 Suppression)."
+        set "m_DefaultTranslation" "High-concealment loitering munition watching a 3-tile grid radius for up to 5 rounds before diving on any hostile that enters or ends its turn inside."
     }
     set "Badge" asset="falconer/uav_badge"
     set "MovementType" "movement_type.falconer_uav"
@@ -158,11 +167,7 @@ clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.falconer_loit
         set "m_DefaultTranslation" "Loitering Ambush"
     }
     set "Description" {
-        set "m_DefaultTranslation" """
-            Launch a high-concealment loitering drone onto the target tile for up to 5 rounds. Lifts off and dives into the first hostile unit that enters or ends its turn within 3 tiles.
-
-            <style="Highlight">• Top-attack dive: 100 Damage, 135 Armour Penetration, 70 Armour Damage, up to 3 Elements, 28 Suppression</style>
-            """
+        set "m_DefaultTranslation" "Deploy a concealed loitering drone that watches the area and dives automatically on the first hostile entering or ending its turn nearby."
         clear "m_Placeholders"
     }
     set "ShortDescription" {
@@ -207,21 +212,11 @@ clone "SkillTemplate" from="offmap.smoke_curtain" id="active.falconer_mine_dispe
         set "m_DefaultTranslation" "Mine Dispenser"
     }
     set "Description" {
-        set "m_DefaultTranslation" """
-            Pick a start tile and a direction tile to dispatch a coaxial mine-laying drone straight across a 5×3 tile corridor, seeding 5 anti-personnel mines along the approach.
-
-            <style="Highlight">• Anti-Personnel Mine: $1 Damage, $2 Armour Penetration, $3 Armour Damage, $4% of elements (+$5), $6 Suppression</style>
-            """
+        set "m_DefaultTranslation" "Pick a start and direction tile to fly a dispenser drone across a corridor, scattering anti-personnel mines along the approach."
         clear "m_Placeholders"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].Damage"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ArmorPenetration"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].DamageToArmorDurability"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ElementsHitPercentage" format="percent"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ElementsHit"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].Suppression"
     }
     set "ShortDescription" {
-        set "m_DefaultTranslation" "Pick start & direction to seed 5 AP mines across a 5×3 corridor."
+        set "m_DefaultTranslation" "Seed 5 anti-personnel mines across a 5×3 corridor."
         clear "m_Placeholders"
     }
     set "Icon" asset="falconer/skills/mine_dispenser"
@@ -306,7 +301,7 @@ clone "EntityTemplate" from="player_recon_falcon_skybot" id="player_falconer_swa
         set "m_DefaultTranslation" "Harassment Mini-Drone"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Autonomous linked coaxial micro-drone armed with a compact P99A3 sidearm module. Seeks nearby hostiles each turn to disrupt and suppress them until destroyed."
+        set "m_DefaultTranslation" "Autonomous coaxial micro-drone fitted with a P99A3 sidearm module. Advances each turn to disrupt and suppress nearby hostiles until destroyed."
     }
     set "Badge" asset="falconer/uav_badge"
     set "MovementType" "movement_type.falconer_uav"
@@ -344,15 +339,8 @@ clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.falconer_swar
         set "m_DefaultTranslation" "Swarm: Harassment"
     }
     set "Description" {
-        set "m_DefaultTranslation" """
-            Release 3 autonomous coaxial mini-drones from the swarm crate onto the target zone. Each drone carries a P99A3 pistol module and Disruptive Fire, moving 1–2 tiles per turn to seek and harass hostiles until destroyed.
-
-            <style="Highlight">• Spawns 3 Allied AI Mini-Drones ($1 AP, $2 HP, Concealment $3, 1 attack/round)</style>
-            """
+        set "m_DefaultTranslation" "Release 3 autonomous allied mini-drones into the target zone. Each advances and fires a Disruptive Fire burst once per round until destroyed."
         clear "m_Placeholders"
-        append "m_Placeholders" bind="EntityTemplate" "player_falconer_swarm_drone" path="Properties.ActionPoints"
-        append "m_Placeholders" bind="EntityTemplate" "player_falconer_swarm_drone" path="Properties.HitpointsPerElement"
-        append "m_Placeholders" bind="EntityTemplate" "player_falconer_swarm_drone" path="Properties.Concealment"
     }
     set "ShortDescription" {
         set "m_DefaultTranslation" "Deploy 3 autonomous harassing mini-drones."
@@ -399,7 +387,7 @@ clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="act
         set "m_DefaultTranslation" "Swarm: Coordinated Strike"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Task $1 linked strike drones onto a single target along converging flanking and rear top-attack arcs, punching through heavy armour in rapid succession."
+        set "m_DefaultTranslation" "Task $1 linked strike drones onto one target along consecutive flanking and rear top-attack arcs, punching through heavy armour."
         clear "m_Placeholders"
         append "m_Placeholders" bind="SkillTemplate" "active.falconer_swarm_coordinated_strike" path="Repetitions"
     }

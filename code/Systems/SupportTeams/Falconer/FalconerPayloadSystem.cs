@@ -168,11 +168,13 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     private readonly List<FallingMine> _fallingMines = new();
     private readonly List<ActiveSwarmDeploy> _swarmDeploys = new();
     private readonly List<ActiveSwarmStrike> _swarmStrikes = new();
+    private readonly List<(Actor Owner, Skill Skill)> _busySwarmSkills = new();
     private Actor _lastLoiterOwner;
     private Skill _lastLoiterSkill;
     private IntPtr _loiterPrefabAppliedFor;
     private IntPtr _loiterEntityTemplate;
     private float _loiterScanUntil = -1f;
+    private int _pendingLoiterLaunches;
     private float _aiPauseUntil;
     private Tile _pendingMineStart;
     private Tile _pendingMineDirection;
@@ -189,9 +191,9 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
 
     private readonly Dictionary<IntPtr, DressedProjectile> _dressed = new();
 
-    // A deployed drone's actor appears a few frames after the skill resolves, so the scan for it
-    // runs for this long and then gives up.
-    private const float LoiterScanSeconds = 3f;
+    // A deployed drone's actor spawns after its throw animation and arc projectile land, so keep
+    // scanning long enough for max-range throws and multiple launches in one turn.
+    private const float LoiterScanSeconds = 15f;
 
     // The AI waits for a dive to land, and never longer than this, so a dive that fails to
     // resolve cannot stall the enemy turn.
@@ -231,9 +233,17 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         {
             if (_loiterEntityTemplate == IntPtr.Zero)
                 _loiterEntityTemplate = Templates.ById<EntityTemplate>(LoiterEntityId)?.Pointer ?? IntPtr.Zero;
-            var template = boxed.TryCast<Actor>()?.GetTemplate();
+            var actor = boxed.TryCast<Actor>();
+            var template = actor?.GetTemplate();
             if (template != null && template.Pointer == _loiterEntityTemplate)
+            {
                 info.Skip = true;
+                if (actor.IsAlive() && !IsTrackedLoiter(actor))
+                {
+                    _loiterScanUntil = MathF.Max(_loiterScanUntil, Time.unscaledTime + 2f);
+                    EnsureDriver();
+                }
+            }
         }
         catch (Exception ex) { ReportOnce("visibility", ex); }
     }
@@ -303,9 +313,11 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (s.Prop != null)
                 UnityEngine.Object.Destroy(s.Prop);
         _swarmStrikes.Clear();
+        ReleaseAllSwarmBusy();
         _lastLoiterOwner = null;
         _lastLoiterSkill = null;
         _loiterScanUntil = -1f;
+        _pendingLoiterLaunches = 0;
         _pendingMineStart = null;
         _pendingMineDirection = null;
         _dressed.Clear();
@@ -507,6 +519,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 DespawnLoiterActor(waiter.Actor);
             }
         }
+        ScanForNewLoiterDrones();
     }
 
     private void OnEntityDied(PatchInfo info)
@@ -529,6 +542,20 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         catch (Exception ex) { ReportOnce("loiter death", ex); }
     }
 
+    private bool IsTrackedLoiter(Actor actor)
+    {
+        if (actor == null)
+            return true;
+        var ptr = actor.Pointer;
+        for (var i = 0; i < _loiters.Count; i++)
+            if (_loiters[i].Actor != null && _loiters[i].Actor.Pointer == ptr)
+                return true;
+        for (var i = 0; i < _dives.Count; i++)
+            if (_dives[i].LoiterActor != null && _dives[i].LoiterActor.Pointer == ptr)
+                return true;
+        return false;
+    }
+
     private void ScanForNewLoiterDrones()
     {
         var tm = TacticalManager.Get();
@@ -544,7 +571,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                     continue;
                 if (actor.GetTemplate()?.GetID() != LoiterEntityId)
                     continue;
-                if (_loiters.Exists(w => w.Actor != null && w.Actor.Pointer == actor.Pointer))
+                if (IsTrackedLoiter(actor))
                     continue;
 
                 var tile = actor.GetTile();
@@ -559,7 +586,9 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 };
                 BuildAmbushRing(waiter, tile);
                 _loiters.Add(waiter);
-                _loiterScanUntil = -1f;
+                _pendingLoiterLaunches = Math.Max(0, _pendingLoiterLaunches - 1);
+                if (_pendingLoiterLaunches == 0)
+                    _loiterScanUntil = -1f;
                 Context.Log.Debug($"falconer payload: loitering drone deployed on ({tile.GetX()}, {tile.GetZ()})");
             }
         }
@@ -626,6 +655,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                     mat.SetColor("_UnlitColor", AmbushRed);
             }
 
+            var yLift = 0.14f + 0.006f * (_loiters.Count % 6);
             var edgeIdx = 0;
             foreach (var (tx, tz) in inside)
             {
@@ -636,13 +666,13 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
 
                 // Check each of the 4 cardinal edges and draw a red bar wherever the neighbour is outside.
                 if (!inside.Contains((tx + 1, tz)))
-                    AddGridEdge(root.transform, mat, map, new Vector3(tp.x + half, tp.y, tp.z), 0.08f, tileStep + 0.06f, edgeIdx++);
+                    AddGridEdge(root.transform, mat, map, new Vector3(tp.x + half, tp.y, tp.z), 0.08f, tileStep + 0.06f, yLift, edgeIdx++);
                 if (!inside.Contains((tx - 1, tz)))
-                    AddGridEdge(root.transform, mat, map, new Vector3(tp.x - half, tp.y, tp.z), 0.08f, tileStep + 0.06f, edgeIdx++);
+                    AddGridEdge(root.transform, mat, map, new Vector3(tp.x - half, tp.y, tp.z), 0.08f, tileStep + 0.06f, yLift, edgeIdx++);
                 if (!inside.Contains((tx, tz + 1)))
-                    AddGridEdge(root.transform, mat, map, new Vector3(tp.x, tp.y, tp.z + half), tileStep + 0.06f, 0.08f, edgeIdx++);
+                    AddGridEdge(root.transform, mat, map, new Vector3(tp.x, tp.y, tp.z + half), tileStep + 0.06f, 0.08f, yLift, edgeIdx++);
                 if (!inside.Contains((tx, tz - 1)))
-                    AddGridEdge(root.transform, mat, map, new Vector3(tp.x, tp.y, tp.z - half), tileStep + 0.06f, 0.08f, edgeIdx++);
+                    AddGridEdge(root.transform, mat, map, new Vector3(tp.x, tp.y, tp.z - half), tileStep + 0.06f, 0.08f, yLift, edgeIdx++);
             }
 
             waiter.RingRoot = root;
@@ -654,7 +684,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         }
     }
 
-    private static void AddGridEdge(Transform parent, Material mat, Map map, Vector3 worldPt, float scaleX, float scaleZ, int index)
+    private static void AddGridEdge(Transform parent, Material mat, Map map, Vector3 worldPt, float scaleX, float scaleZ, float yLift, int index)
     {
         var elev = map.GetElevation(worldPt, false);
         var seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -663,7 +693,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         if (col != null)
             UnityEngine.Object.Destroy(col);
         seg.transform.SetParent(parent, false);
-        seg.transform.position = new Vector3(worldPt.x, elev + 0.14f, worldPt.z);
+        seg.transform.position = new Vector3(worldPt.x, elev + yLift, worldPt.z);
         seg.transform.localScale = new Vector3(scaleX, 0.045f, scaleZ);
 
         var renderer = seg.GetComponent<Renderer>();
@@ -858,6 +888,8 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         catch (Exception ex) { ReportOnce("swarm deploy", ex); }
         try { TickSwarmStrikes(dt); }
         catch (Exception ex) { ReportOnce("swarm strike", ex); }
+        if (_busySwarmSkills.Count > 0 && _swarmDeploys.Count == 0 && _swarmStrikes.Count == 0)
+            ReleaseAllSwarmBusy();
     }
 
     private void AbortDives()
@@ -943,6 +975,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 info.Skip = true;
                 info.Result = true;
 
+                HoldSwarmBusy(actor, skill);
                 var apCost = skill.GetActionPointCost();
                 if (apCost > 0)
                     actor.SetActionPoints(Math.Max(0, actor.GetActionPoints() - apCost), false);
@@ -958,6 +991,8 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                     LaunchSwarmHarassment(actor, targetTile);
                 else
                     LaunchSwarmCoordinatedStrike(actor, skill, targetTile);
+                if (_swarmDeploys.Count == 0 && _swarmStrikes.Count == 0)
+                    ReleaseAllSwarmBusy();
             }
         }
         catch (Exception ex)
@@ -985,6 +1020,34 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         {
             Context.Log.Warn($"falconer payload: mine dispenser launch failed: {ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    private void HoldSwarmBusy(Actor owner, Skill skill)
+    {
+        if (skill == null)
+            return;
+        try
+        {
+            owner?.GetSkills()?.SetBusy(skill);
+            TacticalManager.Get()?.AddBusySkill(skill);
+            _busySwarmSkills.Add((owner, skill));
+        }
+        catch (Exception ex) { ReportOnce("swarm busy hold", ex); }
+    }
+
+    private void ReleaseAllSwarmBusy()
+    {
+        for (var i = 0; i < _busySwarmSkills.Count; i++)
+        {
+            var (owner, skill) = _busySwarmSkills[i];
+            if (skill == null)
+                continue;
+            try { owner?.GetSkills()?.ClearBusy(skill); }
+            catch { }
+            try { TacticalManager.Get()?.RemoveBusySkill(skill); }
+            catch { }
+        }
+        _busySwarmSkills.Clear();
     }
 
     private void LaunchMineDispenserRun(Actor owner, Skill skill, Tile startTile, Tile dirTile)
@@ -1449,6 +1512,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             {
                 _lastLoiterOwner = actor;
                 _lastLoiterSkill = skill;
+                _pendingLoiterLaunches++;
                 _loiterScanUntil = Time.unscaledTime + LoiterScanSeconds;
                 EnsureDriver();
             }

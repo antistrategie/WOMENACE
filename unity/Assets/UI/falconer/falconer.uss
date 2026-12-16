@@ -126,11 +126,11 @@
     justify-content: space-between;
 }
 
-/* FPV. The picture is the goggles' 4:3, 960 by 720, with black either side. */
+/* FPV. Full 16:9 fibre-optic picture (1280 by 720), with black bars only on wider screens. */
 .wm-fpv-feed {
     position: absolute;
     top: 0;
-    width: 960px;
+    width: 1280px;
     height: 720px;
     overflow: hidden;
 }
@@ -183,8 +183,8 @@
 .wm-osd-r1 { top: 45px; }
 .wm-osd-r2 { top: 90px; }
 .wm-osd-r11 { top: 495px; }
-.wm-osd-r13 { top: 585px; }
-.wm-osd-r14 { top: 630px; }
+.wm-osd-r13 { top: 566px; }
+.wm-osd-r14 { top: 612px; }
 
 .wm-osd-text {
     -unity-font-definition: url("../fonts/PixelifySans-SemiBold-SDF.asset");

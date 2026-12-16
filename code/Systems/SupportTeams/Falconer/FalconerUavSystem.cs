@@ -391,7 +391,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
                 var apCost = skill.GetActionPointCost();
                 if (apCost > 0 && (owner == null || owner.GetActionPoints() < apCost))
                     return;
-                if (!FalconerCameraFeedSystem.ToggleFor(uav))
+                if (!FalconerCameraFeedSystem.ToggleFor(uav, owner, skill))
                     return;
                 if (apCost > 0)
                 {

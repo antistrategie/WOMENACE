@@ -5,18 +5,18 @@ clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_falconer_observer" {
         set "m_DefaultTranslation" "Observer"
     }
     set "ShortDescription" {
-        set "m_DefaultTranslation" "Launches Falconer's tactical UAV with low-level recon and high-altitude GCS camera feed ($1 target mark per round)."
+        set "m_DefaultTranslation" "Launches Falconer's tactical UAV with low-level recon and high-altitude optical feed ($1 target mark per round)."
         clear "m_Placeholders"
         append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_falconer_observer" path="EventHandlers[4].MaxMarksPerTurn"
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Encrypted datalinks tie Corva's coax-rotor UAV directly to Gleda's ground control station.
+            Priding themselves on being Vepley's biggest fans, the "Troublesome Trio" of Maggie, Corva and Gleda make sure to capture every bit of their idol's radiance on stage, and from every angle.
 
 
-            <style="Highlight">• ACTIVATE: Deploy Falconer UAV (2 uses per mission). Move freely at low altitude like a standard recon drone.
-            • High Altitude Mode ($2 AP): Ascends straight up to high altitude and locks movement, enabling Gleda's live gimbal camera feed.
-            • Camera Feed ($3 AP): Opens full-screen EO/IR gimbal vision over the battlefield and lets the operator manually mark up to $1 enemy per round.</style>
+            <style="Highlight">• ACTIVATE: Deploy Falconer UAV (2 uses per mission) for standard low-altitude scouting.
+            • High-Altitude Climb ($2 AP): Ascends straight up and locks movement to enable the live optical feed.
+            • UAV Camera Feed ($3 AP): Opens full-screen EO/IR gimbal optics over the battlefield and lets the crew manually mark up to $1 enemy per round.</style>
             """
         clear "m_Placeholders"
         append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_falconer_observer" path="EventHandlers[4].MaxMarksPerTurn"
@@ -60,7 +60,7 @@ clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.falconer_depl
         set "m_DefaultTranslation" "Deploy UAV"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Launch Corva's coax-rotor UAV to a nearby tile. Can operate at low altitude for movement or climb to high altitude for the GCS camera feed."
+        set "m_DefaultTranslation" "Launch Falconer's E-Pilot-D coaxial UAV to a nearby tile. Scouts at low altitude or climbs high to open the live optical feed."
         clear "m_Placeholders"
     }
     set "ShortDescription" {
@@ -82,7 +82,7 @@ clone "SkillTemplate" from="active.recon_skybot_command_move" id="active.falcone
         set "m_DefaultTranslation" "Move UAV"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Reposition the active UAV while it is hovering at low altitude."
+        set "m_DefaultTranslation" "Reposition the active UAV while hovering at low altitude."
         clear "m_Placeholders"
     }
     set "ShortDescription" {
@@ -99,7 +99,7 @@ clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.falco
         set "m_DefaultTranslation" "High-Altitude Climb"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Toggle high-altitude hover (55 m). Locks UAV horizontal movement while aloft and unlocks the live GCS camera feed."
+        set "m_DefaultTranslation" "Toggle high-altitude hover (55 m). Locks horizontal movement while aloft and enables the live UAV Camera Feed."
         clear "m_Placeholders"
     }
     set "ShortDescription" {
@@ -119,10 +119,10 @@ clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.falco
 
 clone "SkillTemplate" from="active.rocket_organ_barrage.reload" id="active.falconer_uav_camera_feed" {
     set "Title" {
-        set "m_DefaultTranslation" "GCS Camera Feed"
+        set "m_DefaultTranslation" "UAV Camera Feed"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Open the live EO/IR gimbal camera feed from the high-altitude UAV to review battlefield vision and manually mark up to $1 enemy per round."
+        set "m_DefaultTranslation" "Open the live EO/IR gimbal feed from the high-altitude UAV to survey the map and manually mark up to $1 enemy per round."
         clear "m_Placeholders"
         append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_falconer_observer" path="EventHandlers[4].MaxMarksPerTurn"
     }
@@ -146,7 +146,7 @@ clone "EntityTemplate" from="player_recon_falcon_skybot" id="player_falconer_uav
         set "m_DefaultTranslation" "Falconer UAV"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Corva's tandem coax-rotor drone, linked directly to Gleda's laptop terminal."
+        set "m_DefaultTranslation" "A Connexion-pattern tandem coax-rotor drone tuned by Zoe and linked directly to Gleda's E-Pilot-D terminal."
     }
     set "Badge" asset="falconer/uav_badge"
     set "MovementType" "movement_type.falconer_uav"

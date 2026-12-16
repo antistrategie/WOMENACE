@@ -3,6 +3,7 @@ using Il2CppMenace.PlayerSettings;
 using Il2CppMenace.States;
 using Il2CppMenace.Tactical;
 using Il2CppMenace.Tactical.AI;
+using Il2CppMenace.Tactical.Skills;
 using Il2CppMenace.UI;
 using Il2CppMenace.UI.Tactical;
 using Jiangyu.Sdk;
@@ -30,15 +31,20 @@ internal sealed class FalconerTakeover
 {
     private const float RevealInterval = 0.5f;
 
+    private static readonly HashSet<IntPtr> HeldOwners = new();
+
     private readonly IModLog _log;
     private readonly string _name;
 
     private Actor _viewer;
+    private Actor _busyOwner;
+    private Skill _busySkill;
     private TacticalCamera _tacticalCamera;
     private bool _tacticalCamEnabled;
     private Vector3 _camPos;
     private Quaternion _camRot;
     private float _camFov;
+    private float _nearClip;
     private float _farClip;
     private bool _occlusion;
     private CursorLockMode _cursorLock;
@@ -62,12 +68,17 @@ internal sealed class FalconerTakeover
     public Camera Camera { get; private set; }
     public bool Held => Camera != null;
 
+    internal static bool AnyHeld => HeldOwners.Count > 0;
+    internal static bool IsTurnHeldFor(Actor actor) => actor != null && HeldOwners.Contains(actor.Pointer);
+
     // The far clip the view draws to, never nearer than the tactical camera's own.
     public float FarClip(float wanted) => MathF.Max(_farClip, wanted);
 
     // Takes the screen for a view seen by viewer. Hands everything back and returns false if any
-    // part fails, so the caller spends nothing on a view that never opened.
-    public bool Begin(Actor viewer, float farClip)
+    // part fails, so the caller spends nothing on a view that never opened. When busyOwner and
+    // busySkill are given, marks the skill busy in MENACE until End() so Auto End Turn never
+    // ends the squad's turn while the view or flight is still active.
+    public bool Begin(Actor viewer, float farClip, Actor busyOwner = null, Skill busySkill = null)
     {
         var cam = Camera.main;
         if (cam == null || Held)
@@ -76,11 +87,23 @@ internal sealed class FalconerTakeover
         {
             Camera = cam;
             _viewer = viewer;
+            if (busyOwner != null)
+            {
+                _busyOwner = busyOwner;
+                HeldOwners.Add(busyOwner.Pointer);
+            }
+            if (busySkill != null)
+            {
+                _busySkill = busySkill;
+                busyOwner?.GetSkills()?.SetBusy(busySkill);
+                TacticalManager.Get()?.AddBusySkill(busySkill);
+            }
             _tacticalCamera = cam.GetComponent(Il2CppType.Of<TacticalCamera>())?.TryCast<TacticalCamera>()
                 ?? UnityEngine.Object.FindObjectOfType(Il2CppType.Of<TacticalCamera>())?.TryCast<TacticalCamera>();
             _camPos = cam.transform.position;
             _camRot = cam.transform.rotation;
             _camFov = cam.fieldOfView;
+            _nearClip = cam.nearClipPlane;
             _farClip = cam.farClipPlane;
             _occlusion = cam.useOcclusionCulling;
             if (_tacticalCamera != null)
@@ -132,7 +155,7 @@ internal sealed class FalconerTakeover
 
     public void End()
     {
-        if (Camera == null && !_uiHidden && _revealed.Count == 0)
+        if (Camera == null && !_uiHidden && _revealed.Count == 0 && _busyOwner == null && _busySkill == null)
             return;
         RestoreHostiles();
         try
@@ -150,6 +173,7 @@ internal sealed class FalconerTakeover
             {
                 Camera.transform.SetPositionAndRotation(_camPos, _camRot);
                 Camera.fieldOfView = _camFov;
+                Camera.nearClipPlane = _nearClip;
                 Camera.farClipPlane = _farClip;
                 Camera.useOcclusionCulling = _occlusion;
             }
@@ -166,6 +190,19 @@ internal sealed class FalconerTakeover
         Camera = null;
         _tacticalCamera = null;
         _viewer = null;
+        var busyOwner = _busyOwner;
+        var busySkill = _busySkill;
+        _busyOwner = null;
+        _busySkill = null;
+        if (busyOwner != null)
+            HeldOwners.Remove(busyOwner.Pointer);
+        if (busySkill != null)
+        {
+            try { busyOwner?.GetSkills()?.ClearBusy(busySkill); }
+            catch (Exception ex) { _log.Warn($"{_name}: clearing busy skill failed: {ex.GetType().Name}: {ex.Message}"); }
+            try { TacticalManager.Get()?.RemoveBusySkill(busySkill); }
+            catch (Exception ex) { _log.Warn($"{_name}: removing busy skill failed: {ex.GetType().Name}: {ex.Message}"); }
+        }
     }
 
     // Enemies the view may target and draw: hostile to the viewer and not carried inside another

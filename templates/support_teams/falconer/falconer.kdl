@@ -97,9 +97,8 @@ clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="act
         set "m_DefaultTranslation" "Direct Strike"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Launch a precision FPV dive strike drone from deployed cover. Strikes up to $1 elements from top-attack angles, ignoring cover with high armour penetration."
+        set "m_DefaultTranslation" "Launch a shaped-charge strike drone from deployed cover to hit targets from top-attack angles, ignoring cover."
         clear "m_Placeholders"
-        append "m_Placeholders" bind="SkillTemplate" "active.falconer_direct_strike" path="EventHandlers[0].ElementsHit"
     }
     set "Icon" asset="weapon/falconer/SkillIcon"
     set "IconDisabled" asset="weapon/falconer/SkillIconDisabled"
@@ -150,15 +149,11 @@ clone "SkillTemplate" from="active.tripod.launch_frag_grenade_salvo_gmw" id="act
         set "m_DefaultTranslation" "Direct Strike: FPV"
     }
     set "Description" {
-        set "m_DefaultTranslation" """
-            Manually pilot an IR FPV strike drone in first person from Corva's launch position for up to 10 seconds. Damage and armour penetration depend on the impact point and strike angle.
-
-            <style="Highlight">• Top-down dives bypass front armour and apply Tankbuster (+25% Damage and +25% Armour Penetration) against vehicles.</style>
-            """
+        set "m_DefaultTranslation" "Pilot a fibre-optic IR strike drone in first person via E-Pilot-D. Steep top-down dives bypass front armour and trigger Tankbuster against vehicles."
         clear "m_Placeholders"
     }
     set "ShortDescription" {
-        set "m_DefaultTranslation" "Manually pilot an FPV strike drone."
+        set "m_DefaultTranslation" "Manually pilot an IR FPV strike drone."
         clear "m_Placeholders"
     }
     set "Icon" asset="weapon/falconer/SkillIcon"
@@ -222,7 +217,7 @@ clone "EntityTemplate" from="player_squad.carda" id="player_squad.falconer" {
         set "m_DefaultTranslation" "Doll Community"
     }
     set "Description" {
-        set "m_DefaultTranslation" "A trio of Vepley fangirls within the Doll Community. Their members are the leader Maggie, the spotter Corva and the operator Gleda. Their weapon of choice is standard drones. As a powerful battlefield support echelon, they have superior drone control skills compared to regular Dolls. Due to their experiences in the Doll Community, Team Falconer is obsessed with idol culture and they have lively and energetic personalities. This makes them more nimble on the battlefield and allows them to deploy armed support in a timely manner."
+        set "m_DefaultTranslation" "The Battlefield Drone Support Team \"Falconer\" is comprised of the team leader Maggie, the spotter Corva and the operator Gleda. Team Falconer comes from the Doll Community and their weapon of choice is standard drones. As a powerful battlefield support echelon, they have superior drone control skills compared to regular Dolls. Due to their experiences in the Doll Community, Team Falconer is obsessed with idol culture and they have lively and energetic personalities. This makes them more nimble on the battlefield and allows them to deploy armed support in a timely manner."
     }
 
     clear "Items"
@@ -251,7 +246,7 @@ clone "UnitLeaderTemplate" from="squad_leader.carda" id="squad_leader.falconer" 
         set "m_DefaultTranslation" "Armed Echelon"
     }
     set "UnitDescription" {
-        set "m_DefaultTranslation" "A trio of Vepley fangirls within the Doll Community. Their members are the leader Maggie, the spotter Corva and the operator Gleda. Their weapon of choice is standard drones. As a powerful battlefield support echelon, they have superior drone control skills compared to regular Dolls. Due to their experiences in the Doll Community, Team Falconer is obsessed with idol culture and they have lively and energetic personalities. This makes them more nimble on the battlefield and allows them to deploy armed support in a timely manner."
+        set "m_DefaultTranslation" "The Battlefield Drone Support Team \"Falconer\" is comprised of the team leader Maggie, the spotter Corva and the operator Gleda. Team Falconer comes from the Doll Community and their weapon of choice is standard drones. As a powerful battlefield support echelon, they have superior drone control skills compared to regular Dolls. Due to their experiences in the Doll Community, Team Falconer is obsessed with idol culture and they have lively and energetic personalities. This makes them more nimble on the battlefield and allows them to deploy armed support in a timely manner."
     }
 
     set "InitialAttributes" index=0 63
