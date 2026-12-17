@@ -42,9 +42,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private const float LaunchHeightAboveTile = 2.8f;
     private const float LaunchForwardOffset = 2.6f;
     private const float FuseSeconds = 10.0f;
-    private const float PostImpactHoldSeconds = 0.70f;
-    private const int StaticWidth = 192;
-    private const int StaticHeight = 108;
+    private const float PostImpactHoldSeconds = 1.2f;
     private const float MaxSpeed = 24.0f;
     private const float ThrottlePerNotch = 4f;
     private const float ThrottleAccel = 16.0f;
@@ -99,12 +97,9 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private const float CellEmptyVolts = 3.3f;
     private const float CellDrainPerSecond = 0.045f;
     private const float CellSagPerThrottle = 0.0022f;
-    private const float NoiseFrameSeconds = 0.04f;
     private const float FuseWarnSeconds = 3f;
     private const float FuseBeepStartSeconds = 5f;
     private const float ArmedSeconds = 1.4f;
-    // The goggles start recording a moment before launch, as a pilot starts the recorder first.
-    private const float RecordingLeadSeconds = 3f;
     private const float MarkHalfSizeMetres = 1.4f;
     private const float MinBarWidth = 150f;
 
@@ -166,9 +161,8 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private VisualElement _overlay;
     private VisualElement _canvas;
     private VisualElement _feed;
-    private VisualElement _osd;
     private VisualElement _goggles;
-    private VisualElement _noise;
+    private VisualElement _reticle;
     private VisualElement _marksLayer;
     private VisualElement _barLeft;
     private VisualElement _barRight;
@@ -187,7 +181,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private Label _homeLabel;
     private Label _timerLabel;
     private Label _warningLabel;
-    private Label _recLabel;
     private readonly VisualElement[] _horizon = new VisualElement[HorizonCells.Length];
     private readonly int[] _horizonTop = new int[HorizonCells.Length];
     private readonly List<FalconerHud.CornerBox> _marks = new();
@@ -197,11 +190,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private float _batteryShown = -1f;
     private float _wirePaidOut;
     private float _nextBeepAt;
-    private bool _noiseShown;
-    private Texture2D _staticTex;
-    private Color32[] _staticPixels;
-    private uint _staticSeed = 0x9E3779B9u;
-    private float _nextStaticFrame;
     private GameObject _beepHost;
     private AudioSource _beepSource;
     private AudioClip _beepClip;
@@ -250,12 +238,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         {
             UnityEngine.Object.Destroy(_whotLut);
             _whotLut = null;
-        }
-        if (_staticTex != null)
-        {
-            UnityEngine.Object.Destroy(_staticTex);
-            _staticTex = null;
-            _staticPixels = null;
         }
         if (_beepClip != null)
         {
@@ -393,7 +375,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             _overlay.RemoveFromHierarchy();
             _overlay = null;
         }
-        _noise = null;
         _marksLayer = null;
         _marks.Clear();
         _canvasWidth = 0f;
@@ -401,7 +382,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         _batteryShown = -1f;
         _wirePaidOut = 0f;
         _nextBeepAt = 0f;
-        _noiseShown = false;
         _hullRenderers.Clear();
         _markTemplate = null;
 
@@ -542,7 +522,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
 
         if (_detonated)
         {
-            UpdateSignalLossStatic();
             _impactHoldLeft -= dt;
             if (_impactHoldLeft <= 0f || VanillaBinds.WasReleased(KeyBindPlayerSetting.Back))
                 Close();
@@ -1008,24 +987,19 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         FalconerPayloadSystem.PlayWarheadExplosion(point);
     }
 
-    // The drone's picture and display go with it, and the goggles show snow under their own
-    // channel and recording counter.
+    // Cutting the fibre blacks out the picture behind NO SIGNAL. The flight display stays, frozen
+    // at its last reading, and the controls stay so the view can still be closed. The target
+    // boxes and the reticle go, the reticle because it sits where the message is drawn.
     private void ShowSignalLost()
     {
         if (_overlay == null)
             return;
-        if (_osd != null)
-            _osd.style.display = DisplayStyle.None;
         if (_marksLayer != null)
             _marksLayer.style.display = DisplayStyle.None;
-        if (_strip != null)
-            _strip.style.display = DisplayStyle.None;
+        if (_reticle != null)
+            _reticle.style.display = DisplayStyle.None;
         if (_goggles != null)
             _goggles.style.display = DisplayStyle.Flex;
-        if (_recLabel != null)
-            _recLabel.text = $"REC 00:{(int)(_elapsed + RecordingLeadSeconds):00}";
-        _nextStaticFrame = 0f;
-        UpdateSignalLossStatic();
     }
 
     private void DetonateAt(Vector3 point, Vector3 flightDir, Actor directTarget)
@@ -1094,59 +1068,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         }
 
         ShowSignalLost();
-    }
-
-    private void EnsureStaticTexture()
-    {
-        if (_staticTex != null)
-            return;
-        _staticTex = new Texture2D(StaticWidth, StaticHeight, TextureFormat.RGBA32, false);
-        _staticTex.name = "FalconerFpvStatic";
-        _staticTex.hideFlags = HideFlags.HideAndDontSave;
-        _staticTex.filterMode = FilterMode.Bilinear;
-        _staticTex.wrapMode = TextureWrapMode.Clamp;
-        _staticPixels = new Color32[StaticWidth * StaticHeight];
-    }
-
-    // Monochrome signal-loss static shown only after the fibre link is cut on impact or abort.
-    private void UpdateSignalLossStatic()
-    {
-        if (_noise == null || _staticTex == null || _staticPixels == null)
-            return;
-        if (!_noiseShown)
-        {
-            _noiseShown = true;
-            _noise.style.display = DisplayStyle.Flex;
-        }
-        if (Time.unscaledTime < _nextStaticFrame)
-            return;
-        _nextStaticFrame = Time.unscaledTime + NoiseFrameSeconds;
-
-        var s = _staticSeed;
-        // Two horizontal sync-tear bands that shift each frame.
-        s ^= s << 13; s ^= s >> 17; s ^= s << 5;
-        var bandA = (int)(s % (uint)StaticHeight);
-        s ^= s << 13; s ^= s >> 17; s ^= s << 5;
-        var bandB = (int)(s % (uint)StaticHeight);
-
-        var idx = 0;
-        for (var y = 0; y < StaticHeight; y++)
-        {
-            var inBand = Math.Abs(y - bandA) <= 2 || Math.Abs(y - bandB) <= 1;
-            var scanDim = (y & 1) == 0 ? 18 : 0;
-            for (var x = 0; x < StaticWidth; x++)
-            {
-                s ^= s << 13;
-                s ^= s >> 17;
-                s ^= s << 5;
-                var n = (int)(s & 0xFFu);
-                var v = (byte)(inBand ? Math.Min(255, (n >> 1) + 128) : Math.Max(0, n - scanDim));
-                _staticPixels[idx++] = new Color32(v, v, v, 255);
-            }
-        }
-        _staticSeed = s;
-        _staticTex.SetPixels32(_staticPixels);
-        _staticTex.Apply(false, false);
     }
 
     // Plays an escalating 2D countdown beep as the fuse approaches 0 s, giving audio feedback
@@ -1315,9 +1236,8 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         _overlay = root;
         _canvas = FalconerHud.Find(root, "wm-fpv-canvas");
         _feed = FalconerHud.Find(root, "wm-fpv-feed");
-        _osd = FalconerHud.Find(root, "wm-fpv-osd");
         _goggles = FalconerHud.Find(root, "wm-fpv-goggles");
-        _noise = FalconerHud.Find(root, "wm-fpv-noise");
+        _reticle = FalconerHud.Find(root, "wm-fpv-reticle");
         _marksLayer = FalconerHud.Find(root, "wm-fpv-marks");
         _barLeft = FalconerHud.Find(root, "wm-fpv-bar-left");
         _barRight = FalconerHud.Find(root, "wm-fpv-bar-right");
@@ -1334,7 +1254,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
         _homeLabel = FalconerHud.Find<Label>(root, "wm-fpv-home");
         _timerLabel = FalconerHud.Find<Label>(root, "wm-fpv-timer");
         _warningLabel = FalconerHud.Find<Label>(root, "wm-fpv-warning");
-        _recLabel = FalconerHud.Find<Label>(root, "wm-fpv-rec");
         for (var i = 0; i < _horizon.Length; i++)
         {
             _horizon[i] = FalconerHud.Find(root, $"wm-fpv-ahi-{i}");
@@ -1355,12 +1274,6 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             _canvas.style.visibility = Visibility.Hidden;
         if (_goggles != null)
             _goggles.style.display = DisplayStyle.None;
-        EnsureStaticTexture();
-        if (_noise != null)
-        {
-            _noise.style.backgroundImage = Background.FromTexture2D(_staticTex);
-            _noise.style.display = DisplayStyle.None;
-        }
 
         FalconerHud.OnDrag(FalconerHud.Find(root, "wm-fpv-catcher"), dragging => _viewportDragging = dragging);
         // Key names are read when the view opens, so a rebind or another layout shows its own keys.
