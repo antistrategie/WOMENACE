@@ -14,6 +14,8 @@ namespace WOMENACE.Code;
 //   and used-by labels agree with the Loadout.
 // - OwnedItems.GetUnusedInstance never hands out a loaded box: it gives a free copy instead, or
 //   null when every copy is loaded.
+// - BaseUnitLeader.GetDeployCosts adds each loaded box's DeployCosts to the team's total, so the
+//   mission's supply bill and its cap count the boxes as they count equipped gear.
 public sealed class AmmoStockSystem : JiangyuSystem
 {
     public override void OnInit()
@@ -24,6 +26,36 @@ public sealed class AmmoStockSystem : JiangyuSystem
         Context.Patches.Postfix("Il2CppMenace.Strategy.OwnedItems", "GetUsers", OnGetUsers);
         Context.Patches.Postfix("Il2CppMenace.Strategy.OwnedItems", "GetUnusedInstance", OnGetUnusedInstance);
         Context.Patches.Postfix("Il2CppMenace.Strategy.OwnedItems", "GetUnusedDefaultItemInstance", OnGetUnusedInstance);
+        Context.Patches.Postfix("Il2CppMenace.Strategy.BaseUnitLeader", "GetDeployCosts", OnLeaderDeployCosts);
+    }
+
+    // The result is a boxed value type. Setting it back through info.Result is what the patch
+    // dispatcher returns to the caller.
+    private void OnLeaderDeployCosts(PatchInfo info)
+    {
+        try
+        {
+            var leader = (info.Instance as Il2CppObjectBase)?.TryCast<BaseUnitLeader>();
+            var team = SupportTeams.Of(leader);
+            if (team?.HasAmmoLoadout != true || info.Result is not OperationResources costs)
+                return;
+            var slots = AmmoLoadout.LoadoutOrNull(Context, team);
+            var extra = 0;
+            for (var i = 0; slots != null && i < slots.Length; i++)
+            {
+                var template = AmmoLoadout.ResolveItem(slots[i])?.GetTemplate();
+                if (AmmoLoadout.BoxOf(template) != null)
+                    extra += template.GetDeployCosts(false).GetAmount();
+            }
+            if (extra <= 0)
+                return;
+            costs.SetAmount(costs.GetAmount() + extra);
+            info.Result = costs;
+        }
+        catch (Exception ex)
+        {
+            Context.Log.Warn($"loadout deploy cost fold failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     private void OnMarketOpened(PatchInfo info)

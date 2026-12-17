@@ -24,6 +24,10 @@ namespace WOMENACE.Code;
 //   For Switch Ammo it opens the panel (AmmoSwitchPanel) and selects nothing. While the panel is
 //   open its number keys pick its rows, and the bar's skills that share those keys are skipped.
 //   Choosing an ammo costs the switch skill's AP and redraws the bar.
+// - Range bonuses: a ChangeRangesOfSkillsConditional handler (Steady Gun's) puts every range
+//   back and then widens only the skills SkillContainer.QueryActives returns, which leaves out
+//   hidden ones (RVA 0x7D4A70). A switch changes which fire skill is hidden, so it runs the
+//   container's Update, as a skill use does, and the chosen ammo takes the bonus at once.
 //
 // The choice lasts for the mission. A mission loaded from a save starts back on the base fire.
 public sealed class AmmoSwapSystem : JiangyuSystem
@@ -364,6 +368,7 @@ public sealed class AmmoSwapSystem : JiangyuSystem
             }
             actor.SetActionPoints(actor.GetActionPoints() - cost, false);
             ammo.Selected = fire;
+            actor.GetSkills()?.Update();
             // A fire skill being aimed is the old ammo's, which is hidden now.
             var state = Il2CppMenace.States.TacticalState.Get();
             if (RoleOf(state?.GetSelectedSkill()?.GetTemplate()).Kind is Kind.Base or Kind.Fire)

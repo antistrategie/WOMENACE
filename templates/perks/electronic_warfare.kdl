@@ -1,7 +1,7 @@
 clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_electronic_warfare" {
     // Electronic Warfare, the Bridge's Hacker Attack carried by a Doll. The perk hands the leader an
     // on-map copy of the offmap skill: same disable, same machine-only target filter, but paid for in
-    // AP with a line of fire and a fixed reach instead of one free use per operation.
+    // AP with a line of fire and a fixed reach, with no limit on uses.
     set "Title" {
         set "m_DefaultTranslation" "Electronic Warfare"
     }
@@ -52,8 +52,9 @@ clone "SkillTemplate" from="offmap.hacker_attack" id="active.wmgfl_electronic_wa
     }
     set "Icon" asset="skills/electronic_warfare"
     set "IconDisabled" asset="skills/electronic_warfare_disabled"
-    set "ActionPointCost" 50
+    set "ActionPointCost" 40
     set "HideApCosts" #false
+    set "IsLimitedUses" #false
     set "ExecutingElement" enum="ExecutingElementType" "SpecialOnly"
     set "IsLineOfFireNeeded" #true
     set "IsOverridingRanges" #true
