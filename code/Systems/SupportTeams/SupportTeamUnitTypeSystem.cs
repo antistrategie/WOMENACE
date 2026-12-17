@@ -22,9 +22,10 @@ namespace WOMENACE.Code;
 public sealed class SupportTeamUnitTypeSystem : JiangyuSystem
 {
     private const string TypeName = "UnitTypeName";
-    private static readonly string[] TypeIcons = { "UnitTypeIcon", "UnitTypeIconBig" };
-    // How far out the search for the type row may go: the header, the squad size and the row are
-    // all inside the unit window.
+    // The small icon before the leader's name. The other is the squad type row's.
+    private const string SmallIcon = "UnitTypeIcon";
+    private static readonly string[] TypeIcons = { SmallIcon, "UnitTypeIconBig" };
+    // How far out the search for the type row may go outside a unit window.
     private const int WindowDepth = 6;
     private const string WrittenClass = "wmgfl-team-type";
 
@@ -60,9 +61,14 @@ public sealed class SupportTeamUnitTypeSystem : JiangyuSystem
         catch (Exception ex) { Context.Log.Warn($"support team: unit type row failed: {ex.Message}"); }
     }
 
-    // The nearest element holding the type row, out from one inside the unit window.
+    // The element the type is written through, out from one inside it: the unit window, which
+    // holds the header and the squad type row, or outside one (the tactical HUD, mission results)
+    // the nearest element holding the type row.
     private static VisualElement Around(VisualElement inside)
     {
+        for (var element = inside; element != null; element = element.parent)
+            if (element.TryCast<UnitWindow>() != null)
+                return element;
         var window = inside;
         for (var i = 0; window != null && i < WindowDepth && window.parent != null && UI.Find(window, UiSelector.Name(TypeName)) == null; i++)
             window = window.parent;
@@ -80,7 +86,8 @@ public sealed class SupportTeamUnitTypeSystem : JiangyuSystem
             return;
         }
         var written = UI.FindAll(root, UiSelector.Class(WrittenClass)).ToList();
-        if (written.Count == 0)
+        // Vanilla's InitUnitTypeUIElements sets the small icon without checking it is there.
+        if (written.Count == 0 || UI.Find(root, UiSelector.Name(SmallIcon)) == null)
             return;
         foreach (var element in written)
             element.RemoveFromClassList(WrittenClass);

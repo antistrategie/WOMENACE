@@ -1,3 +1,4 @@
+using Il2CppInterop.Runtime.Attributes;
 using Il2CppMenace.Tactical;
 using Il2CppMenace.Tactical.Skills;
 using Il2CppStem;
@@ -126,6 +127,7 @@ public sealed partial class TaryzSupportHandler : SkillEventHandler
     }
 
     // Infantry only: Taryz patches up people, not hulls, and never another drone.
+    [HideFromIl2Cpp]
     private void Heal(Actor owner, Tile taryzTile, List<Actor> actors)
     {
         // Ranked by the living elements alone: a squad whose only losses are its dead reads as
@@ -178,6 +180,7 @@ public sealed partial class TaryzSupportHandler : SkillEventHandler
 
     // Enemies the player's side can see within Taryz's range, unmarked ones first, then the
     // nearest. Designated Target does not stack, so marking a marked enemy refreshes it.
+    [HideFromIl2Cpp]
     private void MarkEnemies(Actor owner, Actor taryz, Tile taryzTile, List<Actor> actors)
     {
         if (Mark == null)
