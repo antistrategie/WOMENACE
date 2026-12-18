@@ -86,6 +86,7 @@ internal sealed class AmmoSwitchPanel
     public void Forget()
     {
         _root = null;
+        _heldKey = null;
         _picks.Clear();
     }
 
@@ -133,10 +134,18 @@ internal sealed class AmmoSwitchPanel
     };
 
     // A key that no skill hotkey is bound to never reaches TrySelectSkill, so the panel also
-    // looks for its keys every frame it stands.
+    // looks for its keys every frame it stands. A pick closes the panel, and the key that made it
+    // is watched on until the frame after it is let go. Vanilla calls TrySelectSkill only as a
+    // hotkey comes up, so nothing else would forget the key, and every later press of it, the
+    // attack's key 1 among them, would be taken as the panel's.
     private System.Collections.IEnumerator WatchKeys(VisualElement root)
     {
         while (_root == root && root.panel != null)
+        {
+            TakeKey();
+            yield return null;
+        }
+        while (_heldKey != null && _root == null)
         {
             TakeKey();
             yield return null;
