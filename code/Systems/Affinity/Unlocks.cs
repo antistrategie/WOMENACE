@@ -177,7 +177,7 @@ public static class Unlocks
         ["wmgfl_team_falconer"] = new[]
         {
             new Entry { Level = 3, Feature = Feature.Accessory, Items = new[] { "accessory.falconer_loitering_ambush" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_falconer/lv3", "Payload: Loitering Ambush Box") },
-            new Entry { Level = 5, Feature = Feature.Accessory, Items = new[] { "accessory.falconer_mine_dispenser" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_falconer/lv5", "Payload: Mine Dispenser Box") },
+            new Entry { Level = 5, Feature = Feature.Accessory, Items = new[] { "accessory.falconer_mine_dispenser" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_falconer/lv5", "Payload: Smoke Dispenser Box") },
             new Entry { Level = 7, Feature = Feature.Accessory, Items = new[] { "accessory.falconer_drone_swarm" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_team_falconer/lv7", "Payload: Drone Swarm Box") },
         },
         ["wmgfl_alva"] = new[]

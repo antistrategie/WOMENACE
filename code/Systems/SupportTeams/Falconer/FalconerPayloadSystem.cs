@@ -23,8 +23,10 @@ namespace WOMENACE.Code;
 //   5 rounds. Triggers on per-tile entry (InvokeOnMovement) or enemy turn end inside range
 //   (InvokeOnTurnEnd), displays "Loitering Active!" floating text, lifts off, dives into the
 //   target, and deals directional AP damage across 3 elements.
-// - Mine Dispenser (active.falconer_mine_dispenser): dispatches a coaxial drone across a player-
-//   chosen 5x3 corridor, dropping 5 anti-personnel mine canisters before climbing out.
+// - Smoke Dispenser (active.falconer_mine_dispenser, an ID kept so saved Loadouts still find the
+//   box): flies a coaxial drone down a player-chosen 5-tile line and drops a smoke canister on
+//   each tile below it, each one smoking the open tiles of the 3x3 round it with vanilla's smoke
+//   grenade cloud, so the run lays a 3-tile-wide strip before climbing out.
 // - Drone Swarm Box: Harassment hovers 3 drones near Falconer and flies them into open tiles in
 //   the target zone to spawn 3 autonomous PlayerAI mini-drones (SwarmDeploy trigger). Coordinated
 //   Strike hovers 3 drones near Falconer and executes 3 consecutive converging strikes in
@@ -37,7 +39,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     private const string LoiterSkillId = "active.falconer_loitering_ambush";
     private const string LoiterEntityId = "player_falconer_loiter_drone";
     private const string MineDispenserId = "active.falconer_mine_dispenser";
-    private const string ApMineEffectId = "tile_effect.ap_mine";
+    private const string SmokeEffectId = "tile_effect.smoke_grenade";
     private const string SwarmHarassId = "active.falconer_swarm_harassment";
     private const string SwarmStrikeId = "active.falconer_swarm_coordinated_strike";
     private const string SwarmDroneEntityId = "player_falconer_swarm_drone";
@@ -56,18 +58,18 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     private const float SwarmStrikeSuppression = 15f;
     private const float DirectDroneScale = 1.0f;
     private const float WaiterPropScale = 1.0f;
-    private const float MineDroneScale = 1.0f;
+    private const float DispenserDroneScale = 1.0f;
     private const float SwarmDroneScale = 1.0f;
     private const float SwarmDeployHoverDuration = 0.55f;
     private const float SwarmDeployFlightDuration = 0.85f;
     private const float SwarmStrikeHoverDuration = 0.90f;
     private const float SwarmStrikeBaseFlightDuration = 1.05f;
     private const float SwarmStrikeImpactStagger = 0.24f;
-    private const float MineCruiseHeight = 5.4f;
-    private const float MineTransitSpeed = 28.0f;
-    private const float MineDropSpeed = 18.0f;
-    private const float MineExitDuration = 0.65f;
-    private const float MineFallDuration = 0.14f;
+    private const float DispenserCruiseHeight = 5.4f;
+    private const float DispenserTransitSpeed = 28.0f;
+    private const float DispenserDropSpeed = 18.0f;
+    private const float DispenserExitDuration = 0.65f;
+    private const float CanisterFallDuration = 0.14f;
     private const float TakeOffDuration = 0.42f;
     private const float DiveDuration = 0.46f;
     private const float ApexHeight = 5.2f;
@@ -101,7 +103,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         public float Elapsed;
     }
 
-    private sealed class ActiveMineRun
+    private sealed class DispenserRun
     {
         public GameObject Prop;
         public Actor Owner;
@@ -120,7 +122,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         public bool Announced;
     }
 
-    private sealed class FallingMine
+    private sealed class FallingCanister
     {
         public GameObject Prop;
         public Material Material;
@@ -164,8 +166,8 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
 
     private readonly List<WaiterDrone> _loiters = new();
     private readonly List<ActiveDive> _dives = new();
-    private readonly List<ActiveMineRun> _mineRuns = new();
-    private readonly List<FallingMine> _fallingMines = new();
+    private readonly List<DispenserRun> _dispenserRuns = new();
+    private readonly List<FallingCanister> _fallingCanisters = new();
     private readonly List<ActiveSwarmDeploy> _swarmDeploys = new();
     private readonly List<ActiveSwarmStrike> _swarmStrikes = new();
     private readonly List<(Actor Owner, Skill Skill)> _busySwarmSkills = new();
@@ -176,8 +178,8 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     private float _loiterScanUntil = -1f;
     private int _pendingLoiterLaunches;
     private float _aiPauseUntil;
-    private Tile _pendingMineStart;
-    private Tile _pendingMineDirection;
+    private Tile _pendingDispenserStart;
+    private Tile _pendingDispenserDirection;
     private readonly HashSet<string> _reported = new();
 
     // Projectiles are pooled, so one dressed as a drone can come back for another skill. What was
@@ -293,18 +295,18 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (d.Prop != null)
                 UnityEngine.Object.Destroy(d.Prop);
         _dives.Clear();
-        foreach (var m in _mineRuns)
+        foreach (var m in _dispenserRuns)
             if (m.Prop != null)
                 UnityEngine.Object.Destroy(m.Prop);
-        _mineRuns.Clear();
-        foreach (var f in _fallingMines)
+        _dispenserRuns.Clear();
+        foreach (var f in _fallingCanisters)
         {
             if (f.Prop != null)
                 UnityEngine.Object.Destroy(f.Prop);
             if (f.Material != null)
                 UnityEngine.Object.Destroy(f.Material);
         }
-        _fallingMines.Clear();
+        _fallingCanisters.Clear();
         foreach (var s in _swarmDeploys)
             if (s.Prop != null)
                 UnityEngine.Object.Destroy(s.Prop);
@@ -318,8 +320,8 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         _lastLoiterSkill = null;
         _loiterScanUntil = -1f;
         _pendingLoiterLaunches = 0;
-        _pendingMineStart = null;
-        _pendingMineDirection = null;
+        _pendingDispenserStart = null;
+        _pendingDispenserDirection = null;
         _dressed.Clear();
     }
 
@@ -423,7 +425,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     }
 
     // Direct Strike and Loitering Ambush fly a coaxial Falconer UAV in place of the grenade shell,
-    // its trails and its smoke. Mine Dispenser's shell is hidden too, since its run flies its own
+    // its trails and its smoke. Smoke Dispenser's shell is hidden too, since its run flies its own
     // drone.
     private void OnProjectileTarget(PatchInfo info)
     {
@@ -880,10 +882,10 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         }
         try { TickDives(dt); }
         catch (Exception ex) { ReportOnce("dive", ex); AbortDives(); }
-        try { TickMineRuns(dt); }
-        catch (Exception ex) { ReportOnce("mine run", ex); }
-        try { TickFallingMines(dt); }
-        catch (Exception ex) { ReportOnce("falling mine", ex); }
+        try { TickDispenserRuns(dt); }
+        catch (Exception ex) { ReportOnce("smoke run", ex); }
+        try { TickFallingCanisters(dt); }
+        catch (Exception ex) { ReportOnce("falling canister", ex); }
         try { TickSwarmDeploys(dt); }
         catch (Exception ex) { ReportOnce("swarm deploy", ex); }
         try { TickSwarmStrikes(dt); }
@@ -903,8 +905,10 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         _dives.Clear();
     }
 
-    private const int MineDropCount = 5;
-    private const int MineCorridorLength = 5;
+    private const int SmokeLineLength = 5;
+
+    // Each canister smokes the square of this radius round the tile it lands on (1 is 3x3).
+    private const int SmokeSquareRadius = 1;
 
     // Ensures player_falconer_swarm_drone elements carry a child "muzzle" transform before
     // Skill.GetMuzzle queries it, avoiding missing-muzzle error spam on the coaxial UAV prefab.
@@ -946,7 +950,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         return null;
     }
 
-    // Mine Dispenser's two picked tiles are read before Skill.Use clears SelectedTiles, and its run
+    // Smoke Dispenser's two picked tiles are read before Skill.Use clears SelectedTiles, and its run
     // starts in the postfix once Use has accepted the skill. The swarm skills replace Use outright
     // with their own formation flights.
     private void OnSkillUsePre(PatchInfo info)
@@ -958,8 +962,8 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (id == MineDispenserId)
             {
                 var selected = skill.SelectedTiles;
-                _pendingMineStart = selected != null && selected.Count > 0 ? selected[0] : Arg<Tile>(info, 0);
-                _pendingMineDirection = selected != null && selected.Count >= 2 ? selected[1] : null;
+                _pendingDispenserStart = selected != null && selected.Count > 0 ? selected[0] : Arg<Tile>(info, 0);
+                _pendingDispenserDirection = selected != null && selected.Count >= 2 ? selected[1] : null;
                 return;
             }
 
@@ -1003,10 +1007,10 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
 
     private void OnSkillUsePost(PatchInfo info)
     {
-        var start = _pendingMineStart;
-        var direction = _pendingMineDirection;
-        _pendingMineStart = null;
-        _pendingMineDirection = null;
+        var start = _pendingDispenserStart;
+        var direction = _pendingDispenserDirection;
+        _pendingDispenserStart = null;
+        _pendingDispenserDirection = null;
         if (start == null || info.Result is not true)
             return;
         try
@@ -1014,11 +1018,11 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
             if (skill?.GetTemplate()?.GetID() != MineDispenserId)
                 return;
-            LaunchMineDispenserRun(skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor(), skill, start, direction);
+            LaunchDispenserRun(skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor(), skill, start, direction);
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"falconer payload: mine dispenser launch failed: {ex.GetType().Name}: {ex.Message}");
+            Context.Log.Warn($"falconer payload: smoke dispenser launch failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -1050,7 +1054,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         _busySwarmSkills.Clear();
     }
 
-    private void LaunchMineDispenserRun(Actor owner, Skill skill, Tile startTile, Tile dirTile)
+    private void LaunchDispenserRun(Actor owner, Skill skill, Tile startTile, Tile dirTile)
     {
         var map = TacticalManager.Get()?.GetMap();
         if (startTile == null || map == null)
@@ -1072,49 +1076,29 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         }
         var ux = dx / len;
         var uz = dz / len;
-        // Perpendicular unit vector in grid space for the 3-wide corridor (-1, 0, +1).
-        var px = -uz;
-        var pz = ux;
 
-        var mineTemplate = Templates.ById<TileEffectTemplate>(ApMineEffectId);
+        // The tiles the drone passes straight over, in flight order. A canister lands on each one
+        // and smokes the 3x3 around it, so a blocked tile on the line still screens its open
+        // neighbours.
         var spine = new List<Tile>();
-        var candidates = new List<Tile>();
-        var seen = new HashSet<IntPtr>();
-
-        for (var step = 0; step < MineCorridorLength; step++)
+        for (var step = 0; step < SmokeLineLength; step++)
         {
-            var cx = sx + (int)MathF.Round(ux * step);
-            var cz = sz + (int)MathF.Round(uz * step);
-            var centerTile = map.GetTile(cx, cz);
-            if (centerTile != null && !spine.Exists(t => t.Pointer == centerTile.Pointer))
-                spine.Add(centerTile);
-
-            for (var lat = -1; lat <= 1; lat++)
-            {
-                var tx = cx + (int)MathF.Round(px * lat);
-                var tz = cz + (int)MathF.Round(pz * lat);
-                var tile = map.GetTile(tx, tz);
-                if (tile == null || !seen.Add(tile.Pointer))
-                    continue;
-                if (!tile.IsBlocked() && !HasMine(tile, mineTemplate))
-                    candidates.Add(tile);
-            }
+            var tile = map.GetTile(sx + (int)MathF.Round(ux * step), sz + (int)MathF.Round(uz * step));
+            if (tile != null && !spine.Exists(t => t.Pointer == tile.Pointer))
+                spine.Add(tile);
         }
+        var dropTiles = spine;
 
         var originPos = startTile.GetPos();
         var firstGround = spine.Count > 0 ? spine[0].GetPos() : originPos;
-        var lastGround = spine.Count > 0 ? spine[^1].GetPos() : originPos + new Vector3(ux, 0f, uz) * ((MineCorridorLength - 1) * 2f);
+        var lastGround = spine.Count > 0 ? spine[^1].GetPos() : originPos + new Vector3(ux, 0f, uz) * ((SmokeLineLength - 1) * 2f);
         var passDir = lastGround - firstGround;
         passDir.y = 0f;
         var fwd = passDir.sqrMagnitude > 0.01f ? passDir.normalized : new Vector3(ux, 0f, uz).normalized;
 
-        var dropTiles = PickMineDrops(candidates, firstGround, fwd);
-        if (dropTiles.Count == 0 && !startTile.IsBlocked() && !HasMine(startTile, mineTemplate))
-            dropTiles.Add(startTile);
-
         var startPos = ownerTile.GetPos() + Vector3.up * 2.4f;
-        var lineStart = firstGround + Vector3.up * MineCruiseHeight;
-        var lineEnd = lastGround + Vector3.up * MineCruiseHeight;
+        var lineStart = firstGround + Vector3.up * DispenserCruiseHeight;
+        var lineEnd = lastGround + Vector3.up * DispenserCruiseHeight;
         var entryPos = lineStart - fwd * 1.6f;
 
         GameObject prop = null;
@@ -1122,12 +1106,12 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         if (model != null)
         {
             prop = UnityEngine.Object.Instantiate(model, startPos, Quaternion.LookRotation(fwd, Vector3.up));
-            prop.name = "WOMENACE.FalconerMineDispenserDrone";
-            prop.transform.localScale = Vector3.one * MineDroneScale;
+            prop.name = "WOMENACE.FalconerSmokeDispenserDrone";
+            prop.transform.localScale = Vector3.one * DispenserDroneScale;
         }
 
         var transitDist = Vector3.Distance(startPos, entryPos);
-        _mineRuns.Add(new ActiveMineRun
+        _dispenserRuns.Add(new DispenserRun
         {
             Prop = prop,
             Owner = owner,
@@ -1141,47 +1125,19 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             ForwardDir = fwd,
             Phase = 0,
             PhaseElapsed = 0f,
-            PhaseDuration = MathF.Max(0.22f, transitDist / MineTransitSpeed),
+            PhaseDuration = MathF.Max(0.22f, transitDist / DispenserTransitSpeed),
         });
         EnsureDriver();
-        Context.Log.Debug($"falconer payload: mine dispenser launched along straight 5x3 corridor ({dropTiles.Count} mines) from ({sx}, {sz}) toward ({(dirTile != null ? dirTile.GetX() : FallbackCoord(sx, ux))}, {(dirTile != null ? dirTile.GetZ() : FallbackCoord(sz, uz))})");
+        Context.Log.Debug($"falconer payload: smoke dispenser launched along a {spine.Count}-tile line ({dropTiles.Count} canisters) from ({sx}, {sz}) toward ({(dirTile != null ? dirTile.GetX() : FallbackCoord(sx, ux))}, {(dirTile != null ? dirTile.GetZ() : FallbackCoord(sz, uz))})");
     }
 
-    private static int FallbackCoord(int origin, float unit) => origin + (int)MathF.Round(unit * (MineCorridorLength - 1));
+    private static int FallbackCoord(int origin, float unit) => origin + (int)MathF.Round(unit * (SmokeLineLength - 1));
 
-    private static List<Tile> PickMineDrops(List<Tile> candidates, Vector3 origin, Vector3 fwd)
+    private void TickDispenserRuns(float dt)
     {
-        if (candidates.Count <= MineDropCount)
+        for (var i = _dispenserRuns.Count - 1; i >= 0; i--)
         {
-            candidates.Sort((a, b) => Vector3.Dot(a.GetPos() - origin, fwd).CompareTo(Vector3.Dot(b.GetPos() - origin, fwd)));
-            return candidates;
-        }
-        for (var i = candidates.Count - 1; i > 0; i--)
-        {
-            var j = UnityEngine.Random.Range(0, i + 1);
-            (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
-        }
-        var picked = candidates.GetRange(0, MineDropCount);
-        picked.Sort((a, b) => Vector3.Dot(a.GetPos() - origin, fwd).CompareTo(Vector3.Dot(b.GetPos() - origin, fwd)));
-        return picked;
-    }
-
-    private static bool HasMine(Tile tile, TileEffectTemplate mineTemplate)
-    {
-        if (tile == null || mineTemplate == null)
-            return false;
-        var existing = tile.GetEffects();
-        for (var i = 0; existing != null && i < existing.Count; i++)
-            if (existing[i]?.GetTemplate()?.Pointer == mineTemplate.Pointer)
-                return true;
-        return false;
-    }
-
-    private void TickMineRuns(float dt)
-    {
-        for (var i = _mineRuns.Count - 1; i >= 0; i--)
-        {
-            var run = _mineRuns[i];
+            var run = _dispenserRuns[i];
             run.PhaseElapsed += dt;
             var forward = N(run.ForwardDir);
             var entry = N(run.EntryPos);
@@ -1200,7 +1156,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 {
                     run.Phase = 1;
                     run.PhaseElapsed = 0f;
-                    run.PhaseDuration = MathF.Max(0.28f, NVector3.Distance(entry, passEnd) / MineDropSpeed);
+                    run.PhaseDuration = MathF.Max(0.28f, NVector3.Distance(entry, passEnd) / DispenserDropSpeed);
                 }
             }
             else if (run.Phase == 1)
@@ -1216,12 +1172,12 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                     if (t < triggerT)
                         break;
                     var dropTile = run.DropTiles[run.NextDropIndex++];
-                    SpawnFallingMine(U(pos - NVector3.UnitY * 0.35f), dropTile);
+                    SpawnFallingCanister(U(pos - NVector3.UnitY * 0.35f), dropTile);
                     if (!run.Announced)
                     {
                         run.Announced = true;
                         try { run.Skill?.TriggerDisplayText(run.Owner); }
-                        catch (Exception ex) { Report("mine run text", ex); }
+                        catch (Exception ex) { Report("smoke run text", ex); }
                     }
                 }
 
@@ -1229,7 +1185,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 {
                     run.Phase = 2;
                     run.PhaseElapsed = 0f;
-                    run.PhaseDuration = MineExitDuration;
+                    run.PhaseDuration = DispenserExitDuration;
                     run.ExitStartPos = U(passEnd);
                 }
             }
@@ -1243,7 +1199,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 {
                     if (run.Prop != null)
                         UnityEngine.Object.Destroy(run.Prop);
-                    _mineRuns.RemoveAt(i);
+                    _dispenserRuns.RemoveAt(i);
                 }
             }
         }
@@ -1291,7 +1247,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             0f, 0f, 0f, 1f));
     }
 
-    private void SpawnFallingMine(Vector3 startPos, Tile tile)
+    private void SpawnFallingCanister(Vector3 startPos, Tile tile)
     {
         if (tile == null)
             return;
@@ -1300,7 +1256,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         try
         {
             prop = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            prop.name = "WOMENACE.FalconerMineCanister";
+            prop.name = "WOMENACE.FalconerSmokeCanister";
             var col = prop.GetComponent<Collider>();
             if (col != null)
                 UnityEngine.Object.Destroy(col);
@@ -1311,18 +1267,18 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (shader != null)
             {
                 mat = new Material(shader);
-                var olive = new Color(0.24f, 0.30f, 0.22f, 1f);
-                mat.color = olive;
+                var grey = new Color(0.42f, 0.44f, 0.42f, 1f);
+                mat.color = grey;
                 if (mat.HasProperty("_UnlitColor"))
-                    mat.SetColor("_UnlitColor", olive);
+                    mat.SetColor("_UnlitColor", grey);
             }
             var r = prop.GetComponent<Renderer>();
             if (r != null && mat != null)
                 r.sharedMaterial = mat;
         }
-        catch (Exception ex) { Report("spawn falling mine", ex); }
+        catch (Exception ex) { Report("spawn falling canister", ex); }
 
-        _fallingMines.Add(new FallingMine
+        _fallingCanisters.Add(new FallingCanister
         {
             Prop = prop,
             Material = mat,
@@ -1333,49 +1289,60 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         });
     }
 
-    private void TickFallingMines(float dt)
+    private void TickFallingCanisters(float dt)
     {
-        for (var i = _fallingMines.Count - 1; i >= 0; i--)
+        for (var i = _fallingCanisters.Count - 1; i >= 0; i--)
         {
-            var m = _fallingMines[i];
+            var m = _fallingCanisters[i];
             m.Elapsed += dt;
-            var t = Math.Clamp(m.Elapsed / MineFallDuration, 0f, 1f);
+            var t = Math.Clamp(m.Elapsed / CanisterFallDuration, 0f, 1f);
             if (m.Prop != null)
                 m.Prop.transform.position = U(NVector3.Lerp(N(m.StartPos), N(m.EndPos), t * t));
 
             if (t >= 1f)
             {
-                PlaceApMineOnTile(m.TargetTile);
+                PlaceSmokeAround(m.TargetTile);
                 if (m.Prop != null)
                     UnityEngine.Object.Destroy(m.Prop);
                 if (m.Material != null)
                     UnityEngine.Object.Destroy(m.Material);
-                _fallingMines.RemoveAt(i);
+                _fallingCanisters.RemoveAt(i);
             }
         }
     }
 
-    private void PlaceApMineOnTile(Tile tile)
+    // Tile.AddEffect is what vanilla's SpawnTileEffect handler calls (SpawnTileEffectHandler.Apply,
+    // RVA 0x7F0400), and it assigns the effect to the tile, so the cloud gets its column prefab,
+    // blocks line of sight and lasts the template's RemoveAfterRounds as a thrown grenade's does.
+    // A tile already in this smoke keeps its cloud, which is how the squares of neighbouring
+    // canisters overlap without stacking.
+    private void PlaceSmokeAround(Tile centre)
     {
-        if (tile == null)
+        if (centre == null)
             return;
         try
         {
-            if (tile.IsBlocked())
+            var smokeTemplate = Templates.ById<TileEffectTemplate>(SmokeEffectId);
+            var map = TacticalManager.Get()?.GetMap();
+            if (smokeTemplate == null || map == null)
                 return;
-            var mineTemplate = Templates.ById<TileEffectTemplate>(ApMineEffectId);
-            if (mineTemplate == null)
-                return;
-            var existing = tile.GetEffects();
-            for (var i = 0; existing != null && i < existing.Count; i++)
-                if (existing[i]?.GetTemplate()?.Pointer == mineTemplate.Pointer)
-                    return;
-            if (mineTemplate.Create(0f) is { } effect)
-                tile.AddEffect(effect);
+            int cx = centre.GetX();
+            int cz = centre.GetZ();
+            for (var ox = -SmokeSquareRadius; ox <= SmokeSquareRadius; ox++)
+            {
+                for (var oz = -SmokeSquareRadius; oz <= SmokeSquareRadius; oz++)
+                {
+                    var tile = ox == 0 && oz == 0 ? centre : map.GetTile(cx + ox, cz + oz);
+                    if (tile == null || tile.IsBlocked() || tile.GetEffect(smokeTemplate) != null)
+                        continue;
+                    if (smokeTemplate.Create(0f) is { } effect)
+                        tile.AddEffect(effect);
+                }
+            }
         }
         catch (Exception ex)
         {
-            Context.Log.Warn($"falconer payload: placing AP mine failed: {ex.GetType().Name}: {ex.Message}");
+            Context.Log.Warn($"falconer payload: placing smoke failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

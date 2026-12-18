@@ -66,32 +66,27 @@ clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falc
 
 clone "AccessoryTemplate" from="accessory.ammo_hollow_points" id="accessory.falconer_mine_dispenser" {
     set "Title" {
-        set "m_DefaultTranslation" "Mine Dispenser Drone Box"
+        set "m_DefaultTranslation" "Smoke Dispenser Drone Box"
     }
     set "ShortName" {
-        set "m_DefaultTranslation" "Mine Dispenser"
+        set "m_DefaultTranslation" "Smoke Dispenser"
     }
     set "Description" {
         set "m_DefaultTranslation" """
-            Coaxial dispenser drones rigged with Zoe's Port Mica release racks, scattering 5 anti-personnel mines across a 5×3 approach corridor ($1 Damage, $2 Armour Penetration, $3 Armour Damage, $4%+$5 elements, $6 Suppression).
+            Coaxial dispenser drones rigged with Zoe's Port Mica release racks, dropping a smoke canister on each tile of a 5-tile line that screens the 3x3 round it. The smoke blocks line of sight for $1 rounds.
 
-            <style="Highlight">+3 Mine Dispenser uses
+            <style="Highlight">+3 Smoke Dispenser uses
 
             • Goes in Team Falconer's Loadout</style>
             """
         clear "m_Placeholders"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].Damage"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ArmorPenetration"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].DamageToArmorDurability"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ElementsHitPercentage" format="percent"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].ElementsHit"
-        append "m_Placeholders" bind="SkillTemplate" "offmap.airdropped_mine_explosion_ap" path="EventHandlers[0].Suppression"
+        append "m_Placeholders" bind="ApplyStatusEffectTileEffect" "tile_effect.smoke_grenade" path="RemoveAfterRounds"
     }
     set "SlotType" enum="ItemSlot" "InfantrySpecial"
     set "ExclusiveCategory" enum="ExclusiveItemCategory" "None"
-    set "Icon" asset="falconer/items/mine_dispenser"
-    set "IconEquipment" asset="falconer/items/mine_dispenser"
-    set "IconEquipmentDisabled" asset="falconer/items/mine_dispenser_disabled"
+    set "Icon" asset="falconer/items/smoke_dispenser"
+    set "IconEquipment" asset="falconer/items/smoke_dispenser"
+    set "IconEquipmentDisabled" asset="falconer/items/smoke_dispenser_disabled"
     set "DeployCosts" {
         set "m_Supplies" 15
     }
@@ -209,18 +204,19 @@ clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.falconer_loit
 
 clone "SkillTemplate" from="offmap.smoke_curtain" id="active.falconer_mine_dispenser" {
     set "Title" {
-        set "m_DefaultTranslation" "Mine Dispenser"
+        set "m_DefaultTranslation" "Smoke Dispenser"
     }
     set "Description" {
-        set "m_DefaultTranslation" "Pick a start and direction tile to fly a dispenser drone across a corridor, scattering anti-personnel mines along the approach."
+        set "m_DefaultTranslation" "Pick a start and direction tile to fly a dispenser drone down a 5-tile line. It drops a smoke canister on each tile it passes over, each one screening the 3x3 round it, and the smoke blocks line of sight for $1 rounds."
         clear "m_Placeholders"
+        append "m_Placeholders" bind="ApplyStatusEffectTileEffect" "tile_effect.smoke_grenade" path="RemoveAfterRounds"
     }
     set "ShortDescription" {
-        set "m_DefaultTranslation" "Seed 5 anti-personnel mines across a 5×3 corridor."
+        set "m_DefaultTranslation" "Lay a 3-wide, 5-long smoke screen that blocks line of sight."
         clear "m_Placeholders"
     }
-    set "Icon" asset="falconer/skills/mine_dispenser"
-    set "IconDisabled" asset="falconer/skills/mine_dispenser_disabled"
+    set "Icon" asset="falconer/skills/smoke_dispenser"
+    set "IconDisabled" asset="falconer/skills/smoke_dispenser_disabled"
     set "Type" enum="SkillType" "Active"
     clear "Tags"
     append "Tags" "minimum_range"
@@ -229,6 +225,7 @@ clone "SkillTemplate" from="offmap.smoke_curtain" id="active.falconer_mine_dispe
     append "Tags" "ignores_cover"
     append "Tags" "deploy"
     append "Tags" "area_of_effect"
+    append "Tags" "smoke"
     set "Order" enum="SkillOrder" "OffensiveSpecial2"
     set "IsRemovedAfterCombat" #false
     set "ActionPointCost" 40
@@ -272,8 +269,8 @@ clone "SkillTemplate" from="offmap.smoke_curtain" id="active.falconer_mine_dispe
     clear "EventHandlers"
     append "EventHandlers" type="DisplayText" {
         set "Event" enum="DisplayEvent" "Triggered"
-        set "LocaKey" "wmgfl_falconer_mines_deployed"
-        set "DefaultText" "Mines Deployed!"
+        set "LocaKey" "wmgfl_falconer_smoke_deployed"
+        set "DefaultText" "Smoke Deployed!"
     }
 }
 
