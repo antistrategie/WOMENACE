@@ -38,7 +38,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     private const string RocketSkillId = "active.launch_rocket";
     private const string LoiterSkillId = "active.falconer_loitering_ambush";
     private const string LoiterEntityId = "player_falconer_loiter_drone";
-    private const string MineDispenserId = "active.falconer_mine_dispenser";
+    private const string SmokeDispenserId = "active.falconer_mine_dispenser";
     private const string SmokeEffectId = "tile_effect.smoke_grenade";
     private const string SwarmHarassId = "active.falconer_swarm_harassment";
     private const string SwarmStrikeId = "active.falconer_swarm_coordinated_strike";
@@ -182,6 +182,53 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     private Tile _pendingDispenserDirection;
     private readonly HashSet<string> _reported = new();
 
+    // Skill.Use, Skill.OnUse, Skill.GetMuzzle and every projectile's SetTarget run for every unit
+    // in the mission, so the payloads are told apart by template pointer and no ID string is
+    // marshalled. OnTemplatesApplied drops the pointers, since a template rebuild moves them.
+    private enum Payload { None, DirectStrike, Loiter, SmokeDispenser, SwarmHarass, SwarmStrike }
+
+    private IntPtr _directStrikeSkill;
+    private IntPtr _loiterSkill;
+    private IntPtr _smokeDispenserSkill;
+    private IntPtr _swarmHarassSkill;
+    private IntPtr _swarmStrikeSkill;
+    private IntPtr _swarmDroneEntity;
+    private bool _pointersResolved;
+
+    private void ResolvePointers()
+    {
+        if (_pointersResolved)
+            return;
+        _directStrikeSkill = SkillPointer(DirectStrikeId);
+        _loiterSkill = SkillPointer(LoiterSkillId);
+        _smokeDispenserSkill = SkillPointer(SmokeDispenserId);
+        _swarmHarassSkill = SkillPointer(SwarmHarassId);
+        _swarmStrikeSkill = SkillPointer(SwarmStrikeId);
+        _swarmDroneEntity = Templates.ById<EntityTemplate>(SwarmDroneEntityId)?.Pointer ?? IntPtr.Zero;
+        if (_loiterEntityTemplate == IntPtr.Zero)
+            _loiterEntityTemplate = Templates.ById<EntityTemplate>(LoiterEntityId)?.Pointer ?? IntPtr.Zero;
+        // A template that is missing stays missing until OnTemplatesApplied clears this, so it is
+        // looked up once and not again for every unit's shot. Templates.ById on a missing ID logs
+        // an error and walks every skill template.
+        _pointersResolved = true;
+    }
+
+    private static IntPtr SkillPointer(string id) => Templates.ById<SkillTemplate>(id)?.Pointer ?? IntPtr.Zero;
+
+    private Payload PayloadOf(Il2CppObjectBase template)
+    {
+        if (template == null)
+            return Payload.None;
+        ResolvePointers();
+        var ptr = template.Pointer;
+        return ptr == _directStrikeSkill ? Payload.DirectStrike
+            : ptr == _loiterSkill ? Payload.Loiter
+            : ptr == _smokeDispenserSkill ? Payload.SmokeDispenser
+            : ptr == _swarmHarassSkill ? Payload.SwarmHarass
+            : ptr == _swarmStrikeSkill ? Payload.SwarmStrike
+            : Payload.None;
+    }
+
     // Projectiles are pooled, so one dressed as a drone can come back for another skill. What was
     // hidden or added is recorded here and undone when the projectile is next fired.
     private sealed class DressedProjectile
@@ -254,6 +301,9 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     {
         _loiterPrefabAppliedFor = IntPtr.Zero;
         _loiterEntityTemplate = IntPtr.Zero;
+        _directStrikeSkill = _loiterSkill = _smokeDispenserSkill = IntPtr.Zero;
+        _swarmHarassSkill = _swarmStrikeSkill = _swarmDroneEntity = IntPtr.Zero;
+        _pointersResolved = false;
     }
 
     private void ReportOnce(string what, Exception ex)
@@ -436,8 +486,8 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 return;
             if (_dressed.Remove(projectile.Pointer, out var previous))
                 Undress(previous);
-            var id = projectile.m_Skill?.GetTemplate()?.GetID();
-            if (id != DirectStrikeId && id != LoiterSkillId && id != MineDispenserId)
+            var payload = PayloadOf(projectile.m_Skill?.GetTemplate());
+            if (payload is not (Payload.DirectStrike or Payload.Loiter or Payload.SmokeDispenser))
                 return;
 
             var dressed = new DressedProjectile();
@@ -470,16 +520,17 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 particles[i]?.TryCast<ParticleSystem>()?.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             _dressed[projectile.Pointer] = dressed;
 
-            if (id == MineDispenserId)
+            if (payload == Payload.SmokeDispenser)
                 return;
             var model = Context.Assets.Load<GameObject>(VehicleModels.AssetFor(VehicleModels.FalconerUav));
             if (model == null)
                 return;
             var visual = UnityEngine.Object.Instantiate(model, projectile.transform);
-            visual.name = id == DirectStrikeId ? "DirectStrikeDroneProjectile" : "LoiterDroneProjectile";
+            var direct = payload == Payload.DirectStrike;
+            visual.name = direct ? "DirectStrikeDroneProjectile" : "LoiterDroneProjectile";
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
-            visual.transform.localScale = Vector3.one * (id == DirectStrikeId ? DirectDroneScale : WaiterPropScale);
+            visual.transform.localScale = Vector3.one * (direct ? DirectDroneScale : WaiterPropScale);
             dressed.Visual = visual;
         }
         catch (Exception ex)
@@ -563,6 +614,10 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         var tm = TacticalManager.Get();
         if (tm == null)
             return;
+        // This runs every frame while a launched drone is awaited, over every unit on the side.
+        ResolvePointers();
+        if (_loiterEntityTemplate == IntPtr.Zero)
+            return;
         foreach (var faction in tm.GetFactions())
         {
             if (faction == null || (faction.GetIndex() != Config.PLAYER_FACTION && !faction.IsAlliedWithPlayer()))
@@ -571,7 +626,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             {
                 if (actor == null || !actor.IsAlive() || actor.GetTile() == null)
                     continue;
-                if (actor.GetTemplate()?.GetID() != LoiterEntityId)
+                if (actor.GetTemplate()?.Pointer != _loiterEntityTemplate)
                     continue;
                 if (IsTrackedLoiter(actor))
                     continue;
@@ -598,7 +653,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
 
     // After a load nothing records who launched a drone, so its strike is credited to whichever
     // unit on the side carries the launch skill.
-    private static (Actor Owner, Skill Skill) FindLoiterOwner(BaseFaction faction)
+    private (Actor Owner, Skill Skill) FindLoiterOwner(BaseFaction faction)
     {
         foreach (var actor in faction.GetActors())
         {
@@ -608,7 +663,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             for (var i = 0; skills != null && i < skills.Count; i++)
             {
                 var skill = skills[i]?.TryCast<Skill>();
-                if (skill?.GetTemplate()?.GetID() == LoiterSkillId)
+                if (PayloadOf(skill?.GetTemplate()) == Payload.Loiter)
                     return (actor, skill);
             }
         }
@@ -916,11 +971,11 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
     {
         try
         {
+            ResolvePointers();
+            if (_swarmDroneEntity == IntPtr.Zero || Arg<Actor>(info, 0)?.GetTemplate()?.Pointer != _swarmDroneEntity)
+                return;
             var elem = Arg<Element>(info, 1);
             if (elem == null)
-                return;
-            var actor = Arg<Actor>(info, 0);
-            if (actor?.GetTemplate()?.GetID() != SwarmDroneEntityId)
                 return;
             if (FindChildRecursive(elem.transform, "muzzle") != null)
                 return;
@@ -958,8 +1013,8 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         try
         {
             var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var id = skill?.GetTemplate()?.GetID();
-            if (id == MineDispenserId)
+            var payload = PayloadOf(skill?.GetTemplate());
+            if (payload == Payload.SmokeDispenser)
             {
                 var selected = skill.SelectedTiles;
                 _pendingDispenserStart = selected != null && selected.Count > 0 ? selected[0] : Arg<Tile>(info, 0);
@@ -967,7 +1022,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 return;
             }
 
-            if (id == SwarmHarassId || id == SwarmStrikeId)
+            if (payload is Payload.SwarmHarass or Payload.SwarmStrike)
             {
                 var targetTile = Arg<Tile>(info, 0);
                 if (targetTile == null || !skill.IsUsable() || !skill.IsAffordable())
@@ -989,9 +1044,10 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 AmmoSwapSystem.RecordManualUse(actor, skill, targetTile);
                 AmmoSwapSystem.Bar()?.UpdateSkills();
 
-                TriggerAnimator(actor, id == SwarmHarassId ? "SwarmDeploy" : "SwarmAttack");
+                var harass = payload == Payload.SwarmHarass;
+                TriggerAnimator(actor, harass ? "SwarmDeploy" : "SwarmAttack");
                 skill.TriggerDisplayText(actor);
-                if (id == SwarmHarassId)
+                if (harass)
                     LaunchSwarmHarassment(actor, targetTile);
                 else
                     LaunchSwarmCoordinatedStrike(actor, skill, targetTile);
@@ -1016,7 +1072,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
         try
         {
             var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            if (skill?.GetTemplate()?.GetID() != MineDispenserId)
+            if (PayloadOf(skill?.GetTemplate()) != Payload.SmokeDispenser)
                 return;
             LaunchDispenserRun(skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor(), skill, start, direction);
         }
@@ -1472,12 +1528,9 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
             if (info.Result is false)
                 return;
             var skill = (info.Instance as Il2CppObjectBase)?.TryCast<Skill>();
-            var id = skill?.GetTemplate()?.GetID();
-            var actor = skill?.GetEntity()?.TryCast<Actor>() ?? skill?.GetActor() ?? Arg<Actor>(info, 0);
-
-            if (id == LoiterSkillId)
+            if (PayloadOf(skill?.GetTemplate()) == Payload.Loiter)
             {
-                _lastLoiterOwner = actor;
+                _lastLoiterOwner = skill.GetEntity()?.TryCast<Actor>() ?? skill.GetActor() ?? Arg<Actor>(info, 0);
                 _lastLoiterSkill = skill;
                 _pendingLoiterLaunches++;
                 _loiterScanUntil = Time.unscaledTime + LoiterScanSeconds;

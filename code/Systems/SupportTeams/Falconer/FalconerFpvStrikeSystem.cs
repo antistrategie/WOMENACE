@@ -147,6 +147,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     private float _impactHoldLeft;
     private bool _viewportDragging;
     private bool _tickErrorLogged;
+    private IntPtr _fpvSkill;
 
     private FalconerTakeover _takeover;
     private Camera _camera;
@@ -231,6 +232,8 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
 
     public override void OnSceneLoaded(int buildIndex, string sceneName) => Close();
 
+    public override void OnTemplatesApplied() => _fpvSkill = IntPtr.Zero;
+
     public override void OnUnload()
     {
         Close();
@@ -263,8 +266,13 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
     {
         try
         {
+            // Every skill selection comes through here, so the FPV skill is matched by template
+            // pointer and no ID string is marshalled.
+            if (_fpvSkill == IntPtr.Zero)
+                _fpvSkill = Templates.ById<SkillTemplate>(FpvSkillId)?.Pointer ?? IntPtr.Zero;
             var skill = Arg<Skill>(info, 0);
-            if (skill?.GetTemplate()?.GetID() != FpvSkillId)
+            var template = skill?.GetTemplate();
+            if (_fpvSkill == IntPtr.Zero || template == null || template.Pointer != _fpvSkill)
                 return;
 
             info.Skip = true;

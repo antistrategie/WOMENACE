@@ -125,6 +125,8 @@ public sealed class FalconerUavSystem : JiangyuSystem
     private IntPtr _moveSkill;
     private IntPtr _highAltSkill;
     private IntPtr _cameraSkill;
+    // The UAV's entity template, for when Observer has not handed it over yet (Configure).
+    private IntPtr _uavEntity;
     private readonly HashSet<string> _reported = new();
 
     // The deployed drone's actor appears a moment after the skill resolves, and the bar redraws
@@ -151,7 +153,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
     public override void OnTemplatesApplied()
     {
         _uavTemplate = null;
-        _moveSkill = _highAltSkill = _cameraSkill = IntPtr.Zero;
+        _moveSkill = _highAltSkill = _cameraSkill = _uavEntity = IntPtr.Zero;
     }
 
     private void ReportOnce(string what, Exception ex)
@@ -349,11 +351,8 @@ public sealed class FalconerUavSystem : JiangyuSystem
         try
         {
             var skill = Arg<Skill>(info, 0);
-            var id = skill?.GetTemplate()?.GetID();
-            if (id == null)
-                return;
-
-            if (id == HighAltSkillId)
+            var kind = KindOf(skill);
+            if (kind == DroneSkill.HighAltitude)
             {
                 info.Skip = true;
                 info.Result = false;
@@ -373,7 +372,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
                 return;
             }
 
-            if (id == CameraSkillId)
+            if (kind == DroneSkill.Camera)
             {
                 info.Skip = true;
                 info.Result = false;
@@ -406,16 +405,18 @@ public sealed class FalconerUavSystem : JiangyuSystem
         }
     }
 
+    // Asked for every unit on the player's side on each bar redraw (FindLiveUav), so the template
+    // is matched by pointer alone and no ID string is marshalled.
     private bool IsFalconerUav(Actor actor)
     {
-        if (actor == null)
-            return false;
-        var template = actor.GetTemplate();
+        var template = actor?.GetTemplate();
         if (template == null)
             return false;
         if (_uavTemplate != null && template.Pointer == _uavTemplate.Pointer)
             return true;
-        return template.GetID() == UavEntityId;
+        if (_uavEntity == IntPtr.Zero)
+            _uavEntity = Templates.ById<EntityTemplate>(UavEntityId)?.Pointer ?? IntPtr.Zero;
+        return _uavEntity != IntPtr.Zero && template.Pointer == _uavEntity;
     }
 
     private void ToggleHighAltitude(Actor actor)
