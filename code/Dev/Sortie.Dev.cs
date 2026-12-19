@@ -24,6 +24,7 @@ namespace WOMENACE.Code;
 //   Sortie.Skills        -> an actor's skills as the engine judges them, with lifetime and cooldown counters
 //   Sortie.EndTurn       -> end the active unit's turn and hand over to the next actor
 //   Sortie.Use           -> use one of the active actor's skills on a tile through its own Use
+//   Sortie.Strafe        -> use a tile-picking skill through vanilla's own picker, clicked tile by tile
 //   Sortie.Aim           -> raise or lower the active actor's weapon for one of its skills
 //   Sortie.MapTexture    -> write the prep screen's map picture to a PNG
 //   Sortie.PreviewProbe  -> what the prep screen's generated preview holds
@@ -210,6 +211,53 @@ public static class Sortie
         var usable = skill.IsUsable();
         var used = skill.Use(tile, Il2CppMenace.Tactical.Skills.UsageParameter.Default);
         return new { actor = actor.GetTemplate()?.GetID(), skill = skillId, wasUsable = usable, used, tile = tile == null ? "none" : $"{tile.GetX()},{tile.GetZ()}" };
+    }
+
+    // Use one of the active actor's tile-picking skills (a strafe) the way the skill bar does:
+    // vanilla's own picker is made the current action and clicked tile by tile, starting at the
+    // given tile and going on along the path ("x,z;x,z"), or else to a neighbour it offers, until
+    // it completes the selection and uses the skill itself.
+    [MutatingVerb]
+    public static object Strafe(string skillId, Tile first, string path = "")
+    {
+        var actor = TacticalManager.Get()?.GetActiveActor();
+        var state = Il2CppMenace.States.TacticalState.Get();
+        if (actor == null || state == null || first == null)
+            return new { error = "no active actor, tactical state or tile" };
+        var skill = FindSkill(actor, skillId);
+        if (skill == null)
+            return new { error = $"active actor has no skill '{skillId}'" };
+        if (!skill.IsUsable())
+            return new { error = $"'{skillId}' is not usable now" };
+        var usesBefore = skill.GetUses();
+        var map = TacticalManager.Get()?.GetMap();
+        var planned = new Queue<Tile>();
+        foreach (var step in path.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var xz = step.Split(',');
+            if (xz.Length == 2 && int.TryParse(xz[0], out var x) && int.TryParse(xz[1], out var z) && map?.GetTile(x, z) is { } next)
+                planned.Enqueue(next);
+        }
+        var action = new Il2CppMenace.States.SelectAoETilesAction(skill, actor.GetTile(), first);
+        state.SetCurrentAction(action);
+        var clicked = new List<string>();
+        var tile = first;
+        for (var i = 0; i < 12 && tile != null; i++)
+        {
+            action.HandleLeftClickOnTile(tile, actor);
+            clicked.Add($"{tile.GetX()},{tile.GetZ()}");
+            if (state.GetCurrentAction()?.Pointer != action.Pointer)
+                return new { completed = true, fired = skill.GetUses() != usesBefore, clicked = string.Join(";", clicked) };
+            var last = tile;
+            tile = planned.Count > 0 ? planned.Dequeue() : null;
+            for (var dir = 0; dir < 8 && tile == null; dir++)
+            {
+                var next = last.GetNextTile((Direction)dir);
+                if (next != null && action.m_ValidTiles != null && action.m_ValidTiles.Contains(next))
+                    tile = next;
+            }
+        }
+        return new { completed = false, clicked = string.Join(";", clicked), note = "the picker never completed" };
     }
 
     // Raise (or lower) the active actor's weapon for one of its skills without firing, for

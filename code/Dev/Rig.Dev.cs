@@ -13,9 +13,51 @@ namespace WOMENACE.Code;
 //
 //   scripts/bridge.py verb Rig.Dump               every element on the field
 //   scripts/bridge.py verb Rig.Dump '["klukai"]'  only actors whose template id contains the filter
+//   scripts/bridge.py verb Rig.Feet               the bone each unit's footprints read per foot
+//   scripts/bridge.py verb Rig.DropFeet '["x"]' --mutate  null the feet of units whose path contains x
 [DevVerb]
 public static class Rig
 {
+    // Every live footprints component with the bone each foot reads, or null for a foot whose
+    // steps throw. BodyFeet fills the feet Jiangyu's mirror leaves null.
+    public static object Feet(string filter = null)
+    {
+        var rows = new List<string>();
+        foreach (var footprints in UnityEngine.Object.FindObjectsOfType<Footprints>())
+        {
+            var path = DevText.PathOf(footprints.transform);
+            if (filter != null && !path.ToLowerInvariant().Contains(filter.ToLowerInvariant()))
+                continue;
+            var feet = footprints.m_Foots;
+            var names = new List<string>();
+            for (var i = 0; feet != null && i < feet.Length; i++)
+                names.Add(feet[i]?.Transform != null ? DevText.PathOf(feet[i].Transform) : "null");
+            rows.Add($"{path}: {string.Join(" | ", names)}");
+        }
+        return string.Join("\n", rows);
+    }
+
+    // Leaves the live feet of matching units null, as Jiangyu's mirror does on a rig it cannot
+    // follow, to show that their steps throw.
+    [MutatingVerb]
+    public static object DropFeet(string filter)
+    {
+        var dropped = 0;
+        foreach (var footprints in UnityEngine.Object.FindObjectsOfType<Footprints>())
+        {
+            if (!DevText.PathOf(footprints.transform).ToLowerInvariant().Contains(filter.ToLowerInvariant()))
+                continue;
+            var feet = footprints.m_Foots;
+            for (var i = 0; feet != null && i < feet.Length; i++)
+                if (feet[i] != null)
+                {
+                    feet[i].Transform = null;
+                    dropped++;
+                }
+        }
+        return new { dropped };
+    }
+
     // Every SkinnedMeshRenderer in the scene with arm elevations measured from ITS OWN
     // bones array: the renderer's rig is by construction the one the player sees, wherever
     // the body instance is parented. The element-based Dump measures whatever rig hangs

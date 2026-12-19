@@ -157,7 +157,10 @@ public sealed class SelectedTilesGuardSystem : JiangyuSystem
 
             var live = skill.SelectedTiles;
             if (live == null || live.Count == 0)
+            {
+                Context.Log.Debug($"tile guard: '{skill.GetTemplate()?.GetID()}' used with no tiles selected (auto={skill.WasAutoTriggered}), nothing to guard");
                 return;
+            }
             // Index the Il2Cpp list, never foreach it: its boxed struct
             // enumerator does not advance (see the note on Templates.All).
             var liveCount = live.Count;

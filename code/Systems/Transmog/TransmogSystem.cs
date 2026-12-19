@@ -82,7 +82,10 @@ public sealed class TransmogSystem : JiangyuSystem
         GameObject model = null;
         var asset = Transmog.BodyAssetFor(characterTag, armorId);
         if (asset != null)
+        {
             model = Context.Assets.Load<GameObject>(asset);
+            BodyFeet.Repair(model, Context.Log.Warn);
+        }
 
         if (model == null)
         {
