@@ -41,6 +41,8 @@ public sealed class CalibrationSystem : JiangyuSystem
     public override void OnSceneLoaded(int buildIndex, string sceneName)
     {
         Calibration.ForgetDollNames();
+        if (!Templates.ReadyIn(sceneName))
+            return;
         // Retry rank-name decoration here: special-weapon rank clones are not in the WeaponTemplate
         // collection yet at OnTemplatesApplied. DecorateRankNames catches any that resolve via ById;
         // DecorateFromItems catches the rest off the owned item instances (special-weapon ranks).

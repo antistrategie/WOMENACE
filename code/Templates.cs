@@ -1,6 +1,7 @@
 using Il2CppInterop.Runtime;
 using Il2CppMenace.Tools;
 using Jiangyu.Game;
+using Jiangyu.Sdk;
 using UnityEngine;
 
 namespace WOMENACE.Code;
@@ -10,6 +11,18 @@ namespace WOMENACE.Code;
 // one place rather than being recopied, slightly differently, by each.
 public static class Templates
 {
+    // Whether a system's lookup on this scene's load may go ahead. The splash and title scenes
+    // load before any mod's template edits are in, and a lookup there makes Jiangyu run its
+    // whole template pass on the spot, ahead of the game's own loading bar. OnTemplatesApplied
+    // follows on the title scene and does the same work. Every later scene is ready either way:
+    // the event waits on every installed mod, and one that edits a type the game never loads
+    // holds it back for the whole session.
+    public static bool ReadyIn(string sceneName) => _applied || sceneName is not ("Splash" or "Title");
+
+    private static bool _applied;
+
+    internal static void MarkApplied() => _applied = true;
+
     // Resources reads packaged game assets. The live DataTemplate catalogue also
     // contains runtime mod clones and cannot establish base-game provenance.
     // JIANGYU-CONTRACT: GetBaseFolder (RVA 0x5029D0) maps BaseItemTemplate and its subclasses to Data/Items/,
@@ -107,4 +120,10 @@ public static class Templates
             cache[id] = found;
         return found;
     }
+}
+
+// Tells Templates when every mod's template edits are in.
+public sealed class TemplatesAppliedSystem : JiangyuSystem
+{
+    public override void OnTemplatesApplied() => Templates.MarkApplied();
 }

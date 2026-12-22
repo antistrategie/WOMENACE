@@ -66,7 +66,11 @@ public sealed class TitanAoESystem : JiangyuSystem
 
     public override void OnTemplatesApplied() => AllowEmptyTile();
 
-    public override void OnSceneLoaded(int buildIndex, string sceneName) => AllowEmptyTile();
+    public override void OnSceneLoaded(int buildIndex, string sceneName)
+    {
+        if (Templates.ReadyIn(sceneName))
+            AllowEmptyTile();
+    }
 
     private void AllowEmptyTile()
     {

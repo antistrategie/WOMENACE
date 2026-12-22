@@ -116,7 +116,8 @@ public sealed class AlvaSsrSystem : JiangyuSystem
     {
         _fields.Clear();
         _dealsFreeze.Clear();
-        AssignShape();
+        if (Templates.ReadyIn(sceneName))
+            AssignShape();
     }
 
     private static int CurrentRound()

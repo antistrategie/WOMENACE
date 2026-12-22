@@ -8,8 +8,8 @@ namespace WOMENACE.Code;
 
 // The film the game opens on and the scene behind the title menu are GFL2's. A template field
 // cannot name a video clip as an asset, so each clip rides on a prefab whose video player holds
-// it (unity/Assets/Editor/BuildVideos.cs), and is given to vanilla's own video template once
-// templates are in. A template holds a clip for either decoder the game may pick: both are given
+// it (unity/Assets/Editor/BuildVideos.cs), and is given to vanilla's own video template when
+// the first scene loads. A template holds a clip for either decoder the game may pick: both are given
 // the one clip, which is VP8 and plays on both.
 //
 // Each title scene is one loop of a GFL2 main menu background, cropped so the doll stands right
@@ -23,8 +23,15 @@ public sealed class BootVideoSystem : JiangyuSystem
     private const string TitleBundlePrefix = "video__title__";
     private const string BundleSuffix = "__main.bundle";
 
-    public override void OnTemplatesApplied()
+    private bool _given;
+
+    // The first scene is the splash, whose screen opens after this and plays its film. The video
+    // templates take no template edits, so nothing here waits for those.
+    public override void OnSceneLoaded(int buildIndex, string sceneName)
     {
+        if (_given)
+            return;
+        _given = true;
         Give("video.splash", "video/intro/main");
         var scenes = Directory.GetFiles(Path.Combine(Context.ModFolder, "bundles"), $"{TitleBundlePrefix}*{BundleSuffix}");
         if (scenes.Length == 0)

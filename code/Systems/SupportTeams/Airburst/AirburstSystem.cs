@@ -79,7 +79,8 @@ public sealed class AirburstSystem : JiangyuSystem
     // Projectiles are scene objects and go with the mission's scene.
     public override void OnSceneLoaded(int buildIndex, string sceneName)
     {
-        Rounds();
+        if (Templates.ReadyIn(sceneName))
+            Rounds();
         _bursts.Clear();
         _held.Clear();
         _shells.Clear();

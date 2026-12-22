@@ -240,7 +240,10 @@ public sealed class SextansPierceShapeSystem : JiangyuSystem
         => AssignPending();
 
     public override void OnSceneLoaded(int buildIndex, string sceneName)
-        => AssignPending();
+    {
+        if (Templates.ReadyIn(sceneName))
+            AssignPending();
+    }
 
     private void AssignPending()
     {

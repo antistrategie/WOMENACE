@@ -497,7 +497,11 @@ public sealed class CheyanneSsrShapeSystem : JiangyuSystem
 
     public override void OnTemplatesApplied() => Assign();
 
-    public override void OnSceneLoaded(int buildIndex, string sceneName) => Assign();
+    public override void OnSceneLoaded(int buildIndex, string sceneName)
+    {
+        if (Templates.ReadyIn(sceneName))
+            Assign();
+    }
 
     // The base skill is the only one there is. Calibrating a gun clones the
     // WEAPON per rank (weapon.cheyanne_ssr_r1..r6, in weapon_ranks.kdl) and
