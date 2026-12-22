@@ -308,10 +308,10 @@ against, and filtering across rows blends bands that mean different things.
   for the one the bundle ships. Run `ShaderCheck` with
   `-buildTarget StandaloneWindows64`, then read the build log.
 - **The log that matters for shaders is `unity/build.log`.** That is the prefab bundle
-  build, which is what a doll's shaders compile into. `.jiangyu/unity_build_mesh.log`
-  is the raw-GLB mesh stage and is only rewritten when that stage reruns, so it goes
-  stale across incremental builds and reports a clean shader that was never rebuilt.
-  Check its timestamp against the bundle's before believing either.
+  build, which is what a doll's shaders compile into. When the compile builds the prefabs
+  in one Unity run with the textures, sprites and audio, their shaders are in
+  `.jiangyu/unity_build_assets.log` instead. Each log stays on disk until its build runs
+  again, so check its timestamp against the bundle's before believing either.
 
   ```bash
   grep -E "Shader (error|warning)" unity/build.log

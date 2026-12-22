@@ -20,10 +20,9 @@ namespace WOMENACE.Code;
 // UIManager.OpenScreen: that fires for every screen in the game and still misses a title screen
 // whose content lays out after activation.
 //
-// Deliberately not an assets/replacements/ texture. A replacement mutates the shared Texture2D by
-// sweeping every loaded texture and GPU-copying into the one that matches by name, which is the
-// mechanism for a consumer the mod cannot reach: a material buried in a prefab, an icon the engine
-// resolves itself. A named element in a UXML the mod can already find is not that case.
+// The logo is painted on the element and not written into vanilla's own Texture2D. Writing into a
+// shared texture is for a consumer the mod cannot reach: a material buried in a prefab, an icon the
+// engine resolves itself. A named element in a UXML the mod can already find is not that case.
 //
 // Vanilla's Logos layer stands Hooded Horse's horse over Overhype's name at the bottom right, in
 // one column at 39% white. The credits go on down that column: Sunborn's logo under Overhype's,

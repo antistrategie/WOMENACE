@@ -17,8 +17,8 @@ using UnityEngine;
 // Even so this is an early signal, not the ground truth. Variant-level errors surface
 // when the AssetBundle is built, so the build log is still worth reading. It is
 // unity/build.log, the prefab bundle build, which is what a doll's shaders compile
-// into. .jiangyu/unity_build_mesh.log is the raw-GLB mesh stage and goes stale across
-// incremental builds, reporting a clean shader that was never rebuilt.
+// into. When the compile builds the prefabs in one Unity run with the textures, sprites and
+// audio, that log is .jiangyu/unity_build_assets.log instead.
 //   grep -E "Shader (error|warning)" unity/build.log
 public static class ShaderCheck
 {

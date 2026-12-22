@@ -81,7 +81,7 @@ class PrepareTests(unittest.TestCase):
         excluded = (
             "compiled/bundles/old.bundle", "unity/Library/import.db",
             "unity/Assets/Jiangyu/Staging/audio.wav", ".jiangyu/config.json",
-            ".jiangyu/glb_staging/plan.json", ".env", "scripts/.config/private.json",
+            ".jiangyu/bundle_plan.txt", ".env", "scripts/.config/private.json",
         )
         for relative in excluded:
             self.write(self.source, relative)
