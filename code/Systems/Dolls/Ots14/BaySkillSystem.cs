@@ -482,6 +482,7 @@ public sealed class BaySkillSystem : JiangyuSystem
                         if (skill == null)
                             continue;
                         skill.m_Template = grantable;
+                        RetargetVent(skill, BayTemplateFor);
                         // The skill bar's weapon slots draw their buttons from
                         // the ITEM's own skill list, so the grant registers
                         // there too (vanilla Item.AddSkills does the same for
@@ -612,6 +613,7 @@ public sealed class BaySkillSystem : JiangyuSystem
                     // VANILLA template (the clone is not in the DB), which
                     // would drop the multiplied repetitions.
                     skill.m_Template = linkedTemplate;
+                    RetargetVent(skill, fire => BayLink.LinkedSkillFor(fire, BayLink.Groups[pair].Length));
                     skill.m_Item = linkedItem;
                     var itemSkills = linkedItem.GetSkills();
                     var listed = false;
@@ -1072,6 +1074,46 @@ public sealed class BaySkillSystem : JiangyuSystem
         clone.IsRemovedAfterCombat = true;
         BayClones[template.Pointer] = clone;
         return clone;
+    }
+
+    // A vent finds the heat it cools by looking for its fire skill's exact
+    // template on the same item (VentHeatHandler.GetHeatCapacity). Where the
+    // bay grants that fire skill from a runtime clone, a tripod's or a linked
+    // one, the authored template is on no skill she has and the vent can never
+    // be used. So the vent is pointed at the clone, through a VentHeat of its
+    // own because the authored one is shared with every other wielder.
+    private static readonly Dictionary<(IntPtr Vent, IntPtr Fire), Il2CppMenace.Tactical.Skills.Effects.VentHeat> VentClones = new();
+
+    // Clone pointer -> the authored VentHeat, so a skill granted again in the
+    // same mission is retargeted from the authored fire skill.
+    private static readonly Dictionary<IntPtr, Il2CppMenace.Tactical.Skills.Effects.VentHeat> VentSources = new();
+
+    private static void RetargetVent(Skill skill, Func<SkillTemplate, SkillTemplate> grantedFor)
+    {
+        var handlers = skill.m_EventHandlers;
+        for (var i = 0; handlers != null && i < handlers.Length; i++)
+        {
+            var vent = handlers[i]?.TryCast<Il2CppMenace.Tactical.Skills.Effects.VentHeatHandler>();
+            var source = vent?.m_Template;
+            if (source == null)
+                continue;
+            if (VentSources.TryGetValue(source.Pointer, out var authored))
+                source = authored;
+            var fire = source.VentForSkill;
+            var granted = fire == null ? null : grantedFor(fire);
+            if (granted == null || granted.Pointer == fire.Pointer)
+                continue;
+            var key = (source.Pointer, granted.Pointer);
+            if (!VentClones.TryGetValue(key, out var clone) || clone == null)
+            {
+                clone = UnityEngine.Object.Instantiate(source);
+                clone.hideFlags = HideFlags.HideAndDontSave;
+                clone.VentForSkill = granted;
+                VentClones[key] = clone;
+                VentSources[clone.Pointer] = source;
+            }
+            vent.m_Template = clone;
+        }
     }
 
     // Mission-granted ItemSkill stat carriers, for the scene-end cleanup.

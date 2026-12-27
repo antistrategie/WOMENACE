@@ -6,7 +6,9 @@ clone "SkillTemplate" from="active.light_mg_suppressive_fire" id="active.falcone
         set "m_DefaultTranslation" "Maggie fires a sweeping rifle salvo at a target area to suppress the enemy."
     }
 
-    set "Order" enum="SkillOrder" "First"
+    // Item sorts the rifle straight after Deploy and Get Up. In a tie with them at First, the
+    // bar can redraw between the two and one press of the stance key uses both.
+    set "Order" enum="SkillOrder" "Item"
     set "KeyBind" enum="KeyBindPlayerSetting" "Auto"
     set "ExecutingElement" enum="ExecutingElementType" "All"
 

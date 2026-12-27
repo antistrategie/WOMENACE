@@ -138,11 +138,9 @@ public sealed class CheyanneAimSystem : JiangyuSystem
         => $"{shot.Bounces} bounces, {shot.Range} tiles";
 
     // Two jobs, in order: put the trainer in front of Cheyanne's shot, and pin
-    // the commit for any shot that goes ahead. The pin is load-bearing for
-    // everyone who fires this weapon, owner or not: without it the commit's
-    // own preview-style query walks the whole chain at trigger pull, and every
-    // victim takes the hit once at the bang and once more when the sequenced
-    // round arrives.
+    // the commit for any shot that goes ahead, whoever fires it. The pin only
+    // trims a preview-style query made during the commit to the aimed tile.
+    // CheyanneRicochetSystem is what keeps the native use from dealing damage.
     private void OnSkillUsePre(PatchInfo info)
     {
         try

@@ -112,8 +112,8 @@ patch "TextTooltipsConfig" "text_tooltips_config" {
         set "TooltipText" {
             set "m_DefaultTranslation" "Sextans gains a charge for every enemy her blade finds, up to $1. At $2 charges <link=\"sextans_midnight_vesper\">Midnight Vesper</link> is ready. Using it consumes $2 and keeps the rest."
             clear "m_Placeholders"
-            append "m_Placeholders" bind="SkillTemplate" "active.sextans_ult" path="EventHandlers[1].MaxCharges"
-            append "m_Placeholders" bind="SkillTemplate" "active.sextans_ult" path="EventHandlers[1].ChargesNeeded"
+            append "m_Placeholders" bind="SkillTemplate" "active.sextans_ult" path="EventHandlers[2].MaxCharges"
+            append "m_Placeholders" bind="SkillTemplate" "active.sextans_ult" path="EventHandlers[2].ChargesNeeded"
         }
     }
     append "Tooltips" {
@@ -124,7 +124,7 @@ patch "TextTooltipsConfig" "text_tooltips_config" {
         set "TooltipText" {
             set "m_DefaultTranslation" "Sextans' ultimate. She dashes to a point of her choosing, cutting through everything on the way. Every victim struck restores her <link=\"hitpoints\">Hitpoints</link>. Marked enemies take extra damage, restore more, and lose their mark. Her allies receive the <link=\"sextans_holy_blood_mark\">Holy Blood Mark</link>. Requires $1 charges of <link=\"sextans_coagulation\">Coagulation</link>."
             clear "m_Placeholders"
-            append "m_Placeholders" bind="SkillTemplate" "active.sextans_ult" path="EventHandlers[1].ChargesNeeded"
+            append "m_Placeholders" bind="SkillTemplate" "active.sextans_ult" path="EventHandlers[2].ChargesNeeded"
         }
     }
     append "Tooltips" {
@@ -190,6 +190,7 @@ patch "TextTooltipsConfig" "text_tooltips_config" {
                 """
         }
     }
+
     set "Tooltips" index=30 {
         set "TooltipHeading" {
             set "m_DefaultTranslation" "Dummies - Manpower"

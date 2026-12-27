@@ -8,19 +8,20 @@ namespace WOMENACE.Code;
 // Cheyanne's SSR kit: one shot that ricochets between enemies.
 //
 // The chain is a native AoE shape, the same seam Sextans' pierce swathe uses.
-// With it assigned the game itself computes the affected tiles, so the
-// targeting UI highlights the whole ricochet on hover and the application pass
-// hits it, with no manual re-application anywhere.
+// With it assigned the targeting UI highlights the ricochet on hover, and
+// CheyanneRicochetSystem deals it one link at a time.
 //
 // The chain walks nearest-hostile-first from the aimed tile: each link looks
 // for the closest living hostile within Range of the previous link that
 // the chain has not already touched. Ties break toward the weaker target, so a
 // crowded chain finishes wounded enemies rather than spreading evenly.
 //
-// Visibility is deliberately NOT a condition. The round ricochets into the fog
-// and hits what it finds there, which is the point: a shot into a dark doorway
-// that goes on to hurt three things you cannot see is the fantasy, and the
-// damage numbers coming back out of the dark are the reward for taking it.
+// Visibility is deliberately NOT a condition of the shot. The round ricochets
+// into the fog and hits what it finds there, which is the point: a shot into a
+// dark doorway that goes on to hurt three things you cannot see is the fantasy,
+// and the damage numbers coming back out of the dark are the reward for taking
+// it. The hover preview is the exception: it chains between the enemies the
+// player can see, because highlighting a hidden one would give it away.
 //
 // How many links the chain makes depends on who is holding the rifle, and the
 // two cases do not share a floor. Every link jumps at most Range tiles.
@@ -63,53 +64,54 @@ internal static class BounceChain
         return ForPoints(CheyanneAimSystem.PointsFor(attacker));
     }
 
+    // What the hover preview draws. In her hands the trainer only runs once
+    // the shot is taken, so there is no score to preview yet: it shows every
+    // enemy a good enough round could reach. For anyone else it is the shot.
+    public static Shot PreviewFor(Actor attacker)
+        => CheyanneAimSystem.IsOwner(attacker) ? new Shot(int.MaxValue, Range) : For(attacker);
+
     // What a round's points buy, with no actor to read them off. The trainer's
     // results card shows the player exactly this before the shot goes off.
     public static Shot ForPoints(int points) => new(Math.Max(0, points) / PointsPerBounce, Range);
 
-    // Walks the chain from the aimed tile and hands every link to `add`,
-    // returning how many links there are, the primary included.
+    // Walks the chain from the aimed tile and returns every link in order, the
+    // aimed one first with whoever stands on it, if anyone does.
     //
-    // Preview and application both come through here, so the chain the player
-    // sees highlighted on hover and the chain that gets hit cannot disagree.
-    public static int Walk(Actor attacker, Tile target, Shot shot, Action<Tile, bool> add)
+    // The preview and the shot both come through here. They differ only in how
+    // many bounces they ask for and in `visibleOnly`.
+    public static List<(Actor Victim, Tile Tile)> Walk(Actor attacker, Tile target, Shot shot, bool visibleOnly)
     {
+        var links = new List<(Actor Victim, Tile Tile)>();
         if (target == null)
-            return 0;
-        var visited = new HashSet<IntPtr>();
+            return links;
         var primary = target.GetEntity()?.TryCast<Actor>();
-        if (primary != null)
-            visited.Add(primary.Pointer);
+        links.Add((primary, target));
+        if (shot.Bounces <= 0)
+            return links;
 
-        add?.Invoke(target, true);
-        var links = 1;
-
+        var candidates = Hostiles(attacker, primary, visibleOnly);
         var current = target;
-        for (var bounce = 1; bounce <= shot.Bounces; bounce++)
+        for (var bounce = 0; bounce < shot.Bounces; bounce++)
         {
-            var next = NextLink(attacker, current, shot.Range, visited);
-            if (next == null)
+            var next = NextLink(current, shot.Range, candidates);
+            if (next < 0)
                 break;
-            visited.Add(next.Pointer);
-            var tile = next.GetTile();
-            if (tile == null)
-                break;
-            add?.Invoke(tile, false);
-            links++;
-            current = tile;
+            links.Add(candidates[next]);
+            current = candidates[next].Tile;
+            candidates.RemoveAt(next);
         }
         return links;
     }
 
-    // The closest living hostile to `from` within `range`, skipping any tile
-    // the chain already holds. Ties on distance break toward lower hitpoints.
-    public static Actor NextLink(Actor attacker, Tile from, int range, HashSet<IntPtr> visited)
+    // Every living hostile the chain may link, with where it stands. Read once
+    // per walk, since each read crosses into the game.
+    private static List<(Actor Victim, Tile Tile)> Hostiles(Actor attacker, Actor primary, bool visibleOnly)
     {
-        if (from == null)
-            return null;
-        Actor best = null;
-        var bestDistance = int.MaxValue;
-        var bestHp = int.MaxValue;
+        var found = new List<(Actor Victim, Tile Tile)>();
+        // Fail closed on an unresolvable attacker: an unknown shooter must
+        // ricochet into nobody rather than everybody.
+        if (attacker == null)
+            return found;
         var factions = TacticalManager.Get()?.GetFactions();
         for (var i = 0; factions != null && i < factions.Length; i++)
         {
@@ -117,25 +119,38 @@ internal static class BounceChain
             for (var j = 0; actors != null && j < actors.Count; j++)
             {
                 var candidate = actors[j];
-                if (candidate == null || !candidate.IsAlive() || visited.Contains(candidate.Pointer))
+                if (candidate == null || !candidate.IsAlive() || candidate.Pointer == primary?.Pointer)
                     continue;
-                // Fail closed on an unresolvable attacker: an unknown shooter
-                // must ricochet into nobody rather than everybody.
-                if (attacker == null || !Pierce.IsHostileTo(attacker, candidate))
+                if (!Pierce.IsHostileTo(attacker, candidate))
+                    continue;
+                if (visibleOnly && candidate.IsHiddenToPlayer())
                     continue;
                 var tile = candidate.GetTile();
-                if (tile == null)
-                    continue;
-                var distance = Pierce.Distance(from, tile);
-                if (distance > range)
-                    continue;
-                var hp = RallyBarsSystem.SumHitpoints(candidate);
-                if (distance > bestDistance || (distance == bestDistance && hp >= bestHp))
-                    continue;
-                best = candidate;
-                bestDistance = distance;
-                bestHp = hp;
+                if (tile != null)
+                    found.Add((candidate, tile));
             }
+        }
+        return found;
+    }
+
+    // The index of the closest candidate to `from` within `range`, or -1. Ties
+    // on distance break toward lower hitpoints.
+    private static int NextLink(Tile from, int range, List<(Actor Victim, Tile Tile)> candidates)
+    {
+        var best = -1;
+        var bestDistance = int.MaxValue;
+        var bestHp = int.MaxValue;
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            var distance = Pierce.Distance(from, candidates[i].Tile);
+            if (distance > range || distance > bestDistance)
+                continue;
+            var hp = RallyBarsSystem.SumHitpoints(candidates[i].Victim);
+            if (distance == bestDistance && hp >= bestHp)
+                continue;
+            best = i;
+            bestDistance = distance;
+            bestHp = hp;
         }
         return best;
     }
@@ -157,13 +172,11 @@ public sealed partial class BounceChainAoEShape : Il2CppSystem.Object
     // tile stands.
     public Tile GetOverrideTargetTile(Tile _origin, Tile _target) => _target;
 
-    // While the native Use is committing, every shape query answers with just
-    // the aimed tile. The commit runs one more preview-style query and cues
-    // per-victim reactions (the under-fire flinch and hurt bark) off its
-    // result, so a full-chain answer had every victim squealing at the start
-    // while the damage arrived one by one. Set by the Use prefix, cleared by
-    // the OnUse postfix before the sequence begins; hover previews between
-    // uses see it null and keep the full chain highlight.
+    // While the native Use is committing, a preview-style query answers with
+    // just the aimed tile. Set by the Use prefix and cleared by the OnUse
+    // postfix before the sequence begins, so hover previews between uses see
+    // it null and keep the full chain highlight. It does not cover the damage,
+    // which Use schedules for later: CheyanneRicochetSystem blanks that.
     internal static Tile UseCommitTile;
 
     // While the ricochet sequence is replaying the chain link by link, this
@@ -192,9 +205,10 @@ public sealed partial class BounceChainAoEShape : Il2CppSystem.Object
                 return;
             }
 
-            // The native use's own application applies nothing: the ricochet
-            // sequence replays the chain itself, one link at a time, with the
-            // round's travel between them.
+            // Skill.Use lists its targets this way, to cue each victim's
+            // reaction (the under-fire flinch and hurt bark). It gets none, or
+            // every victim would squeal at the trigger while the damage
+            // arrived one by one. No damage comes from this query.
             if (_skipEmptyTiles)
                 return;
 
@@ -205,7 +219,8 @@ public sealed partial class BounceChainAoEShape : Il2CppSystem.Object
             }
 
             var attacker = _origin?.GetEntity()?.TryCast<Actor>();
-            BounceChain.Walk(attacker, _target, BounceChain.For(attacker), (tile, _) => _into.Add(tile));
+            foreach (var (_, tile) in BounceChain.Walk(attacker, _target, BounceChain.PreviewFor(attacker), visibleOnly: true))
+                _into.Add(tile);
         }
         catch (Exception ex)
         {
@@ -214,9 +229,9 @@ public sealed partial class BounceChainAoEShape : Il2CppSystem.Object
     }
 }
 
-// The round in flight. The native use is a blank (the shape's application
-// pass yields nothing), so the shot fires its animation and pays its costs
-// and hits nobody; this system then replays the chain the preview promised,
+// The round in flight. The native use is a blank (OnQueryTargetTiles skips the
+// query that deals its damage), so the shot fires its animation and pays its
+// costs and hits nobody. This system then walks the chain and deals it,
 // one link at a time with a delay between hops, so the impacts read as one
 // round travelling target to target. Each link is dealt through the skill's
 // own ApplyToTile with the full native pipeline (damage numbers, reactions,
@@ -241,7 +256,33 @@ public sealed class CheyanneRicochetSystem : JiangyuSystem
     private readonly Queue<(Skill Skill, Actor User, Tile Tile)> _queuedChains = new();
 
     public override void OnInit()
-        => Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "OnUse", 3, OnSkillUsed);
+    {
+        Context.Patches.Postfix("Il2CppMenace.Tactical.Skills.Skill", "OnUse", 3, OnSkillUsed);
+        Context.Patches.Prefix("Il2CppMenace.Tactical.Skills.Skill", "QueryTargetTiles", OnQueryTargetTiles);
+    }
+
+    // Makes the native use a blank. Skill.Use schedules its own ApplyToTile
+    // after OnUse, which asks for its tiles with ActualTiles and hits every one
+    // it is given. The shape gets the same flags for that query as for the hover
+    // preview, so it cannot tell them apart. The mode can: hover never comes
+    // through here, and the AI's scoring asks for the other two modes. Only a
+    // strike of the sequence, which sets ApplyExactly, gets its tile.
+    private void OnQueryTargetTiles(PatchInfo info)
+    {
+        try
+        {
+            if (BounceChainAoEShape.ApplyExactly != null || info.Args is not { Count: > 3 }
+                || (QueryTilesMode)Convert.ToInt32(info.Args[3]) != QueryTilesMode.ActualTiles)
+                return;
+            var id = (info.Instance as Il2CppSystem.Object)?.TryCast<Skill>()?.GetID();
+            if (id != null && Calibration.TryParseRank(id, CheyanneSsrShapeSystem.SkillId, out _))
+                info.Skip = true;
+        }
+        catch (Exception ex)
+        {
+            Context.Log.Warn($"cheyanne ricochet: blanking the native hit failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
 
     public override void OnSceneLoaded(int buildIndex, string sceneName)
     {
@@ -301,26 +342,7 @@ public sealed class CheyanneRicochetSystem : JiangyuSystem
             // victim's tile on arrival: a target that shuffles between commit
             // and impact (the under-fire flinch moved three of four once) is
             // chased to where it stands, not missed at where it stood.
-            var links = new List<(Actor Victim, Tile Tile)>();
-            var primary = aimed.GetEntity()?.TryCast<Actor>();
-            links.Add((primary, aimed));
-            var visited = new HashSet<IntPtr>();
-            if (primary != null)
-                visited.Add(primary.Pointer);
-            var shot = BounceChain.For(attacker);
-            var walker = aimed;
-            for (var bounce = 1; bounce <= shot.Bounces; bounce++)
-            {
-                var next = BounceChain.NextLink(attacker, walker, shot.Range, visited);
-                if (next == null)
-                    break;
-                visited.Add(next.Pointer);
-                var tile = next.GetTile();
-                if (tile == null)
-                    break;
-                links.Add((next, tile));
-                walker = tile;
-            }
+            var links = BounceChain.Walk(attacker, aimed, BounceChain.For(attacker), visibleOnly: false);
             Context.Log.Debug($"cheyanne ricochet: {links.Count} link(s) in flight");
 
             var waited = 0f;

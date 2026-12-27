@@ -180,6 +180,9 @@ clone "SkillTemplate" from="active.shoot_anti_materiel_rifle" id="active.cheyann
     set "ExecutingElement" enum="ExecutingElementType" "SpecialOnly"
     set "IsOverridingRanges" #false
     set "IsDeploymentRequired" #false
+    // The round turns corners: without this the game drops the damage on every link her own
+    // tile has no line of sight to.
+    set "IgnoreLineOfSightCheckForAoE" #true
 
     set "Repetitions" 1
 
