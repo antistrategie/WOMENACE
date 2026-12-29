@@ -14,6 +14,13 @@ internal static class VehicleModels
     public const string FalconerSwarmDrone = "player_falconer_swarm_drone";
     public const string TitanSupport = "enemy.wmgfl_titan_support";
     public const string Oljefat = "enemy.wmgfl_oljefat";
+    public const string MangiJeep = "player_vehicle.wmgfl_mangi_jeep";
+    public const string MangiJeepEnemy = "enemy.wmgfl_mangi_jeep";
+    // The same jeep, one for each Mangi squad that can arrive in it.
+    public const string MangiJeepOperators = "enemy.wmgfl_mangi_jeep_operators";
+    public const string MangiJeepCaptain = "enemy.wmgfl_mangi_jeep_captain";
+    public const string MangiJeepSpotter = "enemy.wmgfl_mangi_jeep_spotter";
+    public const string MangiHound = "enemy.wmgfl_mangi_hound";
 
     public static string AssetFor(string templateId) => templateId switch
     {
@@ -24,6 +31,9 @@ internal static class VehicleModels
         FalconerUav or FalconerLoiterDrone or FalconerSwarmDrone => "falconer/uav/main",
         TitanSupport => "titan/support/main",
         Oljefat => "oljefat/default/main",
+        MangiJeep or MangiJeepEnemy or MangiJeepOperators or MangiJeepCaptain or MangiJeepSpotter
+            => "mangi/jeep_gunner/main",
+        MangiHound => "mangi/hound/main",
         _ => null,
     };
 }

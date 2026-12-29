@@ -14,6 +14,11 @@ internal static class WeaponModels
                 return ("weapon/asteria_railgun_bracket/main", "weapon/asteria_railgun/main");
             case "specialweapon.welrod_umbrella":
                 return ("weapon/welrod_umbrella_back/main", "weapon/welrod_umbrella/main");
+            // Enemies' rifles, so they carry no Doll's tag. They share the models of Koleda's and Cheyanne's.
+            case "weapon.wmgfl_mangi_ak12":
+                return ("weapon/koleda/main", null);
+            case "specialweapon.wmgfl_mangi_sniper_rifle":
+                return ("weapon/cheyanne/main", null);
         }
         if (!Calibration.TryResolveWeaponId(templateId, out var baseId, out _))
             return default;
