@@ -1,0 +1,115 @@
+clone "WeaponTemplate" from="weapon.generic_assault_rifle_tier1_kpac" id="weapon.wmgfl_mangi_ak12" {
+    append "Tags" "jy_no_sell"
+    set "BlackMarketMaxQuantity" 0
+    set "Title" {
+        set "m_DefaultTranslation" "Mangi AK-12"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Assault Rifle"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "The Mangi Security Service's standard issue rifle, with better accuracy and lower recoil than older ones."
+    }
+    set "Icon" asset="weapon/koleda/Icon"
+    set "IconEquipment" asset="weapon/koleda/IconEquipment"
+    set "IconEquipmentDisabled" asset="weapon/koleda/IconEquipmentDisabled"
+    set "IconSkillBar" asset="weapon/koleda/IconSkillBar"
+    set "IconSkillBarDisabled" asset="weapon/koleda/IconSkillBarDisabled"
+
+    // The numbers of Koleda's rifle before calibration. It is no clone of hers, which would make
+    // it a Doll's weapon to the systems that read her tags.
+    set "AccuracyBonus" 10.0
+    set "AccuracyDropoff" -6.0
+    set "ArmorPenetration" 28.0
+    set "ArmorPenetrationDropoff" -1.56
+    set "Damage" 9.0
+    set "DamageDropoff" -0.69
+    set "DamageToArmorDurability" 8.0
+    set "DamageToArmorDurabilityDropoff" -0.52
+    set "MaxRange" 8
+    set "IdealRange" 4
+    set "Suppression" 3.0
+
+    set "SkillsGranted" index=0 "active.fire_koleda_ak12"
+    set "SkillsGranted" index=1 "active.fire_koleda_ak12_sustained"
+}
+
+clone "ArmorTemplate" from="armor.rogue_army_storm_trooper_class_3" id="armor.wmgfl_mangi_plating" {
+    append "Tags" "jy_no_sell"
+    set "Title" {
+        set "m_DefaultTranslation" "Mangi Protective Plating"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Mangi Plating"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Body armour issued to every Mangi contractor."
+    }
+    // The storm troopers' backpack.
+    set "ModelSecondary" #null
+    clear "MaleModels"
+    append "MaleModels" asset="mangi/operator_human/main"
+}
+
+clone "ArmorTemplate" from="armor.wmgfl_mangi_plating" id="armor.wmgfl_mangi_plating_captain" {
+    set "SquadLeaderMode" enum="SquadLeaderModelMode" "Fixed"
+    set "SquadLeaderModelFixed" asset="mangi/captain_human/main"
+}
+
+clone "ArmorTemplate" from="armor.wmgfl_mangi_plating" id="armor.wmgfl_mangi_plating_spotter" {
+    clear "MaleModels"
+    append "MaleModels" asset="mangi/spotter_human/main"
+}
+
+clone "AccessoryTemplate" from="accessory.infantry_jetpack" id="accessory.wmgfl_mangi_jetpack" {
+    append "Tags" "jy_no_sell"
+    clear "OnlyEquipableBy"
+    set "SkillsGranted" index=0 "active.wmgfl_mangi_jetpack"
+}
+
+clone "SkillTemplate" from="active.rogue_officer_whistle" id="active.wmgfl_mangi_whistle" {
+    // Vanilla's whistle only reaches the Rogue Army, and Mangi work for the Pirates as well. This is
+    // the filter First Aid has.
+    set "AoEFilter" type="IsAlliedCondition" {}
+}
+
+clone "SkillTemplate" from="active.aimed_shot" id="active.wmgfl_mangi_aimed_shot" {
+    // A hit takes a soldier out. At this cost a full turn's action points are not enough for two.
+    set "ActionPointCost" 60
+    clear "SoundsOnAttack"
+    append "SoundsOnAttack" {
+        set "bankId" "wmgfl_weapons_rf_addition_bank"
+        set "itemId" "rf_shot"
+    }
+    append "SoundsOnAttack" {
+        set "bankId" "wmgfl_weapons_rf_addition_bank"
+        set "itemId" "rf_shot_distant"
+    }
+    clear "SoundsOnAttackFar"
+    append "SoundsOnAttackFar" {
+        set "bankId" "wmgfl_weapons_rf_addition_bank"
+        set "itemId" "rf_shot_distant"
+    }
+}
+
+clone "WeaponTemplate" from="specialweapon.sniper_rifle_tier1" id="specialweapon.wmgfl_mangi_sniper_rifle" {
+    append "Tags" "jy_no_sell"
+    set "BlackMarketMaxQuantity" 0
+    set "Title" {
+        set "m_DefaultTranslation" "Mangi M200"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "The Mangi Security Service's sniper rifle. It goes through most armour, but takes time to aim."
+    }
+    set "Icon" asset="weapon/cheyanne/Icon"
+    set "IconEquipment" asset="weapon/cheyanne/IconEquipment"
+    set "IconEquipmentDisabled" asset="weapon/cheyanne/IconEquipmentDisabled"
+    set "IconSkillBar" asset="weapon/cheyanne/IconSkillBar"
+    set "IconSkillBarDisabled" asset="weapon/cheyanne/IconSkillBarDisabled"
+    // How the soldier holds it, as Cheyanne does.
+    set "AnimGrip" enum="AnimWeaponGrip" "Horizontal"
+
+    // Only the looks are the M200's. The numbers stay those of the SR31 it is cloned from, and as a
+    // special weapon only one of the two fires it.
+    set "SkillsGranted" index=0 "active.wmgfl_mangi_aimed_shot"
+}

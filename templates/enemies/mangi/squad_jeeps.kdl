@@ -1,0 +1,44 @@
+clone "EntityTemplate" from="enemy.wmgfl_mangi_jeep" id="enemy.wmgfl_mangi_jeep_operators" {
+    set "Description" {
+        set "m_DefaultTranslation" "A Mangi Security Service jeep carrying a squad of Operators."
+    }
+    set "ReqCampaignProgress" {
+        set "x" 0
+    }
+    set "ContainedEntityOnSpawn" "enemy.wmgfl_mangi_operators"
+    clear "Loot"
+    append "Loot" {
+        set "Item" "vehicle.wmgfl_mangi_jeep"
+        set "Count" 1
+    }
+}
+
+clone "EntityTemplate" from="enemy.wmgfl_mangi_jeep" id="enemy.wmgfl_mangi_jeep_captain" {
+    set "Description" {
+        set "m_DefaultTranslation" "A Mangi Security Service jeep carrying a Strike Captain and escort."
+    }
+    set "ReqCampaignProgress" {
+        set "x" 0
+    }
+    set "ContainedEntityOnSpawn" "enemy.wmgfl_mangi_captain"
+    clear "Loot"
+    append "Loot" {
+        set "Item" "vehicle.wmgfl_mangi_jeep"
+        set "Count" 1
+    }
+}
+
+clone "EntityTemplate" from="enemy.wmgfl_mangi_jeep" id="enemy.wmgfl_mangi_jeep_spotter" {
+    set "Description" {
+        set "m_DefaultTranslation" "A Mangi Security Service jeep carrying a Spotter team."
+    }
+    set "ReqCampaignProgress" {
+        set "x" 0
+    }
+    set "ContainedEntityOnSpawn" "enemy.wmgfl_mangi_spotter"
+    clear "Loot"
+    append "Loot" {
+        set "Item" "vehicle.wmgfl_mangi_jeep"
+        set "Count" 1
+    }
+}

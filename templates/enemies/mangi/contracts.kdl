@@ -1,0 +1,156 @@
+clone "EnemyActivityTemplate" from="enemy_activity.constructs_doomsday_cultists" id="enemy_activity.wmgfl_mangi_patrol" {
+    set "Icon" asset="mangi/modifier"
+    set "Name" {
+        set "m_DefaultTranslation" "Mangi Patrol"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            The Pirates have spent their loot on professionals and hired a Mangi Security Service patrol.
+
+            - Add $1 Mangi squads in jeeps to each following mission in this operation.
+            - The Pirates pay for them with part of their starting army.
+            """
+        clear "m_Placeholders"
+        append "m_Placeholders" "3"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Add $1 Mangi squads in jeeps to each following mission in this operation. The Pirates pay for them with part of their starting army."
+        clear "m_Placeholders"
+        append "m_Placeholders" "3"
+    }
+    // Four won operations. Vanilla gives 2.5 progress for a won one and 0.2 for a failed one.
+    set "ReqCampaignProgress" {
+        set "x" 10
+    }
+
+    clear "Effects"
+    // MangiContractSystem charges the host for these units, found by the id of this template.
+    append "Effects" type="AddAuxiliaryUnitsToMissionsEffect" {
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_operators"
+        set "Count" {
+            set "x" 2
+            set "y" 2
+        }
+        set "Faction" enum="FactionType" "Pirates"
+    }
+    append "Effects" type="AddAuxiliaryUnitsToMissionsEffect" {
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_captain"
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_spotter"
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_operators"
+        set "Count" {
+            set "x" 1
+            set "y" 1
+        }
+        set "Faction" enum="FactionType" "Pirates"
+    }
+}
+
+clone "EnemyActivityTemplate" from="enemy_activity.constructs_doomsday_cultists" id="enemy_activity.wmgfl_mangi_patrol_rogue_army" {
+    set "Icon" asset="mangi/modifier"
+    set "Name" {
+        set "m_DefaultTranslation" "Mangi Patrol"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            The Rogue Army has hired a Mangi Security Service patrol to guard its lines.
+
+            - Add $1 Mangi squads in jeeps to each following mission in this operation.
+            - The Rogue Army pays for them with part of its starting army.
+            """
+        clear "m_Placeholders"
+        append "m_Placeholders" "3"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Add $1 Mangi squads in jeeps to each following mission in this operation. The Rogue Army pays for them with part of its starting army."
+        clear "m_Placeholders"
+        append "m_Placeholders" "3"
+    }
+    // From eight won operations until the Company takes over, so one operation never has both.
+    set "ReqCampaignProgress" {
+        set "x" 20
+        set "y" 39
+    }
+
+    clear "Effects"
+    // MangiContractSystem charges the host for these units, found by the id of this template.
+    append "Effects" type="AddAuxiliaryUnitsToMissionsEffect" {
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_operators"
+        set "Count" {
+            set "x" 2
+            set "y" 2
+        }
+        set "Faction" enum="FactionType" "RogueArmy"
+    }
+    append "Effects" type="AddAuxiliaryUnitsToMissionsEffect" {
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_captain"
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_spotter"
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_operators"
+        set "Count" {
+            set "x" 1
+            set "y" 1
+        }
+        set "Faction" enum="FactionType" "RogueArmy"
+    }
+}
+
+clone "EnemyActivityTemplate" from="enemy_activity.constructs_doomsday_cultists" id="enemy_activity.wmgfl_mangi_company" {
+    set "Icon" asset="mangi/modifier"
+    set "Name" {
+        set "m_DefaultTranslation" "Mangi Company"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            The Rogue Army has hired a full Mangi Security Service company to hold its lines.
+
+            - Add $1 Mangi squads in jeeps to each following mission in this operation.
+            - The Rogue Army pays for them with part of its starting army.
+            """
+        clear "m_Placeholders"
+        append "m_Placeholders" "5"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "Add $1 Mangi squads in jeeps to each following mission in this operation. The Rogue Army pays for them with part of its starting army."
+        clear "m_Placeholders"
+        append "m_Placeholders" "5"
+    }
+    // Sixteen won operations. Vanilla gives 2.5 progress for a won one and 0.2 for a failed one.
+    set "ReqCampaignProgress" {
+        set "x" 40
+    }
+
+    clear "Effects"
+    // MangiContractSystem charges the host for these units, found by the id of this template.
+    append "Effects" type="AddAuxiliaryUnitsToMissionsEffect" {
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_operators"
+        set "Count" {
+            set "x" 3
+            set "y" 3
+        }
+        set "Faction" enum="FactionType" "RogueArmy"
+    }
+    append "Effects" type="AddAuxiliaryUnitsToMissionsEffect" {
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_spotter"
+        set "Count" {
+            set "x" 1
+            set "y" 1
+        }
+        set "Faction" enum="FactionType" "RogueArmy"
+    }
+    append "Effects" type="AddAuxiliaryUnitsToMissionsEffect" {
+        append "PossibleTemplates" "enemy.wmgfl_mangi_jeep_captain"
+        set "Count" {
+            set "x" 1
+            set "y" 1
+        }
+        set "Faction" enum="FactionType" "RogueArmy"
+    }
+}
+
+patch "FactionTemplate" "faction.pirates" {
+    append "EnemyActivities" "enemy_activity.wmgfl_mangi_patrol"
+}
+
+patch "FactionTemplate" "faction.rogue_army" {
+    append "EnemyActivities" "enemy_activity.wmgfl_mangi_patrol_rogue_army"
+    append "EnemyActivities" "enemy_activity.wmgfl_mangi_company"
+}

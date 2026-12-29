@@ -1,0 +1,60 @@
+clone "PerkTemplate" from="perk.sprint" id="perk.wmgfl_mangi_sprint" {
+    // Vanilla gives Sprint no AI, so no enemy would ever use it. The jetpack's AI picks a landing
+    // tile near an opponent and uses whichever skill carries it. MangiAdvanceSystem then picks the
+    // tile and scores it.
+    set "AIConfig" type="Jetpack" {
+        set "ScoreMult" 2.5
+        set "InfluencesPositioning" #false
+        set "DistanceToOpponent" 4
+    }
+}
+
+clone "SkillTemplate" from="active.pirate_jetpack" id="active.wmgfl_mangi_jetpack" {
+    set "Title" {
+        set "m_DefaultTranslation" "Jetpack"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Fly up to $1 tiles."
+    }
+    // The pirates' own config lands them 2 tiles from an opponent, which is no place for a sniper.
+    set "AIConfig" type="Jetpack" {
+        set "ScoreMult" 2.5
+        set "InfluencesPositioning" #false
+        set "DistanceToOpponent" 9
+    }
+}
+
+clone "SkillTemplate" from="active.throw_smoke_grenade_limited" id="active.wmgfl_mangi_launch_smoke" {
+    // The hand grenade is the base because the AI knows how to use it: it looks for an empty tile
+    // on the line between a threatened ally and a known opponent. The mortar's smoke has no AI.
+    set "Title" {
+        set "m_DefaultTranslation" "Launch Smoke Grenade"
+    }
+    set "AIConfig" type="CreateLOSBlocker" {
+        set "ScoreMult" 1.5
+        set "InfluencesPositioning" #true
+    }
+    set "Uses" 2
+    set "IsOverridingRanges" #true
+    set "MinRange" 3
+    set "IdealRange" 5
+    set "MaxRange" 10
+    // Fired from the launcher by its carrier, as its frag round is.
+    set "ExecutingElement" enum="ExecutingElementType" "SpecialOnly"
+    set "AnimationType" enum="AnimationType" "ShootSingle"
+    set "AimingType" enum="AimingType" "Aiming"
+    set "MuzzleType" enum="MuzzleType" "Muzzle"
+    set "DelayAfterAnimationTrigger" 0.0
+    set "ProjectileData" {
+        set "TimeScale" 0.2
+        set "UseTimeScaleBasedOnDistance" #false
+        set "UseCustomEasingCurve" #false
+    }
+    // The grenade held in the left hand.
+    remove "EventHandlers" index=1
+}
+
+clone "WeaponTemplate" from="specialweapon.grenade_launcher_gr331" id="specialweapon.wmgfl_mangi_launcher" {
+    append "SkillsGranted" "active.wmgfl_mangi_launch_smoke"
+    set "MaxRange" 10
+}

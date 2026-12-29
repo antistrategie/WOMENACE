@@ -1,0 +1,215 @@
+clone "EntityTemplate" from="enemy.rogue_army_storm_troopers" id="enemy.wmgfl_mangi_operators" {
+    set "Title" {
+        set "m_DefaultTranslation" "Mangi Operators"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Mangi Security Service contractors. They pin a position from afar, then close in behind grenades and a Mecha-Hound."
+    }
+    set "SpeakerTemplate" "wmgfl_mangi_operators_speaker"
+    set "Badge" asset="mangi/badge_operators"
+    set "PreviewMapIcon" asset="mangi/marker_operators"
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "ChanceForFemaleElements" 0
+    set "ArmyPointCost" 210
+    set "ReqCampaignProgress" {
+        set "x" 0
+    }
+
+    set "AIRole" {
+        set "InflictDamage" 3.0
+        set "InflictSuppression" 4.0
+    }
+
+    set "Properties" {
+        set "MinElements" 6
+        set "MaxElements" 6
+        set "HitpointsPerElement" 12
+        set "Accuracy" 55.0
+        set "DefenseMult" 1.0
+        set "Discipline" 75.0
+        set "Vision" 10
+    }
+
+    clear "Items"
+    append "Items" "weapon.wmgfl_mangi_ak12"
+    append "Items" "accessory.frag_grenade_tier2"
+    append "Items" "accessory.flashbang"
+    append "Items" "armor.wmgfl_mangi_plating"
+    clear "Loot"
+    append "Loot" {
+        set "Item" "armor.player_class_3_operator"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "commodity.rogue_army_trash_weapon_parts"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "accessory.frag_grenade_tier2"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "accessory.flashbang"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "commodity.wmgfl_calibration_core"
+        set "Count" 1
+        set "OverrideDefaultDropChance" #true
+        set "DropChance" 5
+    }
+
+    clear "Skills"
+    append "Skills" "perk.minimize_silhouette"
+    append "Skills" "perk.athletic"
+    append "Skills" "perk.wmgfl_mangi_sprint"
+    append "Skills" "active.wmgfl_mangi_deploy_hound"
+}
+
+clone "EntityTemplate" from="enemy.rogue_army_storm_troopers" id="enemy.wmgfl_mangi_captain" {
+    set "Title" {
+        set "m_DefaultTranslation" "Mangi Strike Captain"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A Mangi Security Service captain and escort. They lead the advance with smoke, a grenade launcher and a whistle."
+    }
+    set "SpeakerTemplate" "wmgfl_mangi_captain_speaker"
+    set "Badge" asset="mangi/badge_captain"
+    set "PreviewMapIcon" asset="mangi/marker_captain"
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "ChanceForFemaleElements" 0
+    set "ArmyPointCost" 230
+    set "ReqCampaignProgress" {
+        set "x" 0
+    }
+
+    set "AIRole" {
+        set "SafetyScale" 0.8
+        set "InflictDamage" 2.5
+        set "InflictSuppression" 3.0
+    }
+
+    set "Properties" {
+        set "MinElements" 5
+        set "MaxElements" 5
+        set "HitpointsPerElement" 12
+        set "Accuracy" 65.0
+        set "DefenseMult" 1.0
+        set "Discipline" 80.0
+        set "Vision" 10
+    }
+
+    clear "Items"
+    append "Items" "weapon.wmgfl_mangi_ak12"
+    append "Items" "specialweapon.wmgfl_mangi_launcher"
+    append "Items" "accessory.disposable_rocket_launcher"
+    append "Items" "armor.wmgfl_mangi_plating_captain"
+    clear "Loot"
+    append "Loot" {
+        set "Item" "armor.player_class_3_operator"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "commodity.rogue_army_trash_weapon_parts"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "specialweapon.grenade_launcher_gr331"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "accessory.disposable_rocket_launcher"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "commodity.wmgfl_calibration_core"
+        set "Count" 1
+        set "OverrideDefaultDropChance" #true
+        set "DropChance" 5
+    }
+
+    clear "Skills"
+    append "Skills" "perk.minimize_silhouette"
+    append "Skills" "perk.athletic"
+    append "Skills" "perk.wmgfl_mangi_sprint"
+    append "Skills" "active.wmgfl_mangi_whistle"
+}
+
+clone "EntityTemplate" from="enemy.rogue_army_storm_troopers" id="enemy.wmgfl_mangi_spotter" {
+    set "Title" {
+        set "m_DefaultTranslation" "Mangi Spotter"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A Mangi Security Service sniper team. It marks and shoots targets from afar, and its jetpack takes it away from anyone who comes close."
+    }
+    set "SpeakerTemplate" "wmgfl_mangi_spotter_speaker"
+    set "Badge" asset="mangi/badge_spotter"
+    set "PreviewMapIcon" asset="mangi/marker_spotter"
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "ChanceForFemaleElements" 0
+    set "ArmyPointCost" 200
+    set "ReqCampaignProgress" {
+        set "x" 0
+    }
+
+    set "AIRole" {
+        set "SafetyScale" 1.25
+        set "ZoneImportanceWeight" 0.5
+        set "IsAllowedToEvadeEnemies" #true
+        set "AttemptToStayOutOfSight" #false
+        set "InflictDamage" 3.0
+        set "InflictSuppression" 2.0
+    }
+
+    set "Properties" {
+        set "MinElements" 2
+        set "MaxElements" 2
+        set "HitpointsPerElement" 12
+        set "Accuracy" 65.0
+        set "DefenseMult" 1.0
+        set "Discipline" 70.0
+        set "Vision" 10
+    }
+
+    clear "Items"
+    append "Items" "weapon.wmgfl_mangi_ak12"
+    append "Items" "specialweapon.wmgfl_mangi_sniper_rifle"
+    append "Items" "accessory.wmgfl_mangi_jetpack"
+    append "Items" "accessory.target_designator"
+    append "Items" "accessory.binoculars"
+    append "Items" "armor.wmgfl_mangi_plating_spotter"
+    clear "Loot"
+    append "Loot" {
+        set "Item" "armor.player_class_3_operator"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "accessory.binoculars"
+        set "Count" 1
+    }
+    append "Loot" {
+        set "Item" "accessory.target_designator"
+        set "Count" 1
+        set "OverrideDefaultDropChance" #true
+        set "DropChance" 10
+    }
+    append "Loot" {
+        set "Item" "commodity.wmgfl_calibration_core"
+        set "Count" 1
+        set "OverrideDefaultDropChance" #true
+        set "DropChance" 5
+    }
+
+    clear "Skills"
+    append "Skills" "perk.minimize_silhouette"
+    append "Skills" "perk.solid_grouping"
+}

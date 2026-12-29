@@ -1,0 +1,25 @@
+clone "SpeakerTemplate" from="enemy.rogue_army_infantry" id="wmgfl_mangi_operators_speaker" {
+    // The tag the barks in barks.kdl pick their speaker by. It carries no wmgfl token, because the
+    // Doll systems read one as a Doll.
+    set "Tags" "mangi"
+    set "Nickname" {
+        set "m_DefaultTranslation" "Mangi Operator"
+    }
+    set "BarkImage" asset="mangi/bark_operators"
+}
+
+clone "SpeakerTemplate" from="enemy.rogue_army_infantry" id="wmgfl_mangi_captain_speaker" {
+    set "Tags" "mangi"
+    set "Nickname" {
+        set "m_DefaultTranslation" "Mangi Captain"
+    }
+    set "BarkImage" asset="mangi/bark_captain"
+}
+
+clone "SpeakerTemplate" from="enemy.rogue_army_infantry" id="wmgfl_mangi_spotter_speaker" {
+    set "Tags" "mangi"
+    set "Nickname" {
+        set "m_DefaultTranslation" "Mangi Spotter"
+    }
+    set "BarkImage" asset="mangi/bark_spotter"
+}

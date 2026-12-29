@@ -1,0 +1,281 @@
+clone "MovementType" from="movement_type.alien_01" id="movement_type.wmgfl_mangi_hound" {
+    // The model has no vaulting clip to carry it over an obstacle. The hovermine crosses this way.
+    set "VaultMode" enum="VaultMode" "OnlyTrigger"
+    // At twice GFL2's size, and with the run at twice its rate, the legs cover 8.4 m/s.
+    set "MovementSpeed" 8.0
+    set "MovementSpeedSlow" 6.0
+}
+
+clone "ElementAnimatorTemplate" from="animator.construct_soldier" id="animator.wmgfl_mangi_hound" {
+    set "DeathBehaviour" enum="AnimatorDeathBehaviour" "DeathAnimations"
+}
+
+clone "SkillTemplate" from="active.alien_stab_attack" id="active.wmgfl_mangi_hound_bite" {
+    set "Title" {
+        set "m_DefaultTranslation" "Bite"
+    }
+    clear "SoundsOnUse"
+    // The pounce is at full stretch 0.23 to 0.25 s into its clip.
+    set "DelayAfterAnimationTrigger" 0.25
+    set "EventHandlers" index=0 {
+        set "Damage" 20.0
+        set "ArmorPenetration" 30.0
+        set "DamageToArmorDurability" 20.0
+        set "DismemberChance" 0
+    }
+}
+
+clone "EntityTemplate" from="enemy.construct_soldier_tier1" id="enemy.wmgfl_mangi_hound" {
+    // Never counts as an enemy left to clear, as a hovermine does not.
+    set "IsIgnoredInActorCount" #true
+    set "MovementEffectOverrides2" #null
+    set "SpeakerTemplate" #null
+    set "AnimationSoundTemplate" #null
+    clear "AttachedPrefabs"
+    set "Title" {
+        set "m_DefaultTranslation" "Mecha-Hound"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A Mangi Security Service attack dog. It runs its target down and bites."
+    }
+    set "AnimatorTemplate" "animator.wmgfl_mangi_hound"
+    set "MovementType" "movement_type.wmgfl_mangi_hound"
+    set "VisualPositioning" enum="TilePositioning" "Default"
+    set "Badge" asset="mangi/badge_hound"
+    set "PreviewMapIcon" asset="mangi/marker_hound"
+    // Twice GFL2's size, about 0.5 m tall, or it is lost on MENACE's 8 m tiles.
+    set "Scale" {
+        set "x" 2.0
+        set "y" 2.0
+    }
+    set "OverrideScaleForSquadLeader" #false
+    set "ScaleOffsetSquadLeader" 0.0
+    clear "Tags"
+    append "Tags" "infantry"
+    append "Tags" "short_range"
+    set "ArmyPointCost" 0
+
+    // A small alien's role, and a hovermine's disregard for distance and its own safety. It
+    // hunts on its own turn and never holds a zone, takes cover or backs off.
+    set "AIRole" {
+        set "TargetFriendlyFireValueMult" 0.5
+        set "UtilityScale" 2.0
+        set "UtilityThresholdScale" 0.1
+        set "SafetyScale" 0.0
+        set "DistanceScale" 0.1
+        set "FriendlyFirePenalty" 0.25
+        set "ZoneImportanceWeight" 0.0
+        set "IsAllowedToEvadeEnemies" #false
+        set "AttemptToStayOutOfSight" #false
+        set "PeekInAndOutOfCover" #false
+        set "UseAoeAgainstSingleTargets" #false
+        set "Move" 1.0
+        set "InflictDamage" 4.0
+        set "InflictSuppression" 0.0
+        set "Stun" 0.0
+        set "AvoidOpponents" #false
+        set "CoverAgainstOpponents" #false
+        set "ThreatFromOpponents" #false
+    }
+
+    set "Properties" {
+        set "MinElements" 1
+        set "MaxElements" 1
+        set "HitpointsPerElement" 25
+        set "Armor" 30
+        set "ArmorSide" 30
+        set "ArmorBack" 30
+        set "ArmorDurabilityPerElement" 30.0
+        set "Accuracy" 60.0
+        set "Discipline" 90.0
+        set "Vision" 9
+        set "Concealment" 0
+    }
+
+    clear "Items"
+    clear "Loot"
+    clear "Skills"
+    append "Skills" "active.wmgfl_mangi_hound_bite"
+    append "Skills" "perk.minimize_silhouette"
+    append "Skills" "perk.disruptive_fire"
+}
+
+clone "SkillTemplate" from="active.shoot_floater_carrier" id="active.wmgfl_mangi_deploy_hound" {
+    set "Title" {
+        set "m_DefaultTranslation" "Deploy Mecha-Hound"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Send a Mecha-Hound onto the battlefield."
+    }
+    // The Construct carrier's hovermine launch, with the AI vanilla enemies use it by.
+    set "AIConfig" type="SpawnHovermine" {
+        set "ScoreMult" 1.5
+        set "InfluencesPositioning" #true
+        set "IdealRangeToOpponents" 4
+        set "PreferredRangeToOpponents" 7
+        set "MaxRangeToOpponents" 10
+    }
+    set "ActionPointCost" 40
+    set "IsLimitedUses" #true
+    set "Uses" 1
+    set "MinRange" 1
+    set "IdealRange" 1
+    set "MaxRange" 2
+    set "IsLineOfFireNeeded" #false
+    set "CanHitAnotherTile" #false
+    set "ScatterChance" 0
+
+    // The hound hops in on its own entry clip, so nothing is thrown, fired or hit.
+    set "ProjectileData" #null
+    set "ExecutingElement" enum="ExecutingElementType" "OneAtRandom"
+    set "AnimationType" enum="AnimationType" "None"
+    set "AimingType" enum="AimingType" "None"
+    set "DelayAfterAnimationTrigger" 0.25
+    set "MuzzleEffect" #null
+    set "CameraEffectOnPlayerHit" enum="CameraEffectType" "None"
+    clear "SoundsOnHit"
+    set "DefaultSoundOnImpact" {
+        set "bankId" 0
+        set "itemId" 0
+    }
+    set "ImpactOnSurface" index=0 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=1 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=2 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=3 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=4 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=5 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=6 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=7 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=8 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=9 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=10 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=11 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=12 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+    set "ImpactOnSurface" index=13 {
+        set "ImpactEffect" #null
+        set "Decals" #null
+        set "DecalChance" 0
+        set "SoundOnImpact" {
+            set "bankId" 0
+            set "itemId" 0
+        }
+    }
+
+    clear "Tags"
+    append "Tags" "deployable"
+    append "Tags" "utility"
+    // Not a minion, so the hound is an enemy of its own with its own turn and AI, as the hovermine
+    // is. Uses allows one for each squad and mission, so no limit is set on the hounds in play.
+    set "EventHandlers" index=0 {
+        set "EntityToSpawn" "enemy.wmgfl_mangi_hound"
+        set "SpawnAsMinion" enum="MinionType" "None"
+        set "SkipFirstTurnForSpawnedEntity" #true
+        set "SetParameterOnSpawn" #null
+        set "SpawnLimit" 0
+        set "HideIfSpawnLimitReached" #false
+    }
+}

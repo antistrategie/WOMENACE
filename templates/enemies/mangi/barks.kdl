@@ -1,0 +1,119 @@
+clone "ConversationTemplate" from="Pirate_Heavy/pirate_heavies_introduce_themselves" id="Mangi/sighted_by_doll" {
+    // The barks every Mangi unit shares, quoted from what Mangi troopers say in GFL2's story. They
+    // have no voice, and vanilla shows a silent bark for two seconds, so the lines are short.
+    set "Active" #true
+    // Only a Doll's speaker carries a weapon class tag. The check replaces vanilla's that it is her
+    // turn, because Mangi squads leave their jeeps, and so come into sight, on their own.
+    set "Roles" index=0 {
+        set "m_SerializedRequirements" index=1 type="HasOneTag" {
+            set "Tags" "wmgfl_class_ar wmgfl_class_smg wmgfl_class_rifle wmgfl_class_mg wmgfl_class_blade wmgfl_class_shotgun wmgfl_class_hg"
+        }
+    }
+    set "Roles" index=1 {
+        set "m_SerializedRequirements" index=0 type="HasOneTag" {
+            set "Tags" "mangi"
+        }
+    }
+    set "Condition" {
+        set "ExpressionStr" ""
+    }
+    set "Priority" 14
+    set "Nodes" {
+        clear "m_SerializedNodes"
+        append "m_SerializedNodes" type="VARIATION" {
+            append "Variations" {
+                append "m_SerializedNodes" type="SAY" {
+                    set "Sound" {
+                        set "bankId" 0
+                        set "itemId" 0
+                    }
+                    set "RoleGuid" "Discovered"
+                    set "Text" "You, the Doll up ahead! You're surrounded!"
+                }
+            }
+        }
+        append "m_SerializedNodes" type="EMPTY" {}
+    }
+}
+
+clone "ConversationTemplate" from="Pirates/enemy_suppressed" id="Mangi/enemy_suppressed" {
+    set "Active" #true
+    set "Roles" index=1 {
+        set "m_SerializedRequirements" index=4 type="HasOneTag" {
+            set "Tags" "mangi"
+        }
+    }
+    set "Repetitions" 2
+    set "Nodes" {
+        clear "m_SerializedNodes"
+        append "m_SerializedNodes" type="VARIATION" {
+            append "Variations" {
+                append "m_SerializedNodes" type="SAY" {
+                    set "Sound" {
+                        set "bankId" 0
+                        set "itemId" 0
+                    }
+                    set "RoleGuid" "Pirate"
+                    set "Text" "Drop your weapon and cease resistance immediately!"
+                }
+            }
+        }
+        append "m_SerializedNodes" type="EMPTY" {}
+    }
+}
+
+clone "ConversationTemplate" from="Pirates/taking_fire" id="Mangi/taking_fire" {
+    set "Active" #true
+    set "Roles" index=0 {
+        set "m_SerializedRequirements" index=2 type="HasOneTag" {
+            set "Tags" "mangi"
+        }
+    }
+    // One above a Doll's own bark for hitting an enemy, which would mostly be picked instead.
+    set "Priority" 15
+    set "Repetitions" 2
+    set "Nodes" {
+        clear "m_SerializedNodes"
+        append "m_SerializedNodes" type="VARIATION" {
+            append "Variations" {
+                append "m_SerializedNodes" type="SAY" {
+                    set "Sound" {
+                        set "bankId" 0
+                        set "itemId" 0
+                    }
+                    set "RoleGuid" "Damaged"
+                    set "Text" "Contact! Contact! We're taking fire!"
+                }
+            }
+        }
+        append "m_SerializedNodes" type="EMPTY" {}
+    }
+}
+
+clone "ConversationTemplate" from="Pirates/morale_wavering" id="Mangi/wavering" {
+    set "Active" #true
+    set "Roles" index=0 {
+        set "m_SerializedRequirements" index=2 type="HasOneTag" {
+            set "Tags" "mangi"
+        }
+    }
+    // A squad mostly wavers as it is hit, so this stands above the bark for taking fire.
+    set "Priority" 16
+    set "Repetitions" 1
+    set "Nodes" {
+        clear "m_SerializedNodes"
+        append "m_SerializedNodes" type="VARIATION" {
+            append "Variations" {
+                append "m_SerializedNodes" type="SAY" {
+                    set "Sound" {
+                        set "bankId" 0
+                        set "itemId" 0
+                    }
+                    set "RoleGuid" "Wavering"
+                    set "Text" "Requesting support! Requesting support!"
+                }
+            }
+        }
+        append "m_SerializedNodes" type="EMPTY" {}
+    }
+}
