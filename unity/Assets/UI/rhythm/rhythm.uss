@@ -1,0 +1,339 @@
+/* The rhythm game. Sizes are panel units, 1280 x 720 at any resolution of that shape. The pictures
+   are drawn by scripts/rhythm/make_ui.py, most of them white for a tint here to colour.
+   Every rule names the root as well, which puts it above vanilla's own for buttons and labels.
+   The game blends in linear light, where a pale colour at a low opacity over the dark comes out far
+   brighter than its numbers say, so whatever lies flat on the lanes is a solid colour. */
+.wm-rhythm { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; background-color: rgb(5, 7, 9); color: rgb(196, 211, 214); font-size: 15px; }
+.wm-rhythm Label { margin: 0; padding: 0; }
+.wm-rhythm .wm-rhythm-display { -unity-font-definition: url("../fonts/Tektur-ExtraBold-SDF.asset"); }
+.wm-rhythm .wm-rhythm-fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.wm-rhythm .wm-rhythm-title { position: absolute; left: 44px; top: 34px; font-size: 30px; color: rgb(255, 255, 255); text-shadow: 0 2px 8px rgba(5, 3, 12, 0.8); }
+.wm-rhythm .wm-rhythm-heading { font-size: 34px; color: rgb(255, 255, 255); margin-bottom: 26px; }
+.wm-rhythm .wm-rhythm-say { font-size: 16px; white-space: normal; margin-top: 22px; }
+
+.wm-rhythm .wm-rhythm-button { margin: 0; padding: 11px 26px; min-width: 0; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); background-image: url("plate.png"); -unity-slice-left: 32; -unity-slice-top: 32; -unity-slice-right: 32; -unity-slice-bottom: 32; -unity-slice-scale: 0.5px; -unity-background-image-tint-color: rgb(30, 45, 51); color: rgb(236, 232, 251); font-size: 17px; -unity-text-align: middle-center; -unity-font-definition: url("../fonts/Tektur-ExtraBold-SDF.asset"); transition-property: -unity-background-image-tint-color; transition-duration: 0.12s; transition-timing-function: ease-out; }
+.wm-rhythm .wm-rhythm-button:hover { -unity-background-image-tint-color: rgb(58, 84, 93); color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-button.wm-rhythm-go, .wm-rhythm .wm-rhythm-button.wm-rhythm-button--at { -unity-background-image-tint-color: rgb(255, 91, 31); color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-button.wm-rhythm-go { font-size: 22px; padding: 12px 40px; }
+.wm-rhythm .wm-rhythm-button.wm-rhythm-go:hover, .wm-rhythm .wm-rhythm-button.wm-rhythm-button--at:hover { -unity-background-image-tint-color: rgb(255, 122, 66); }
+.wm-rhythm .wm-rhythm-button:disabled { opacity: 0.35; }
+.wm-rhythm .wm-rhythm-corner { position: absolute; right: 40px; bottom: 30px; flex-direction: row; align-items: center; }
+.wm-rhythm .wm-rhythm-corner .wm-rhythm-button { margin-left: 12px; }
+
+/* ---- behind everything ---- */
+.wm-rhythm .wm-rhythm-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.wm-rhythm .wm-rhythm-sky { position: absolute; left: -40px; right: -40px; top: -20px; bottom: 20px; background-image: url("sky.png"); -unity-background-scale-mode: scale-and-crop; }
+/* It fills the stage picture's opening, whose edges are the towers', the beam's and the floor's, and goes a
+   little behind each. RhythmScreen knows how far its left edge is from the middle. */
+.wm-rhythm .wm-rhythm-screen { position: absolute; left: 50%; margin-left: -522px; width: 1018px; top: 5%; bottom: 35.6%; overflow: hidden; background-color: rgb(9, 8, 14); }
+.wm-rhythm .wm-rhythm-screen-cover { position: absolute; left: 105px; top: 45px; width: 206px; height: 206px; border-width: 3px; border-color: rgb(141, 139, 144); -unity-background-scale-mode: scale-and-crop; }
+.wm-rhythm .wm-rhythm-screen-dark { background-color: rgb(9, 8, 14); }
+.wm-rhythm .wm-rhythm-stage-picture { position: absolute; left: 50%; top: -4px; bottom: -2px; width: 2821px; margin-left: -1410px; background-image: url("stage.png"); -unity-background-scale-mode: stretch-to-fill; }
+.wm-rhythm .wm-rhythm-lamps { position: absolute; left: 50%; top: 0; width: 0; height: 0; }
+.wm-rhythm .wm-rhythm-beam { position: absolute; width: 230px; height: 640px; margin-left: -115px; background-image: url("beam.png"); -unity-background-image-tint-color: rgb(255, 184, 115); transform-origin: 50% 0; }
+.wm-rhythm .wm-rhythm-flare { position: absolute; width: 150px; height: 150px; margin-left: -75px; margin-top: -75px; background-image: url("glow.png"); -unity-background-image-tint-color: rgb(255, 178, 104); }
+.wm-rhythm .wm-rhythm-mote { position: absolute; top: 0; background-image: url("glow.png"); -unity-background-image-tint-color: rgb(255, 200, 120); }
+
+/* A dancer stands on the bottom edge of her box, which is as tall as she is. */
+.wm-rhythm .wm-rhythm-dancers { position: absolute; left: 50%; bottom: 146px; width: 0; height: 0; transition-property: opacity; transition-duration: 0.35s; transition-timing-function: ease-out; }
+.wm-rhythm .wm-rhythm-dancers--away { opacity: 0; }
+.wm-rhythm .wm-rhythm-dancer { position: absolute; bottom: 0; width: 246px; height: 206px; margin-left: -123px; }
+.wm-rhythm .wm-rhythm-shadow { position: absolute; bottom: -15px; width: 190px; height: 38px; margin-left: -95px; background-image: url("glow.png"); -unity-background-image-tint-color: rgba(0, 0, 0, 0.75); }
+.wm-rhythm .wm-rhythm-dancer-left, .wm-rhythm .wm-rhythm-shadow-left { left: -392px; }
+.wm-rhythm .wm-rhythm-dancer-right, .wm-rhythm .wm-rhythm-shadow-right { left: 392px; }
+.wm-rhythm .wm-rhythm-back--failed .wm-rhythm-dancer-left, .wm-rhythm .wm-rhythm-back--failed .wm-rhythm-shadow-left { left: 120px; }
+.wm-rhythm .wm-rhythm-back--result .wm-rhythm-dancers { display: none; }
+
+.wm-rhythm .wm-rhythm-backstage { display: none; background-image: url("backstage.png"); -unity-background-scale-mode: scale-and-crop; -unity-background-image-tint-color: rgb(150, 146, 158); }
+.wm-rhythm .wm-rhythm-back--backstage .wm-rhythm-backstage { display: flex; }
+.wm-rhythm .wm-rhythm-back--backstage .wm-rhythm-theatre { display: none; }
+.wm-rhythm .wm-rhythm-figure { position: absolute; background-image: url("yoohee.png"); -unity-background-scale-mode: scale-to-fit; }
+.wm-rhythm .wm-rhythm-back--backstage .wm-rhythm-figure { left: -10px; top: 40px; width: 660px; height: 660px; }
+.wm-rhythm .wm-rhythm-back--result .wm-rhythm-figure { right: -290px; top: -20px; width: 1180px; height: 1180px; }
+
+.wm-rhythm .wm-rhythm-shade-down { position: absolute; left: 0; right: 0; bottom: 0; height: 270px; background-image: url("shade_down.png"); -unity-background-scale-mode: stretch-to-fill; -unity-background-image-tint-color: rgba(5, 7, 9, 0.92); }
+.wm-rhythm .wm-rhythm-back--stage .wm-rhythm-shade-down { height: 170px; -unity-background-image-tint-color: rgba(5, 7, 9, 0.8); }
+.wm-rhythm .wm-rhythm-shade-right { position: absolute; left: 32%; right: 0; top: 0; bottom: 0; background-image: url("shade_right.png"); -unity-background-scale-mode: stretch-to-fill; -unity-background-image-tint-color: rgba(5, 7, 9, 0.86); display: none; }
+.wm-rhythm .wm-rhythm-back--backstage .wm-rhythm-shade-right { display: flex; }
+.wm-rhythm .wm-rhythm-back--failed .wm-rhythm-shade-right, .wm-rhythm .wm-rhythm-back--result .wm-rhythm-shade-right { display: flex; left: 0; right: 30%; scale: -1 1; -unity-background-image-tint-color: rgba(5, 7, 9, 0.94); }
+
+/* ---- songs ---- */
+/* A dance is a row, and opens to its two songs under it. The songs of a closed one have no height, so the
+   list keeps its length as one closes and another opens. */
+.wm-rhythm .wm-rhythm-list { position: absolute; left: 50%; top: 32px; width: 600px; }
+.wm-rhythm .wm-rhythm-dance { margin-bottom: 6px; }
+.wm-rhythm .wm-rhythm-dance-row { flex-direction: row; height: 50px; background-color: rgb(12, 18, 21); }
+.wm-rhythm .wm-rhythm-dance-row:hover { background-color: rgb(22, 32, 37); }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-row { background-color: rgb(26, 38, 44); }
+.wm-rhythm .wm-rhythm-dance-head { flex-grow: 1; flex-direction: row; align-items: center; }
+.wm-rhythm .wm-rhythm-dance-icon { flex-shrink: 0; width: 50px; height: 50px; align-items: center; justify-content: center; background-color: rgb(26, 38, 44); }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-icon { background-color: rgb(255, 91, 31); }
+.wm-rhythm .wm-rhythm-dance-glyph { width: 30px; height: 30px; -unity-background-image-tint-color: rgb(205, 214, 217); }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-glyph { -unity-background-image-tint-color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-glyph-accuracy { background-image: url("glyph_accuracy.png"); }
+.wm-rhythm .wm-rhythm-glyph-damage { background-image: url("glyph_damage.png"); }
+.wm-rhythm .wm-rhythm-glyph-damagereduction { background-image: url("glyph_damagereduction.png"); }
+.wm-rhythm .wm-rhythm-glyph-armourpenetration { background-image: url("glyph_armourpenetration.png"); }
+.wm-rhythm .wm-rhythm-glyph-suppression { background-image: url("glyph_suppression.png"); }
+.wm-rhythm .wm-rhythm-glyph-actionpoints { background-image: url("glyph_actionpoints.png"); }
+.wm-rhythm .wm-rhythm-glyph-criticalchance { background-image: url("glyph_criticalchance.png"); }
+.wm-rhythm .wm-rhythm-dance-name { flex-shrink: 0; white-space: nowrap; font-size: 19px; color: rgb(232, 228, 246); margin-left: 16px; }
+.wm-rhythm .wm-rhythm-dance-amount { flex-shrink: 0; font-size: 19px; color: rgb(255, 138, 87); margin-left: 12px; }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-name { font-size: 22px; color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-amount { font-size: 22px; }
+.wm-rhythm .wm-rhythm-dance-turns { flex-shrink: 0; font-size: 14px; color: rgb(255, 194, 61); margin: 3px 16px 0 10px; }
+.wm-rhythm .wm-rhythm-dance-learn { display: none; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: rgb(169, 188, 193); margin: 3px 16px 0 0; }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-learn--on { display: flex; }
+.wm-rhythm .wm-rhythm-dance-space { flex-grow: 1; }
+.wm-rhythm .wm-rhythm-dance-head .wm-rhythm-pips { margin-right: 13px; }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-head .wm-rhythm-pips { margin-right: 19px; }
+
+.wm-rhythm .wm-rhythm-pips { flex-direction: row; flex-shrink: 0; }
+.wm-rhythm .wm-rhythm-pip { width: 14px; height: 8px; margin-right: 3px; background-color: rgb(70, 86, 92); }
+.wm-rhythm .wm-rhythm-pip--shut { background-color: rgb(35, 45, 49); }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-pip { background-color: rgb(185, 178, 204); }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-pip--shut { background-color: rgb(222, 218, 234); }
+.wm-rhythm .wm-rhythm-pips .wm-rhythm-pip--on { background-color: rgb(255, 91, 31); }
+.wm-rhythm .wm-rhythm-pips--full .wm-rhythm-pip--on { background-color: rgb(255, 194, 61); }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-pips--full .wm-rhythm-pip--on { background-color: rgb(231, 154, 0); }
+
+.wm-rhythm .wm-rhythm-cover { flex-shrink: 0; -unity-background-scale-mode: scale-and-crop; background-color: rgb(42, 36, 54); }
+.wm-rhythm .wm-rhythm-cover--locked { -unity-background-image-tint-color: rgb(92, 96, 100); }
+.wm-rhythm .wm-rhythm-lock { display: none; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin-left: -11px; margin-top: -11px; background-image: url("glyph_lock.png"); }
+.wm-rhythm .wm-rhythm-cover--locked .wm-rhythm-lock { display: flex; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-lock { width: 34px; height: 34px; margin-left: -17px; margin-top: -17px; }
+.wm-rhythm .wm-rhythm-thumb { width: 50px; height: 50px; }
+.wm-rhythm .wm-rhythm-thumb--full { border-width: 3px; border-color: rgb(255, 194, 61); }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-thumb { display: none; }
+
+.wm-rhythm .wm-rhythm-song { flex-direction: row; height: 0; overflow: hidden; background-color: rgb(18, 26, 30); transition-property: height, margin-top; transition-duration: 0.2s; transition-timing-function: ease-out-cubic; }
+.wm-rhythm .wm-rhythm-song:hover { background-color: rgb(28, 40, 46); }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-song { height: 60px; margin-top: 3px; }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-song--on { height: 118px; background-color: rgb(241, 238, 246); }
+.wm-rhythm .wm-rhythm-song-cover { width: 60px; height: 60px; transition-property: width, height; transition-duration: 0.2s; transition-timing-function: ease-out-cubic; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-cover { width: 118px; height: 118px; }
+.wm-rhythm .wm-rhythm-song-words { flex-grow: 1; flex-shrink: 1; padding: 8px 0 0 16px; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-words { padding: 9px 0 0 20px; }
+.wm-rhythm .wm-rhythm-song-line { flex-direction: row; align-items: center; }
+.wm-rhythm .wm-rhythm-song-title { white-space: nowrap; font-size: 19px; color: rgb(232, 228, 246); }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-title { font-size: 24px; color: rgb(12, 10, 18); }
+.wm-rhythm .wm-rhythm-song-say { white-space: nowrap; font-size: 14px; color: rgb(142, 166, 171); margin-top: 1px; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-say { font-size: 15px; color: rgb(91, 85, 112); }
+.wm-rhythm .wm-rhythm-song--locked .wm-rhythm-song-title { color: rgb(127, 146, 152); }
+.wm-rhythm .wm-rhythm-song--locked .wm-rhythm-song-say { color: rgb(255, 177, 140); }
+.wm-rhythm .wm-rhythm-song--on.wm-rhythm-song--locked .wm-rhythm-song-title { color: rgb(91, 85, 112); }
+.wm-rhythm .wm-rhythm-song--on.wm-rhythm-song--locked .wm-rhythm-song-say { color: rgb(190, 58, 8); }
+.wm-rhythm .wm-rhythm-song-facts, .wm-rhythm .wm-rhythm-song-best { display: none; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-facts, .wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-best { display: flex; }
+.wm-rhythm .wm-rhythm-song-facts { font-size: 15px; color: rgb(91, 85, 112); margin-top: 2px; }
+.wm-rhythm .wm-rhythm-song-bpm { margin-left: 14px; }
+.wm-rhythm .wm-rhythm-song-best { height: 24px; margin-top: 3px; }
+.wm-rhythm .wm-rhythm-song-score { font-size: 17px; color: rgb(12, 10, 18); }
+.wm-rhythm .wm-rhythm-song-score--none { color: rgb(120, 113, 140); }
+.wm-rhythm .wm-rhythm-song-full { display: none; flex-shrink: 0; font-size: 13px; color: rgb(26, 18, 4); background-color: rgb(255, 194, 61); padding: 1px 8px; margin-left: 12px; }
+.wm-rhythm .wm-rhythm-song-full--on { display: flex; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-full--beside { display: none; }
+.wm-rhythm .wm-rhythm-song-side { position: absolute; right: 0; top: 0; align-items: flex-end; justify-content: space-between; height: 60px; padding: 9px 22px 11px 10px; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-side { height: 118px; padding: 14px 22px 12px 10px; }
+.wm-rhythm .wm-rhythm-song-level { font-size: 14px; color: rgb(255, 255, 255); padding: 1px 10px; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-level { font-size: 16px; padding: 3px 12px; }
+.wm-rhythm .wm-rhythm-level-easy { background-color: rgb(60, 122, 92); }
+.wm-rhythm .wm-rhythm-level-normal { background-color: rgb(63, 111, 140); }
+.wm-rhythm .wm-rhythm-level-hard { background-color: rgb(216, 48, 79); }
+.wm-rhythm .wm-rhythm-song-worth { align-items: flex-end; }
+.wm-rhythm .wm-rhythm-song-worth .wm-rhythm-pips { margin-right: -3px; }
+.wm-rhythm .wm-rhythm-song-turns { display: none; font-size: 14px; color: rgb(91, 85, 112); margin-top: 3px; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-turns { display: flex; }
+
+.wm-rhythm .wm-rhythm-hints { position: absolute; left: 44px; bottom: 30px; flex-direction: row; align-items: center; }
+.wm-rhythm .wm-rhythm-hint-key { font-size: 13px; padding: 4px 9px; margin-right: 8px; color: rgb(255, 255, 255); background-color: rgb(30, 45, 51); }
+.wm-rhythm .wm-rhythm-hint { font-size: 14px; margin-right: 24px; }
+
+/* ---- how to play ---- */
+.wm-rhythm .wm-rhythm-howto { align-items: center; justify-content: center; }
+.wm-rhythm .wm-rhythm-howto-sheet { width: 1064px; padding: 28px 36px 30px 36px; background-color: rgb(9, 13, 16); }
+.wm-rhythm .wm-rhythm-howto-sheet .wm-rhythm-heading { margin-bottom: 18px; }
+.wm-rhythm .wm-rhythm-howto-parts { flex-direction: row; justify-content: space-between; }
+.wm-rhythm .wm-rhythm-howto-part { width: 312px; }
+/* A rig is laid out at its size on the stage, its lower 440, and made smaller whole. */
+.wm-rhythm .wm-rhythm-howto-picture { flex-shrink: 0; width: 312px; height: 298px; overflow: hidden; }
+.wm-rhythm .wm-rhythm-howto-rig { position: absolute; left: 0; top: 0; width: 460px; height: 440px; transform-origin: 0 0; scale: 0.678 0.678; }
+.wm-rhythm .wm-rhythm-howto-rig--short .wm-rhythm-key { top: 68px; font-size: 25px; }
+.wm-rhythm .wm-rhythm-howto-rig .wm-rhythm-life { height: 220px; overflow: hidden; }
+.wm-rhythm .wm-rhythm-howto-rig .wm-rhythm-strength { height: 220px; }
+.wm-rhythm .wm-rhythm-howto-rig .wm-rhythm-strength-cell, .wm-rhythm .wm-rhythm-howto-rig .wm-rhythm-strength-fill { height: 38px; }
+.wm-rhythm .wm-rhythm-howto-names { position: absolute; left: 0; right: 0; top: 0; height: 40px; padding: 0 56px; flex-direction: row; justify-content: space-between; background-color: rgb(9, 13, 16); font-size: 22px; color: rgb(214, 226, 228); }
+.wm-rhythm .wm-rhythm-howto-name { font-size: 21px; color: rgb(255, 255, 255); margin-top: 16px; }
+.wm-rhythm .wm-rhythm-howto-say { font-size: 17px; white-space: normal; margin-top: 4px; }
+.wm-rhythm .wm-rhythm-howto-close { align-self: flex-end; margin-top: 18px; }
+
+/* ---- settings ---- */
+/* A solid sheet over the right of the room, whose clutter would show through anything thinner. */
+.wm-rhythm .wm-rhythm-column { position: absolute; left: 584px; right: 0; top: 0; bottom: 0; padding: 72px 40px 0 48px; background-color: rgb(9, 13, 16); }
+.wm-rhythm .wm-rhythm-setting { flex-direction: row; align-items: center; height: 62px; border-bottom-width: 1px; border-bottom-color: rgba(190, 180, 230, 0.16); }
+.wm-rhythm .wm-rhythm-setting-name { width: 156px; font-size: 17px; color: rgb(236, 232, 251); }
+.wm-rhythm .wm-rhythm-setting-value { width: 92px; font-size: 20px; color: rgb(255, 255, 255); -unity-text-align: middle-center; }
+.wm-rhythm .wm-rhythm-step { width: 46px; padding: 9px 0; font-size: 19px; }
+.wm-rhythm .wm-rhythm-choice { width: 92px; padding: 11px 0; margin-right: 8px; }
+.wm-rhythm .wm-rhythm-keys { flex-direction: row; margin-right: 12px; }
+.wm-rhythm .wm-rhythm-key-button { min-width: 58px; padding: 11px 10px; margin-right: 8px; }
+
+/* ---- the lanes ---- */
+.wm-rhythm .wm-rhythm-hud { opacity: 0; transition-property: opacity; transition-duration: 0.35s; transition-timing-function: ease-out; }
+.wm-rhythm .wm-rhythm-hud--in { opacity: 1; }
+.wm-rhythm .wm-rhythm-progress { position: absolute; left: 0; right: 0; top: 0; height: 4px; background-color: rgb(28, 30, 38); }
+.wm-rhythm .wm-rhythm-progress-fill { height: 100%; width: 0; background-color: rgb(255, 91, 31); }
+/* The song and the accuracy are over the stage's screen, clear of the horns that stand in front of it. */
+.wm-rhythm .wm-rhythm-stage-song { position: absolute; right: 50%; margin-right: 212px; top: 300px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24px; color: rgb(255, 255, 255); -unity-text-align: upper-right; text-shadow: 0 2px 8px rgba(5, 3, 12, 0.9); }
+.wm-rhythm .wm-rhythm-stage-level { position: absolute; right: 50%; margin-right: 212px; top: 329px; font-size: 18px; color: rgb(214, 226, 228); -unity-text-align: upper-right; text-shadow: 0 2px 6px rgba(5, 3, 12, 0.9); }
+.wm-rhythm .wm-rhythm-accuracy { position: absolute; left: 50%; margin-left: 203px; top: 72px; font-size: 58px; color: rgb(255, 255, 255); -unity-text-align: upper-left; text-shadow: 0 2px 8px rgba(5, 3, 12, 0.9); }
+.wm-rhythm .wm-rhythm-accuracy-name { position: absolute; left: 50%; margin-left: 205px; top: 146px; font-size: 14px; color: rgb(214, 226, 228); text-shadow: 0 1px 5px rgba(5, 3, 12, 0.95); }
+
+.wm-rhythm .wm-rhythm-rig { position: absolute; left: 50%; margin-left: -230px; top: 0; bottom: 0; width: 460px; translate: 0 105%; transition-property: translate; transition-duration: 0.55s; transition-timing-function: ease-in-out-cubic; }
+.wm-rhythm .wm-rhythm-rig--in { translate: 0 0; transition-timing-function: ease-out-cubic; }
+.wm-rhythm .wm-rhythm-rails { position: absolute; left: 0; right: 0; top: 0; bottom: 212px; background-image: url("frame_rails.png"); -unity-background-scale-mode: stretch-to-fill; }
+.wm-rhythm .wm-rhythm-base { position: absolute; left: 0; right: 0; bottom: 0; height: 212px; background-image: url("frame_base.png"); -unity-background-scale-mode: stretch-to-fill; }
+/* The lanes run a little past the line, so a note that was missed goes down behind the cones. */
+.wm-rhythm .wm-rhythm-lanes { position: absolute; left: 78px; width: 304px; top: 0; bottom: 122px; overflow: hidden; }
+.wm-rhythm .wm-rhythm-lights { position: absolute; left: 0; right: 0; top: 0; bottom: 12px; flex-direction: row; }
+.wm-rhythm .wm-rhythm-lane { width: 76px; height: 100%; }
+.wm-rhythm .wm-rhythm-lane.wm-rhythm-outer { background-color: rgb(20, 20, 28); }
+.wm-rhythm .wm-rhythm-lane.wm-rhythm-inner { background-color: rgb(28, 18, 17); }
+.wm-rhythm .wm-rhythm-light { position: absolute; left: 0; right: 0; bottom: 0; height: 80%; opacity: 0; transform-origin: 50% 100%; background-image: url("key_light.png"); -unity-background-scale-mode: stretch-to-fill; }
+.wm-rhythm .wm-rhythm-outer .wm-rhythm-light { -unity-background-image-tint-color: rgb(226, 220, 250); }
+.wm-rhythm .wm-rhythm-inner .wm-rhythm-light { -unity-background-image-tint-color: rgb(255, 99, 36); }
+.wm-rhythm .wm-rhythm-divider { position: absolute; top: 0; bottom: 0; width: 1px; background-color: rgb(46, 44, 60); }
+.wm-rhythm .wm-rhythm-divider-1 { left: 25%; }
+.wm-rhythm .wm-rhythm-divider-2 { left: 50%; }
+.wm-rhythm .wm-rhythm-divider-3 { left: 75%; }
+/* The line has no height of its own, and a note's box is centred on its moment. */
+.wm-rhythm .wm-rhythm-line { position: absolute; left: 0; right: 0; bottom: 12px; height: 0; }
+.wm-rhythm .wm-rhythm-line-glow { position: absolute; left: -40px; right: -40px; top: -20px; height: 40px; background-image: url("glow.png"); -unity-background-scale-mode: stretch-to-fill; -unity-background-image-tint-color: rgba(235, 228, 255, 0.8); }
+.wm-rhythm .wm-rhythm-line-core { position: absolute; left: 0; right: 0; top: -2px; height: 4px; background-color: rgb(255, 255, 255); }
+
+.wm-rhythm .wm-rhythm-sheet { position: absolute; left: 0; right: 0; height: 0; }
+.wm-rhythm .wm-rhythm-bar { position: absolute; left: 0; right: 0; height: 1px; background-color: rgb(52, 50, 66); }
+.wm-rhythm .wm-rhythm-band { position: absolute; left: 0; right: 0; background-color: rgba(181, 203, 208, 0.05); border-top-width: 1px; border-top-color: rgb(181, 203, 208); }
+.wm-rhythm .wm-rhythm-note { position: absolute; width: 25%; }
+.wm-rhythm .wm-rhythm-head { position: absolute; left: 5px; right: 5px; bottom: 0; height: 18px; background-image: url("note_inner.png"); -unity-background-scale-mode: stretch-to-fill; }
+.wm-rhythm .wm-rhythm-outer .wm-rhythm-head { background-image: url("note_outer.png"); }
+.wm-rhythm .wm-rhythm-body { position: absolute; left: 13px; right: 13px; top: 9px; bottom: 9px; background-color: rgba(255, 99, 36, 0.24); border-left-width: 2px; border-right-width: 2px; border-top-width: 3px; border-color: rgb(255, 178, 122); }
+.wm-rhythm .wm-rhythm-outer .wm-rhythm-body { background-color: rgba(214, 208, 240, 0.16); border-color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-note--held .wm-rhythm-body { background-color: rgba(255, 126, 66, 0.6); }
+.wm-rhythm .wm-rhythm-outer.wm-rhythm-note--held .wm-rhythm-body { background-color: rgba(232, 228, 252, 0.5); }
+.wm-rhythm .wm-rhythm-lost { opacity: 0.26; }
+
+/* ---- what a hit sets off ---- */
+.wm-rhythm .wm-rhythm-hits { position: absolute; left: 78px; width: 304px; top: 0; bottom: 122px; }
+.wm-rhythm .wm-rhythm-held, .wm-rhythm .wm-rhythm-missed { position: absolute; bottom: -20px; height: 64px; background-image: url("glow.png"); -unity-background-scale-mode: stretch-to-fill; opacity: 0; }
+.wm-rhythm .wm-rhythm-held { width: 124px; margin-left: -62px; }
+.wm-rhythm .wm-rhythm-held.wm-rhythm-inner { -unity-background-image-tint-color: rgb(255, 176, 128); }
+.wm-rhythm .wm-rhythm-missed { width: 150px; margin-left: -75px; -unity-background-image-tint-color: rgb(255, 60, 70); }
+.wm-rhythm .wm-rhythm-burst { position: absolute; width: 256px; height: 192px; overflow: hidden; }
+.wm-rhythm .wm-rhythm-burst-sheet { position: absolute; left: 0; top: 0; width: 1536px; height: 768px; -unity-background-scale-mode: stretch-to-fill; }
+.wm-rhythm .wm-rhythm-perfect .wm-rhythm-burst-sheet { background-image: url("burst_perfect.png"); }
+.wm-rhythm .wm-rhythm-great .wm-rhythm-burst-sheet { background-image: url("burst_great.png"); }
+.wm-rhythm .wm-rhythm-good .wm-rhythm-burst-sheet { background-image: url("burst_good.png"); }
+
+.wm-rhythm .wm-rhythm-cones { position: absolute; left: 82px; width: 296px; bottom: 41px; height: 68px; flex-direction: row; justify-content: space-between; }
+.wm-rhythm .wm-rhythm-cone { width: 68px; height: 68px; }
+.wm-rhythm .wm-rhythm-cone-part { position: absolute; left: 0; top: 0; width: 68px; height: 68px; }
+.wm-rhythm .wm-rhythm-cone-ring { background-image: url("cone_ring.png"); }
+.wm-rhythm .wm-rhythm-cone-lit { background-image: url("cone_lit.png"); }
+.wm-rhythm .wm-rhythm-cone-push { background-image: url("cone_push.png"); }
+.wm-rhythm .wm-rhythm-cone--off .wm-rhythm-cone-ring { -unity-background-image-tint-color: rgb(74, 78, 90); }
+.wm-rhythm .wm-rhythm-cone--off .wm-rhythm-cone-push { -unity-background-image-tint-color: rgb(140, 140, 150); }
+/* A step of strength that the song is too easy to give. */
+.wm-rhythm .wm-rhythm-cone.wm-rhythm-cone--shut { opacity: 0.22; }
+.wm-rhythm .wm-rhythm-cone-glow { position: absolute; left: -36px; top: -36px; width: 140px; height: 140px; background-image: url("glow.png"); -unity-background-image-tint-color: rgb(255, 128, 60); }
+.wm-rhythm .wm-rhythm-key { position: absolute; left: -10px; right: -10px; top: 72px; font-size: 17px; color: rgb(12, 10, 18); -unity-text-align: upper-center; -unity-font-definition: url("../fonts/Tektur-ExtraBold-SDF.asset"); }
+.wm-rhythm .wm-rhythm-key--long { top: 71px; font-size: 13px; }
+
+.wm-rhythm .wm-rhythm-combo { position: absolute; left: 0; right: 0; bottom: 330px; height: 90px; font-size: 84px; color: rgba(255, 255, 255, 0.5); -unity-text-align: middle-center; }
+.wm-rhythm .wm-rhythm-combo.wm-rhythm-combo--gold { color: rgb(255, 217, 138); }
+.wm-rhythm .wm-rhythm-grade { position: absolute; left: 0; right: 0; bottom: 252px; height: 48px; font-size: 38px; -unity-text-align: middle-center; -unity-text-outline-width: 0.6px; -unity-text-outline-color: rgb(8, 6, 16); text-shadow: 0 2px 10px rgba(8, 6, 16, 0.95); opacity: 0; }
+.wm-rhythm .wm-rhythm-side { position: absolute; left: 0; right: 0; bottom: 232px; font-size: 15px; color: rgb(255, 180, 140); -unity-text-align: middle-center; text-shadow: 0 1px 5px rgba(8, 6, 16, 0.95); opacity: 0; }
+.wm-rhythm .wm-rhythm-side.wm-rhythm-side--early { color: rgb(154, 208, 255); }
+.wm-rhythm .wm-rhythm-grade.wm-rhythm-perfect { color: rgb(255, 224, 130); }
+.wm-rhythm .wm-rhythm-grade.wm-rhythm-great { color: rgb(255, 150, 92); }
+.wm-rhythm .wm-rhythm-grade.wm-rhythm-good { color: rgb(130, 204, 236); }
+.wm-rhythm .wm-rhythm-grade.wm-rhythm-miss { color: rgb(255, 96, 100); }
+/* How early or late the presses were, 240 across. The marks and the pointer are moved from its left
+   end. It lies on the lanes, so the notes go over it. */
+.wm-rhythm .wm-rhythm-errors { position: absolute; left: 32px; width: 240px; bottom: 86px; height: 16px; }
+.wm-rhythm .wm-rhythm-error-zone { position: absolute; top: 5px; height: 6px; }
+.wm-rhythm .wm-rhythm-error-zone.wm-rhythm-good { background-color: rgb(40, 84, 104); }
+.wm-rhythm .wm-rhythm-error-zone.wm-rhythm-great { background-color: rgb(138, 66, 34); }
+.wm-rhythm .wm-rhythm-error-zone.wm-rhythm-perfect { background-color: rgb(166, 140, 66); }
+.wm-rhythm .wm-rhythm-error-centre { position: absolute; left: 119px; top: 0; width: 2px; height: 16px; background-color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-error-mark { position: absolute; left: -1px; top: 1px; width: 2px; height: 14px; opacity: 0; }
+.wm-rhythm .wm-rhythm-error-mark.wm-rhythm-perfect { background-color: rgb(255, 224, 130); }
+.wm-rhythm .wm-rhythm-error-mark.wm-rhythm-great { background-color: rgb(255, 150, 92); }
+.wm-rhythm .wm-rhythm-error-mark.wm-rhythm-good { background-color: rgb(130, 204, 236); }
+.wm-rhythm .wm-rhythm-error-mark.wm-rhythm-miss { background-color: rgb(255, 96, 100); }
+.wm-rhythm .wm-rhythm-error-pointer { position: absolute; left: -4px; top: 19px; width: 8px; height: 8px; rotate: 45deg; background-color: rgb(255, 255, 255); opacity: 0; }
+.wm-rhythm .wm-rhythm-count { position: absolute; left: 0; right: 0; bottom: 322px; font-size: 104px; color: rgb(255, 255, 255); -unity-text-align: middle-center; }
+
+/* The life meter is 50 bars of 10, so its height is always whole bars. */
+.wm-rhythm .wm-rhythm-meter-name { position: absolute; width: 130px; bottom: 648px; font-size: 14px; color: rgb(214, 226, 228); text-shadow: 0 1px 5px rgba(5, 3, 12, 0.95); }
+.wm-rhythm .wm-rhythm-meter-life { left: -104px; -unity-text-align: middle-right; }
+.wm-rhythm .wm-rhythm-meter-dance { left: 434px; -unity-text-align: middle-left; }
+.wm-rhythm .wm-rhythm-life { position: absolute; left: 59px; width: 12px; height: 500px; bottom: 165px; }
+.wm-rhythm .wm-rhythm-life-fill { position: absolute; left: 0; width: 12px; bottom: 0; height: 500px; overflow: hidden; }
+.wm-rhythm .wm-rhythm-life-bars { position: absolute; left: 0; bottom: 0; width: 12px; height: 500px; background-image: url("life_bars.png"); -unity-background-scale-mode: stretch-to-fill; -unity-background-image-tint-color: rgb(233, 228, 251); }
+.wm-rhythm .wm-rhythm-life-bars.wm-rhythm-life-off { -unity-background-image-tint-color: rgb(42, 40, 54); }
+.wm-rhythm .wm-rhythm-life--low .wm-rhythm-life-on { -unity-background-image-tint-color: rgb(255, 72, 78); }
+.wm-rhythm .wm-rhythm-strength { position: absolute; left: 389px; width: 12px; height: 500px; bottom: 165px; flex-direction: column-reverse; justify-content: space-between; }
+.wm-rhythm .wm-rhythm-strength-cell { width: 12px; height: 94px; background-color: rgb(42, 40, 54); }
+.wm-rhythm .wm-rhythm-strength-cell.wm-rhythm-strength-cell--shut { background-color: rgb(17, 16, 23); }
+.wm-rhythm .wm-rhythm-strength-fill { width: 12px; height: 94px; background-color: rgb(255, 91, 31); transform-origin: 50% 100%; scale: 1 0; }
+.wm-rhythm .wm-rhythm-strength-fill.wm-rhythm-strength-top { background-color: rgb(240, 207, 106); }
+
+/* ---- before and after ---- */
+.wm-rhythm .wm-rhythm-banner { position: absolute; left: 0; right: 0; top: 250px; font-size: 92px; color: rgb(255, 255, 255); -unity-text-align: middle-center; text-shadow: 0 4px 18px rgba(5, 3, 12, 0.95); opacity: 0; scale: 1.35 1.35; }
+.wm-rhythm .wm-rhythm-banner--in { opacity: 1; scale: 1 1; transition-property: opacity, scale; transition-duration: 0.22s, 0.38s; transition-delay: 0.2s; transition-timing-function: ease-out-cubic; }
+.wm-rhythm .wm-rhythm-intro { position: absolute; left: 0; right: 0; top: 50%; height: 300px; margin-top: -170px; flex-direction: row; align-items: center; background-color: rgba(8, 12, 15, 0.93); opacity: 0; translate: 60px 0; transition-property: opacity, translate; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
+.wm-rhythm .wm-rhythm-intro--in { opacity: 1; translate: 0 0; }
+.wm-rhythm .wm-rhythm-intro-cover { width: 300px; height: 300px; margin-left: 150px; margin-right: 44px; -unity-background-scale-mode: scale-and-crop; }
+.wm-rhythm .wm-rhythm-intro-words { align-items: flex-start; flex-shrink: 1; }
+.wm-rhythm .wm-rhythm-intro-title { font-size: 54px; color: rgb(255, 255, 255); white-space: normal; }
+.wm-rhythm .wm-rhythm-intro-artist { font-size: 22px; color: rgb(181, 203, 208); margin-top: 4px; }
+.wm-rhythm .wm-rhythm-intro-level { font-size: 22px; color: rgb(255, 255, 255); background-color: rgb(255, 91, 31); padding: 7px 18px; margin-top: 20px; }
+
+.wm-rhythm .wm-rhythm-veil { background-color: rgba(4, 8, 10, 0.86); }
+.wm-rhythm .wm-rhythm-big { font-size: 58px; color: rgb(255, 255, 255); margin-bottom: 20px; }
+.wm-rhythm .wm-rhythm-menu { position: absolute; top: 196px; width: 300px; }
+.wm-rhythm .wm-rhythm-menu .wm-rhythm-button { margin-bottom: 10px; padding: 13px 20px; font-size: 20px; }
+.wm-rhythm .wm-rhythm-menu-centre { left: 50%; margin-left: -150px; }
+.wm-rhythm .wm-rhythm-menu-centre .wm-rhythm-big { -unity-text-align: middle-center; }
+.wm-rhythm .wm-rhythm-menu-left { left: 84px; }
+.wm-rhythm .wm-rhythm-menu-left .wm-rhythm-big { width: 520px; margin-bottom: 0; }
+.wm-rhythm .wm-rhythm-failed-say { width: 420px; font-size: 19px; margin: 8px 0 30px 2px; }
+
+.wm-rhythm .wm-rhythm-result { position: absolute; left: 84px; top: 40px; width: 660px; bottom: 36px; }
+.wm-rhythm .wm-rhythm-result-song { font-size: 30px; color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-result-level { font-size: 17px; color: rgb(181, 203, 208); margin-top: 2px; }
+.wm-rhythm .wm-rhythm-result-cones { flex-direction: row; width: 368px; justify-content: space-between; margin: 24px 0 0 -4px; }
+.wm-rhythm .wm-rhythm-result-strength { font-size: 22px; color: rgb(255, 255, 255); margin-top: 10px; }
+.wm-rhythm .wm-rhythm-result-turns { font-size: 17px; margin-top: 2px; }
+.wm-rhythm .wm-rhythm-result-turns.wm-rhythm-result-turns--full { color: rgb(240, 207, 106); }
+.wm-rhythm .wm-rhythm-result-total { flex-direction: row; align-items: center; }
+.wm-rhythm .wm-rhythm-result-tags { align-items: flex-start; margin-left: 20px; }
+.wm-rhythm .wm-rhythm-result-best { font-size: 18px; color: rgb(255, 255, 255); background-color: rgb(255, 91, 31); padding: 5px 12px; }
+.wm-rhythm .wm-rhythm-result-unlocked { font-size: 18px; color: rgb(12, 10, 18); background-color: rgb(241, 238, 246); padding: 5px 12px; margin-top: 4px; }
+.wm-rhythm .wm-rhythm-result-score { font-size: 92px; color: rgb(255, 255, 255); margin: -8px 0 -6px -3px; }
+.wm-rhythm .wm-rhythm-result-facts { flex-direction: row; }
+.wm-rhythm .wm-rhythm-result-rows { width: 212px; margin-right: 56px; }
+.wm-rhythm .wm-rhythm-result-row { flex-direction: row; justify-content: space-between; align-items: center; height: 31px; font-size: 17px; color: rgb(201, 214, 217); }
+.wm-rhythm .wm-rhythm-result-row .wm-rhythm-display { font-size: 19px; color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-result-timing { width: 298px; }
+.wm-rhythm .wm-rhythm-result-bars { height: 128px; margin-top: 4px; }
+.wm-rhythm .wm-rhythm-result-bar { position: absolute; bottom: 0; transform-origin: 50% 100%; scale: 1 0; }
+.wm-rhythm .wm-rhythm-result-bar.wm-rhythm-perfect { background-color: rgb(240, 207, 106); }
+.wm-rhythm .wm-rhythm-result-bar.wm-rhythm-great { background-color: rgb(255, 122, 60); }
+.wm-rhythm .wm-rhythm-result-bar.wm-rhythm-good { background-color: rgb(95, 180, 216); }
+.wm-rhythm .wm-rhythm-result-ends { flex-direction: row; justify-content: space-between; margin-top: 8px; font-size: 14px; color: rgb(142, 166, 171); }
+.wm-rhythm .wm-rhythm-result-average { font-size: 15px; -unity-text-align: upper-center; margin-top: -19px; }
+.wm-rhythm .wm-rhythm-button.wm-rhythm-result-offset { font-size: 15px; padding: 9px 10px; margin-top: 14px; }
+.wm-rhythm .wm-rhythm-result-buttons { position: absolute; left: 0; bottom: 0; flex-direction: row; }
+.wm-rhythm .wm-rhythm-result-buttons .wm-rhythm-button { margin-right: 12px; padding: 13px 34px; font-size: 20px; }

@@ -16,6 +16,8 @@ official Spine runtime in a headless browser, and lays the loop's frames out in 
 `--animation` names another animation, or several with a count of frames each (`move:12
 wait:40`), which go into one sheet in that order.
 
+`--borrow` names another rig to take animations from that this one lacks.
+
 Every frame is drawn at one scale and lined up on the rig's root bone, so the figure holds her
 place from frame to frame. Her feet stand on the same line of every frame, the point between them in its
 middle, and she is as tall as a frame allows over that line, so every doll's sheet reads the same way and the game needs no
@@ -40,6 +42,7 @@ requests. Chromium, Chrome or Edge is needed for the render.
 
 import argparse
 import base64
+import functools
 import hashlib
 import html
 import io
@@ -192,6 +195,99 @@ const job = JSON.parse(atob("__JOB__"));
 const report = value => { document.getElementById("out").textContent = JSON.stringify(value); };
 function bytes(b64) { const s = atob(b64); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
 function loadImage(b64) { return new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = "data:image/png;base64," + b64; }); }
+// Gives a rig another rig's animations. The dolls' rigs share the names of their bones, slots and
+// pictures from the pelvis out to the hands, the feet and the face, and a bone's motion is kept as
+// its change from its own rest pose, so it fits any rig that has the bone. Hair and clothes are each
+// rig's own. Theirs is taken where the two rigs hang the bone the same way, and comes from the
+// rig's own `under` animation where they do not. The arms' pieces change places with the rest as they
+// go in front of the face or behind the back, which `carry` works out for the rig's own pieces.
+function borrow(data, binary, donor) {
+  const atlas = new spine.TextureAtlas(donor.atlas, () => new spine.FakeTexture({ width: 1, height: 1 }));
+  const from = new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(atlas)).readSkeletonData(bytes(donor.skel));
+  const turn = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+  const body = /^(Root|All|Pelvis|Body0[0-9]|Neck|Head|Face|3D|[LR](Arm|Leg|Hand|Foot|Eye|Shoulder).*|Mouth.*|Shadow)$/;
+  const boneAt = from.bones.map(b => {
+    const own = data.findBone(b.name);
+    if (!own) return -1;
+    if (body.test(b.name)) return own.index;
+    const hung = b.parent && own.parent && b.parent.name === own.parent.name;
+    return hung && turn(b.rotation, own.rotation) < 15 ? own.index : -1;
+  });
+  const slotAt = from.slots.map(s => { const own = data.findSlot(s.name); return own ? own.index : -1; });
+  const has = (slot, name) => data.skins.some(skin => skin.getAttachment(slot, name));
+  const under = data.findAnimation(donor.under);
+  for (const animation of from.animations) {
+    if (data.findAnimation(animation.name)) continue;
+    const timelines = [], moved = new Set();
+    for (const t of animation.timelines) {
+      if (t.boneIndex !== undefined) {
+        const at = boneAt[t.boneIndex];
+        if (at < 0) continue;
+        t.boneIndex = at;
+        moved.add(at);
+        timelines.push(t);
+      } else if (t.attachmentNames) {
+        const at = slotAt[t.slotIndex];
+        if (at < 0) continue;
+        const rest = data.slots[at].attachmentName;
+        t.slotIndex = at;
+        t.attachmentNames = t.attachmentNames.map(name => !name || has(at, name) ? name : rest);
+        timelines.push(t);
+      } else if (t.drawOrders) {
+        t.drawOrders = t.drawOrders.map(order => order && carry(order, from.slots.map(s => s.name), data.slots.map(s => s.name)));
+        timelines.push(t);
+      } else if (t.colors === undefined && t.frameVertices === undefined && t.slotIndex === undefined && t.ikConstraintIndex === undefined) continue;
+    }
+    if (under) {
+      const loops = Math.max(1, Math.round(animation.duration / under.duration));
+      for (const t of under.timelines)
+        if (t.boneIndex !== undefined && !moved.has(t.boneIndex) && !body.test(data.bones[t.boneIndex].name)) timelines.push(repeat(t, loops, animation.duration / loops / under.duration));
+    }
+    data.animations.push(new spine.Animation(animation.name, timelines, animation.duration));
+  }
+}
+// An order of one rig's pieces, from back to front, as an order of another's. Only an arm's pieces are
+// moved, and only those that left their usual place. A piece goes back in between the parts of the
+// body it is between, on the side of the hair and clothes there that it is on.
+function carry(order, theirs, own) {
+  const arm = name => /^[LR](Arm|Hand)/i.test(name), body = name => /^(Face|Mouth|[LR]Eye|[LR]Leg|Body0)/i.test(name) && own.includes(name);
+  const names = order.map(i => theirs[i]);
+  const under = (list, name) => list.slice(0, list.indexOf(name)).filter(n => !arm(n));
+  const moved = names.filter(n => arm(n) && own.includes(n) && under(names, n).join() !== under(theirs, n).join());
+  const out = own.filter(n => !moved.includes(n));
+  for (const name of moved) {
+    const at = names.indexOf(name);
+    let low = at - 1, high = at + 1;
+    while (low >= 0 && arm(names[low]) && !own.includes(names[low])) low--;
+    if (low >= 0 && arm(names[low])) {
+      out.splice(out.indexOf(names[low]) + 1, 0, name);
+      continue;
+    }
+    while (low >= 0 && !body(names[low])) low--;
+    while (high < names.length && !body(names[high])) high++;
+    const between = (from, to) => names.slice(from + 1, to).some(n => !arm(n));
+    if (high === names.length && (low < 0 || between(low, at))) out.push(name);
+    else if (low >= 0 && !between(low, at)) out.splice(out.indexOf(names[low]) + 1, 0, name);
+    else out.splice(out.indexOf(names[high]), 0, name);
+  }
+  return out.map(name => own.indexOf(name));
+}
+// A bone's timeline played several times over, each a little faster or slower to fill the time.
+function repeat(t, loops, stretch) {
+  const copy = Object.create(Object.getPrototypeOf(t)), entries = t instanceof spine.RotateTimeline ? 2 : 3;
+  Object.assign(copy, t);
+  const count = t.frames.length / entries, length = t.frames[t.frames.length - entries], out = [], curves = [];
+  const size = spine.CurveTimeline.BEZIER_SIZE;
+  for (let l = 0; l < loops; l++)
+    for (let f = l ? 1 : 0; f < count; f++) {
+      out.push((t.frames[f * entries] + l * length) * stretch, ...Array.from(t.frames.slice(f * entries + 1, (f + 1) * entries)));
+      if (f < count - 1) curves.push(...Array.from(t.curves.slice(f * size, (f + 1) * size)));
+      else if (l < loops - 1) curves.push(...Array.from(t.curves.slice(0, size)));
+    }
+  copy.frames = Float32Array.from(out);
+  copy.curves = Float32Array.from(curves);
+  return copy;
+}
 (async () => {
   try {
     const images = {};
@@ -204,12 +300,15 @@ function loadImage(b64) { return new Promise((ok, fail) => { const i = new Image
     const atlas = new spine.TextureAtlas(job.atlas, page => new spine.webgl.GLTexture(context, images[page]));
     const binary = new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(atlas));
     const data = binary.readSkeletonData(bytes(job.skel));
+    if (job.donor) borrow(data, binary, job.donor);
     const info = {
       version: data.version,
       skins: data.skins.map(s => s.name),
       animations: data.animations.map(a => [a.name, Math.round(a.duration * 1000) / 1000]),
     };
     if (job.info) { report(info); return; }
+    // Another script's own reading of the rig, in place of pictures of it.
+    if (job.read) { report(new Function("spine", "data", "job", job.read)(spine, data, job)); return; }
 
     const renderer = new spine.webgl.SceneRenderer(canvas, context, true);
     const frames = [];
@@ -312,7 +411,7 @@ def run_page(job: dict, work: Path) -> dict:
     return value
 
 
-def render_many(rig_dir: Path, work: Path, poses, *, skin=None, hide=(), scale=4.0, pad=8, info=False) -> dict:
+def render_many(rig_dir: Path, work: Path, poses, *, skin=None, hide=(), scale=4.0, pad=8, info=False, donor=None, under="wait", read=None) -> dict:
     """Render several poses in one browser launch.
 
     `poses` is a list of {"animation": name or None, "time": seconds}. The result
@@ -326,8 +425,12 @@ def render_many(rig_dir: Path, work: Path, poses, *, skin=None, hide=(), scale=4
         "atlas": (rig_dir / f"{name}.atlas").read_text(encoding="utf-8"),
         "pages": {page: base64.b64encode((rig_dir / page).read_bytes()).decode() for page in meta["pages"]},
         "poses": list(poses), "skin": skin, "hide": list(hide),
-        "scale": scale, "pad": pad, "info": info,
+        "scale": scale, "pad": pad, "info": info, "read": read,
     }
+    if donor:
+        name = donor.name
+        job["donor"] = {"skel": base64.b64encode((donor / f"{name}.skel").read_bytes()).decode(),
+                        "atlas": (donor / f"{name}.atlas").read_text(encoding="utf-8"), "under": under}
     return run_page(job, work)
 
 
@@ -341,6 +444,8 @@ def main():
     parser.add_argument("--list", action="store_true", help="print every rig in the client and stop")
     parser.add_argument("--animation", nargs="+", default=["wait"], metavar="NAME[:FRAMES]",
                         help="the animation to draw. Several go into one sheet one after another, at one scale, each with its own count of frames")
+    parser.add_argument("--borrow", metavar="RIG", help="another rig to take animations from that this one lacks")
+    parser.add_argument("--under", default="wait", help="the rig's own animation that moves the hair and clothes a borrowed one does not")
     parser.add_argument("--cell", type=int, default=160, help="a cell's height")
     parser.add_argument("--cell-width", type=int, default=240)
     parser.add_argument("--frames", type=int, default=40, help="this many frames spread over the loop, whatever its length")
@@ -361,7 +466,11 @@ def main():
     rig_dir = args.work / "spine" / args.rig
     if not (rig_dir / "rig.json").is_file():
         extract(args.rig, args.bundles, args.work)
-    info = render_many(rig_dir, args.work, [], info=True)
+    donor = args.work / "spine" / args.borrow if args.borrow else None
+    if donor and not (donor / "rig.json").is_file():
+        extract(args.borrow, args.bundles, args.work)
+    render = functools.partial(render_many, rig_dir, args.work, donor=donor, under=args.under)
+    info = render([], info=True)
     if args.info:
         print(json.dumps(info, indent=1))
         return
@@ -378,7 +487,7 @@ def main():
     count = sum(frames for _, frames in parts)
     poses = [{"animation": name, "time": i * durations[name] / frames} for name, frames in parts for i in range(frames)]
     skin = args.skin or (args.rig if args.rig in info["skins"] else None)
-    result = render_many(rig_dir, args.work, poses, skin=skin, hide=args.hide, scale=args.scale)
+    result = render(poses, skin=skin, hide=args.hide, scale=args.scale)
 
     # Each frame is cropped to its own pose. Its root bone says where the rig's origin fell in
     # it, which is the same point of the figure in every frame.

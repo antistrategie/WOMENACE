@@ -1,0 +1,223 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="../wui/wui.uss" />
+    <Style src="rhythm.uss" />
+    <ui:VisualElement name="wm-rhythm" class="wm-rhythm wm-game-font">
+
+        <ui:VisualElement name="wm-rhythm-back" class="wm-rhythm-back" picking-mode="Ignore">
+            <ui:VisualElement class="wm-rhythm-fill wm-rhythm-theatre" picking-mode="Ignore">
+                <ui:VisualElement name="wm-rhythm-sky" class="wm-rhythm-sky" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-rhythm-screen" picking-mode="Ignore">
+                    <ui:VisualElement name="wm-rhythm-screen-back" class="wm-rhythm-fill" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-rhythm-screen-bars" class="wm-rhythm-fill" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-rhythm-screen-cover" class="wm-rhythm-screen-cover" picking-mode="Ignore" usage-hints="DynamicTransform" />
+                    <ui:VisualElement name="wm-rhythm-screen-dark" class="wm-rhythm-fill wm-rhythm-screen-dark" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="wm-rhythm-stage-picture" class="wm-rhythm-stage-picture" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-rhythm-lamps" class="wm-rhythm-lamps" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-rhythm-dancers" class="wm-rhythm-dancers" picking-mode="Ignore">
+                    <ui:VisualElement class="wm-rhythm-shadow wm-rhythm-shadow-left" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-rhythm-shadow wm-rhythm-shadow-right" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-rhythm-dancer-left" class="wm-rhythm-dancer wm-rhythm-dancer-left" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-rhythm-dancer-right" class="wm-rhythm-dancer wm-rhythm-dancer-right" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-rhythm-fill wm-rhythm-backstage" picking-mode="Ignore" />
+            <ui:VisualElement name="wm-rhythm-figure" class="wm-rhythm-figure" picking-mode="Ignore" />
+            <ui:VisualElement name="wm-rhythm-dust" class="wm-rhythm-fill" picking-mode="Ignore" />
+            <ui:VisualElement class="wm-rhythm-shade-down" picking-mode="Ignore" />
+            <ui:VisualElement class="wm-rhythm-shade-right" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="wm-rhythm-songs" class="wm-rhythm-fill" picking-mode="Ignore">
+            <ui:Label name="@WOMENACE::ui/rhythm/title" text="Dance Rehearsal" class="wm-rhythm-title wm-rhythm-display" />
+            <ui:VisualElement name="wm-rhythm-list" class="wm-rhythm-list" picking-mode="Ignore" />
+            <ui:VisualElement class="wm-rhythm-hints" picking-mode="Ignore">
+                <ui:Label text="↑ ↓" class="wm-rhythm-hint-key wm-rhythm-display" />
+                <ui:Label name="@WOMENACE::ui/rhythm/hint_song" text="Song" class="wm-rhythm-hint" />
+                <ui:Label name="@WOMENACE::ui/rhythm/enter" text="Enter" class="wm-rhythm-hint-key wm-rhythm-display" />
+                <ui:Label name="@WOMENACE::ui/rhythm/play" text="Play" class="wm-rhythm-hint" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-rhythm-corner">
+                <ui:Button name="wm-rhythm-close" class="wm-rhythm-button" />
+                <ui:Button name="wm-rhythm-howto-open" class="wm-rhythm-button" />
+                <ui:Button name="wm-rhythm-settings-open" class="wm-rhythm-button" />
+                <ui:Button name="wm-rhythm-play" class="wm-rhythm-button wm-rhythm-go" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="wm-rhythm-howto" class="wm-rhythm-fill wm-rhythm-veil wm-rhythm-howto">
+            <ui:VisualElement class="wm-rhythm-howto-sheet">
+                <ui:Label name="@WOMENACE::ui/rhythm/howto" text="How to play" class="wm-rhythm-heading wm-rhythm-display" />
+                <ui:VisualElement class="wm-rhythm-howto-parts">
+                    <ui:VisualElement class="wm-rhythm-howto-part">
+                        <ui:VisualElement name="wm-rhythm-howto-notes" class="wm-rhythm-howto-picture" picking-mode="Ignore" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/howto_notes" text="Notes" class="wm-rhythm-howto-name wm-rhythm-display" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/howto_notes_say" text="Press the matching key as each note reaches the line." class="wm-rhythm-howto-say" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-rhythm-howto-part">
+                        <ui:VisualElement name="wm-rhythm-howto-holds" class="wm-rhythm-howto-picture" picking-mode="Ignore" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/howto_holds" text="Long notes" class="wm-rhythm-howto-name wm-rhythm-display" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/howto_holds_say" text="Hold the key until the note's end reaches the line." class="wm-rhythm-howto-say" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-rhythm-howto-part">
+                        <ui:VisualElement name="wm-rhythm-howto-meters" class="wm-rhythm-howto-picture" picking-mode="Ignore" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/howto_performance" text="Performance" class="wm-rhythm-howto-name wm-rhythm-display" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/howto_performance_say" text="Misses and extra presses drain life until you fail. Higher scores strengthen mission dances." class="wm-rhythm-howto-say" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Button name="wm-rhythm-howto-close" class="wm-rhythm-button wm-rhythm-howto-close" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="wm-rhythm-settings" class="wm-rhythm-column">
+            <ui:Label name="@WOMENACE::ui/rhythm/settings" text="Settings" class="wm-rhythm-heading wm-rhythm-display" />
+            <ui:VisualElement class="wm-rhythm-setting">
+                <ui:Label name="@WOMENACE::ui/rhythm/speed" text="Note speed" class="wm-rhythm-setting-name" />
+                <ui:Button name="wm-rhythm-speed-less" text="–" class="wm-rhythm-button wm-rhythm-step" />
+                <ui:Label name="wm-rhythm-speed" class="wm-rhythm-setting-value wm-rhythm-display" />
+                <ui:Button name="wm-rhythm-speed-more" text="+" class="wm-rhythm-button wm-rhythm-step" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-rhythm-setting">
+                <ui:Label name="@WOMENACE::ui/rhythm/offset" text="Timing offset" class="wm-rhythm-setting-name" />
+                <ui:Button name="wm-rhythm-offset-less" text="–" class="wm-rhythm-button wm-rhythm-step" />
+                <ui:Label name="wm-rhythm-offset" class="wm-rhythm-setting-value wm-rhythm-display" />
+                <ui:Button name="wm-rhythm-offset-more" text="+" class="wm-rhythm-button wm-rhythm-step" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-rhythm-setting">
+                <ui:Label name="@WOMENACE::ui/rhythm/music_volume" text="Music volume" class="wm-rhythm-setting-name" />
+                <ui:Button name="wm-rhythm-music-less" text="–" class="wm-rhythm-button wm-rhythm-step" />
+                <ui:Label name="wm-rhythm-music" class="wm-rhythm-setting-value wm-rhythm-display" />
+                <ui:Button name="wm-rhythm-music-more" text="+" class="wm-rhythm-button wm-rhythm-step" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-rhythm-setting">
+                <ui:Label name="@WOMENACE::ui/rhythm/hit_sound" text="Hit sound" class="wm-rhythm-setting-name" />
+                <ui:Button name="wm-rhythm-sound-off" class="wm-rhythm-button wm-rhythm-choice" />
+                <ui:Button name="wm-rhythm-sound-clap" class="wm-rhythm-button wm-rhythm-choice" />
+                <ui:Button name="wm-rhythm-sound-glass" class="wm-rhythm-button wm-rhythm-choice" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-rhythm-setting">
+                <ui:Label name="@WOMENACE::ui/rhythm/hit_volume" text="Hit volume" class="wm-rhythm-setting-name" />
+                <ui:Button name="wm-rhythm-hits-less" text="–" class="wm-rhythm-button wm-rhythm-step" />
+                <ui:Label name="wm-rhythm-hits-volume" class="wm-rhythm-setting-value wm-rhythm-display" />
+                <ui:Button name="wm-rhythm-hits-more" text="+" class="wm-rhythm-button wm-rhythm-step" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-rhythm-setting">
+                <ui:Label name="@WOMENACE::ui/rhythm/stage_screen" text="Visualiser" class="wm-rhythm-setting-name" />
+                <ui:Button name="wm-rhythm-screen-off" class="wm-rhythm-button wm-rhythm-choice" />
+                <ui:Button name="wm-rhythm-screen-on" class="wm-rhythm-button wm-rhythm-choice" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-rhythm-setting">
+                <ui:Label name="@WOMENACE::ui/rhythm/keys" text="Keys" class="wm-rhythm-setting-name" />
+                <ui:VisualElement name="wm-rhythm-keys" class="wm-rhythm-keys" />
+                <ui:Button name="wm-rhythm-keys-reset" class="wm-rhythm-button" />
+            </ui:VisualElement>
+            <ui:Label name="wm-rhythm-settings-note" class="wm-rhythm-say" />
+            <ui:VisualElement class="wm-rhythm-corner">
+                <ui:Button name="wm-rhythm-settings-back" class="wm-rhythm-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="wm-rhythm-stage" class="wm-rhythm-fill" picking-mode="Ignore">
+            <ui:VisualElement name="wm-rhythm-hud" class="wm-rhythm-fill wm-rhythm-hud" picking-mode="Ignore">
+                <ui:VisualElement class="wm-rhythm-progress" picking-mode="Ignore">
+                    <ui:VisualElement name="wm-rhythm-progress-fill" class="wm-rhythm-progress-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="wm-rhythm-stage-song" class="wm-rhythm-stage-song wm-rhythm-display" picking-mode="Ignore" />
+                <ui:Label name="wm-rhythm-stage-level" class="wm-rhythm-stage-level" picking-mode="Ignore" />
+                <ui:Label name="wm-rhythm-accuracy" class="wm-rhythm-accuracy wm-rhythm-display" picking-mode="Ignore" />
+                <ui:Label name="@WOMENACE::ui/rhythm/accuracy" text="Accuracy" class="wm-rhythm-accuracy-name" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="wm-rhythm-rig" class="wm-rhythm-rig" picking-mode="Ignore" usage-hints="DynamicTransform">
+                <ui:VisualElement class="wm-rhythm-rails" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-rhythm-base" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-rhythm-lanes" class="wm-rhythm-lanes" picking-mode="Ignore">
+                    <ui:VisualElement name="wm-rhythm-lights" class="wm-rhythm-lights" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-rhythm-divider wm-rhythm-divider-1" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-rhythm-divider wm-rhythm-divider-2" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-rhythm-divider wm-rhythm-divider-3" picking-mode="Ignore" />
+                    <ui:Label name="wm-rhythm-combo" class="wm-rhythm-combo wm-rhythm-display" picking-mode="Ignore" usage-hints="DynamicTransform" />
+                    <ui:VisualElement name="wm-rhythm-errors" class="wm-rhythm-errors" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-rhythm-line" class="wm-rhythm-line" picking-mode="Ignore">
+                        <ui:VisualElement class="wm-rhythm-line-glow" picking-mode="Ignore" />
+                        <ui:VisualElement class="wm-rhythm-line-core" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="wm-rhythm-track" class="wm-rhythm-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="@WOMENACE::ui/rhythm/life" text="Life" class="wm-rhythm-meter-name wm-rhythm-meter-life" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-rhythm-life" picking-mode="Ignore">
+                    <ui:VisualElement class="wm-rhythm-life-bars wm-rhythm-life-off" picking-mode="Ignore" />
+                    <ui:VisualElement name="wm-rhythm-life-fill" class="wm-rhythm-life-fill" picking-mode="Ignore">
+                        <ui:VisualElement class="wm-rhythm-life-bars wm-rhythm-life-on" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label name="@WOMENACE::ui/rhythm/dance_strength" text="Dance strength" class="wm-rhythm-meter-name wm-rhythm-meter-dance" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-rhythm-strength" class="wm-rhythm-strength" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-rhythm-cones" class="wm-rhythm-cones" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-rhythm-hits" class="wm-rhythm-hits" picking-mode="Ignore" />
+                <ui:Label name="wm-rhythm-grade" class="wm-rhythm-grade wm-rhythm-display" picking-mode="Ignore" usage-hints="DynamicTransform" />
+                <ui:Label name="wm-rhythm-side" class="wm-rhythm-side" picking-mode="Ignore" />
+                <ui:Label name="wm-rhythm-count" class="wm-rhythm-count wm-rhythm-display" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="wm-rhythm-banner" class="wm-rhythm-banner wm-rhythm-display" picking-mode="Ignore" usage-hints="DynamicTransform" />
+            <ui:VisualElement name="wm-rhythm-intro" class="wm-rhythm-intro" picking-mode="Ignore">
+                <ui:VisualElement name="wm-rhythm-intro-cover" class="wm-rhythm-intro-cover" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-rhythm-intro-words" picking-mode="Ignore">
+                    <ui:Label name="wm-rhythm-intro-title" class="wm-rhythm-intro-title wm-rhythm-display" picking-mode="Ignore" />
+                    <ui:Label name="wm-rhythm-intro-artist" class="wm-rhythm-intro-artist" picking-mode="Ignore" />
+                    <ui:Label name="wm-rhythm-intro-level" class="wm-rhythm-intro-level wm-rhythm-display" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="wm-rhythm-pause" class="wm-rhythm-fill wm-rhythm-veil">
+            <ui:VisualElement class="wm-rhythm-menu wm-rhythm-menu-centre">
+                <ui:Label name="@WOMENACE::ui/rhythm/paused" text="Paused" class="wm-rhythm-big wm-rhythm-display" />
+                <ui:Button name="wm-rhythm-pause-resume" class="wm-rhythm-button" />
+                <ui:Button name="wm-rhythm-pause-again" class="wm-rhythm-button" />
+                <ui:Button name="wm-rhythm-pause-leave" class="wm-rhythm-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="wm-rhythm-failed" class="wm-rhythm-fill">
+            <ui:VisualElement class="wm-rhythm-menu wm-rhythm-menu-left">
+                <ui:Label name="wm-rhythm-failed-title" class="wm-rhythm-big wm-rhythm-display" />
+                <ui:Label name="wm-rhythm-failed-say" class="wm-rhythm-say wm-rhythm-failed-say" />
+                <ui:Button name="wm-rhythm-failed-again" class="wm-rhythm-button" />
+                <ui:Button name="wm-rhythm-failed-leave" class="wm-rhythm-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="wm-rhythm-result" class="wm-rhythm-fill">
+            <ui:VisualElement class="wm-rhythm-result">
+                <ui:Label name="wm-rhythm-result-song" class="wm-rhythm-result-song wm-rhythm-display" />
+                <ui:Label name="wm-rhythm-result-level" class="wm-rhythm-result-level" />
+                <ui:VisualElement name="wm-rhythm-result-cones" class="wm-rhythm-result-cones" />
+                <ui:Label name="wm-rhythm-result-strength" class="wm-rhythm-result-strength wm-rhythm-display" />
+                <ui:Label name="wm-rhythm-result-turns" class="wm-rhythm-result-turns" />
+                <ui:VisualElement class="wm-rhythm-result-total">
+                    <ui:Label name="wm-rhythm-result-score" class="wm-rhythm-result-score wm-rhythm-display" />
+                    <ui:VisualElement class="wm-rhythm-result-tags">
+                        <ui:Label name="wm-rhythm-result-best" class="wm-rhythm-result-best wm-rhythm-display" />
+                        <ui:Label name="wm-rhythm-result-unlocked" class="wm-rhythm-result-unlocked wm-rhythm-display" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-rhythm-result-facts">
+                    <ui:VisualElement name="wm-rhythm-result-rows" class="wm-rhythm-result-rows" />
+                    <ui:VisualElement class="wm-rhythm-result-timing">
+                        <ui:VisualElement name="wm-rhythm-result-bars" class="wm-rhythm-result-bars" />
+                        <ui:VisualElement class="wm-rhythm-result-ends">
+                            <ui:Label name="@WOMENACE::ui/rhythm/early" text="Early" />
+                            <ui:Label name="@WOMENACE::ui/rhythm/late" text="Late" />
+                        </ui:VisualElement>
+                        <ui:Label name="wm-rhythm-result-average" class="wm-rhythm-result-average" />
+                        <ui:Button name="wm-rhythm-result-offset" class="wm-rhythm-button wm-rhythm-result-offset" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-rhythm-result-buttons">
+                    <ui:Button name="wm-rhythm-result-leave" class="wm-rhythm-button" />
+                    <ui:Button name="wm-rhythm-result-again" class="wm-rhythm-button" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

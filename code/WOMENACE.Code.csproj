@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Procurement.Tests" />
+    <InternalsVisibleTo Include="Rhythm.Tests" />
     <InternalsVisibleTo Include="Sinbreaker.Tests" />
     <InternalsVisibleTo Include="SpringBones.Tests" />
     <!-- The SDK exposes no finalizer hook for exception-safe damage scopes. -->
@@ -91,6 +92,13 @@
       <HintPath>$(GameAssembliesDir)/Unity.RenderPipelines.HighDefinition.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
+  </ItemGroup>
+
+  <!-- The rhythm game's songs, read by RhythmSongs, and its dancers, read by RhythmDancers. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Systems/Rhythm/Songs/*.txt" LogicalName="rhythm/%(Filename)" />
+    <EmbeddedResource Include="Systems/Rhythm/Songs/*.screen" LogicalName="rhythm-screen/%(Filename)" />
+    <EmbeddedResource Include="Systems/Rhythm/Dancers/*.dance" LogicalName="rhythm-dancer/%(Filename)" />
   </ItemGroup>
 
 </Project>
