@@ -1,0 +1,163 @@
+clone "ModularVehicleTemplate" from="modular_vehicle_carrier" id="modular_vehicle.wmgfl_mangi_jeep" {
+    // The roof hatch takes a light weapon and the model has no heavy mount. The type stays
+    // Carrier, since GunnerMountSystem hides the parts of the carrier's light turret.
+    remove "Slots" index=0
+}
+
+clone "EntityTemplate" from="player_vehicle.modular_atv" id="player_vehicle.wmgfl_mangi_jeep" {
+    // The model has none of the points vanilla spawns the track dust at, and vanilla logs an
+    // error for each one it looks for.
+    set "MovementEffectOverrides2" #null
+    set "Title" {
+        set "m_DefaultTranslation" "Combat Jeep"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A light armoured jeep with a light weapon on the roof. It can carry a squad, which then fires the gun."
+    }
+
+    set "ModularVehicle" "modular_vehicle.wmgfl_mangi_jeep"
+
+    // The ATV carries nobody. These three are what the vanilla troop carrier has for its passengers.
+    set "ContainerType" enum="EntityContainerType" "Vehicle"
+    set "ProvidesCoverInside" "cover_inside_vehicle_closed"
+    append "DefectGroups" "vehicle_troop_transport"
+
+    append "Skills" "active.wmgfl_jeep_take_gun"
+    append "Skills" "active.wmgfl_jeep_take_wheel"
+}
+
+clone "VehicleItemTemplate" from="vehicle.chassis_atv" id="vehicle.wmgfl_mangi_jeep" {
+    set "EntityTemplate" "player_vehicle.wmgfl_mangi_jeep"
+
+    set "Title" {
+        set "m_DefaultTranslation" "Combat Jeep"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Combat Jeep"
+    }
+
+    set "Icon" asset="mangi/jeep/Icon"
+    set "IconEquipment" asset="mangi/jeep/IconEquipment"
+    set "IconEquipmentDisabled" asset="mangi/jeep/IconEquipmentDisabled"
+    set "IconSkillBar" asset="mangi/jeep/IconSkillBar"
+
+    set "AccessorySlots" 2
+
+    set "DeployCosts" {
+        set "m_Supplies" 120
+    }
+
+    set "Rarity" 0
+    set "BlackMarketMaxQuantity" 0
+}
+
+clone "EntityTemplate" from="enemy.rogue_army_heavy_infantry_in_light_carrier" id="enemy.wmgfl_mangi_jeep" {
+    // Arrives with Rogue Army heavy infantry inside, as the carrier it is cloned from does.
+    set "MovementEffectOverrides2" #null
+    set "Title" {
+        set "m_DefaultTranslation" "Mangi Jeep"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A Mangi Security Service jeep carrying heavy infantry."
+    }
+
+    set "ModularVehicle" "modular_vehicle.wmgfl_mangi_jeep"
+    set "AnimatorTemplate" "animator.vehicle_truck_light"
+    set "MovementType" "movement_type.vehicle_truck_light"
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+
+    // The ATV's stats, but for the accuracy, which is the vanilla light carrier's. The roof gun is
+    // there to suppress, and a shot suppresses whether it hits or not.
+    set "Properties" {
+        set "HitpointsPerElement" 220
+        set "Armor" 120
+        set "ArmorSide" 100
+        set "ArmorBack" 90
+        set "ArmorDurabilityPerElement" 400.0
+        set "Accuracy" 40.0
+        set "Discipline" 80.0
+        set "Vision" 8
+        set "Concealment" -2
+    }
+}
+
+clone "SkillTemplate" from="active.stance.walker.deploy" id="active.wmgfl_jeep_passenger_gun" {
+    // The squad's stand-in for the gun of the jeep it sits in. The skill bar shows the jeep's own
+    // skill in its place (JeepGunSystem), so its title, icon and cost are never seen.
+    set "Title" {
+        set "m_DefaultTranslation" "Roof Gun"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Fire the light weapon on the jeep's roof."
+    }
+    clear "Tags"
+    clear "SoundsOnUse"
+    set "UsabilityWhileContained" enum="UsabilityWhileContained" "Always"
+    clear "EventHandlers"
+    append "EventHandlers" type="WOMENACE:JeepPassengerGun" {
+        set "Index" 0
+    }
+}
+
+clone "SkillTemplate" from="active.wmgfl_jeep_passenger_gun" id="active.wmgfl_jeep_passenger_gun_second" {
+    // For the plasma rifle, which has a skill to vent it as well.
+    clear "EventHandlers"
+    append "EventHandlers" type="WOMENACE:JeepPassengerGun" {
+        set "Index" 1
+    }
+}
+
+clone "SkillTemplate" from="active.stance.walker.get_up" id="active.wmgfl_jeep_take_gun" {
+    // The walker stances this and the next skill come from are added anew for each mission. A
+    // vehicle's own skills are added only when it is equipped, so these two stay after combat.
+    set "IsRemovedAfterCombat" #false
+    // The stances' own key is also the key that turns a vehicle. This one is Eject Passengers', which
+    // shows only with a squad aboard, and these two only without one.
+    set "KeyBind" enum="KeyBindPlayerSetting" "SelectEnterSkill"
+    set "Title" {
+        set "m_DefaultTranslation" "Switch Seat: Gun"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "The pilot mans the roof gun. The jeep cannot move until the pilot switches back."
+    }
+    clear "Tags"
+    clear "SoundsOnUse"
+    clear "EventHandlers"
+    append "EventHandlers" type="WOMENACE:JeepSwitchSeat" {
+        set "ToGun" #true
+    }
+}
+
+clone "SkillTemplate" from="active.stance.walker.deploy" id="active.wmgfl_jeep_take_wheel" {
+    set "IsRemovedAfterCombat" #false
+    set "KeyBind" enum="KeyBindPlayerSetting" "SelectEnterSkill"
+    set "Title" {
+        set "m_DefaultTranslation" "Switch Seat: Wheel"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "The pilot takes the wheel. The jeep can move again, but its gun cannot fire."
+    }
+    clear "Tags"
+    clear "SoundsOnUse"
+    clear "EventHandlers"
+    append "EventHandlers" type="WOMENACE:JeepSwitchSeat" {
+        set "ToGun" #false
+    }
+}
+
+clone "SkillTemplate" from="special.stance.walker.deployed" id="special.wmgfl_jeep_pilot_at_gun" {
+    set "Title" {
+        set "m_DefaultTranslation" "Pilot at the Gun"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "The pilot mans the roof gun, and the jeep cannot move."
+        clear "m_Placeholders"
+    }
+    clear "EventHandlers"
+    append "EventHandlers" type="SetEntityFlag" {
+        set "Flag" enum="EntityFlags" "Rooted"
+    }
+}
