@@ -597,24 +597,22 @@ public sealed partial class StrategyDiorama
             RefreshPrepSections();
 
             // What is left of the limit, in words: so much left, full at exactly the limit, and
-            // so much over it in red. Vanilla prints what is left with a minus once it is over
-            // and nothing at the limit, and writes it again each frame, so past the limit and
-            // at it the figure is put away and the word carries what there is to say.
+            // so much over it in red. It is worked out from what is used and the limit, because at
+            // the limit vanilla hides its own figure and leaves the last one's text in it. Past
+            // the limit vanilla prints a minus, so there and at the limit its figure is put away
+            // and the word carries what there is to say.
             if (UI.Find(_shellRoot, UiSelector.Name(PrepSuppliesLeftName))?.TryCast<Label>() is { } leftWord
-                && UI.Find(_shellRoot, UiSelector.Name(VanillaUi.Elements.SuppliesDelta))?.TryCast<Label>() is { } delta)
+                && UI.Find(_shellRoot, UiSelector.Name(VanillaUi.Elements.SuppliesDelta)) is { } delta
+                && PrintedSupplies(UI.Find(_shellRoot, UiSelector.Name(VanillaUi.Elements.SuppliesValue))?.TryCast<Label>()) is { } supplies)
             {
-                // Vanilla colours its figure with tags, whose own digits are not the figure's.
-                var plain = Untagged(delta.text);
-                var amount = System.Text.RegularExpressions.Regex.Match(plain, "[0-9]+");
-                var left = amount.Success ? int.Parse(amount.Value) : 0;
-                var over = plain.Contains('-') && left > 0;
-                var word = over ? left + " " + Locale.Text("WOMENACE::ui/prep/over", "OVER")
+                var left = supplies.Limit - supplies.Used;
+                var word = left < 0 ? -left + " " + Locale.Text("WOMENACE::ui/prep/over", "OVER")
                     : left == 0 ? Locale.Text("WOMENACE::ui/prep/full", "FULL")
                     : Locale.Text("WOMENACE::ui/prep/left", "LEFT");
                 if (leftWord.text != word)
                     leftWord.text = word;
-                leftWord.style.color = over ? PrepOverInk : StyleKeyword.Null;
-                delta.style.display = over || left == 0 ? DisplayStyle.None : StyleKeyword.Null;
+                leftWord.style.color = left < 0 ? PrepOverInk : StyleKeyword.Null;
+                delta.style.display = left <= 0 ? DisplayStyle.None : StyleKeyword.Null;
             }
 
             // What the open squad uses, from the figure vanilla prints on the bar.

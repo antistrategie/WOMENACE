@@ -42,16 +42,22 @@ public sealed partial class StrategyDiorama
             Inline(UI.Find(panel, UiSelector.Name(name)), e => e.style.height = PrepSuppliesBarHeight, e => e.style.height = StyleKeyword.Null);
     }
 
+    // What is used and the limit as vanilla prints them ("used / limit"), or nothing before it
+    // has. This limit is the one its bar is filled against: the mission's own figure does not
+    // count what the operation adds to it.
+    private static (int Used, int Limit)? PrintedSupplies(Label value)
+    {
+        var printed = System.Text.RegularExpressions.Regex.Matches(Untagged(value?.text), "[0-9]+");
+        return printed.Count >= 2 ? (int.Parse(printed[0].Value), int.Parse(printed[1].Value)) : null;
+    }
+
     private void RefreshPrepSections()
     {
         var sections = _shellRoot != null ? UI.Find(_shellRoot, UiSelector.Name(PrepSectionsName)) : null;
         var screen = UIManager.Get()?.GetActiveScreen()?.TryCast<MissionPrepUIScreen>();
         if (sections == null || screen == null)
             return;
-        // The limit as vanilla prints it ("used / limit"), which is the one its bar is filled
-        // against: the mission's own figure does not count what the operation adds to it.
-        var printed = System.Text.RegularExpressions.Regex.Matches(Untagged(screen.m_SuppliesValue?.text), "[0-9]+");
-        var limit = printed.Count >= 2 ? int.Parse(printed[1].Value) : 0;
+        var limit = PrintedSupplies(screen.m_SuppliesValue)?.Limit ?? 0;
         var open = _staging.SquadWindow != null ? Affinity.LeaderOf(_staging.SquadWindow) : null;
         var selector = screen.m_UnitSelector;
         // In the roster's order, which does not change: vanilla reorders the squads on the map as

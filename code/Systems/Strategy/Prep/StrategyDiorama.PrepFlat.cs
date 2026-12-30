@@ -260,4 +260,5 @@ public sealed partial class StrategyDiorama
             _panHint.ElementAt(i).style.display = _prep.Flat ? DisplayStyle.None : DisplayStyle.Flex;
         // The flat map reaches the panels' foot, so the button stands under it, beside Back.
         _panHint.EnableInClassList(PrepHintLowClass, _prep.Flat);
-    }}
+    }
+}
