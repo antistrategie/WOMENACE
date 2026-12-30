@@ -1,0 +1,43 @@
+clone "PerkTemplate" from="perk.taunt" id="perk.yoohee_dance_rehearsal" {
+    // Dance Rehearsal, Yoohee's starting perk. DanceSystem opens a panel of her setlist when it is
+    // clicked, and gives every ally the picked dance's effect when it is used.
+    set "Title" {
+        set "m_DefaultTranslation" "Dance Rehearsal"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "ACTIVATE: Dance a song from the setlist to buff ALL allies. Click on REHEARSE in the squad menu to play songs."
+        clear "m_Placeholders"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            If she can hit her marks under mortar fire, the rest of the squad has run out of excuses for missing theirs.
+
+
+            <style="Highlight">• ACTIVATE: Dance a song from the setlist. ALL allies gain its buff.
+
+            • Click on REHEARSE in the squad menu to play songs and choose the setlist. The better the score, the stronger the dance.
+
+            • Learns the <link="accuracy">Accuracy</link>, Damage and <link="damage_reduction">Damage Reduction</link> dances.
+
+            • Each song can only be danced ONCE until every song in the setlist has been danced. The setlist can be gone through $1 times per mission.
+
+            ** $2 turn cooldown. **</style>
+            """
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="PerkTemplate" "perk.yoohee_dance_rehearsal" path="EventHandlers[0].Times"
+        append "m_Placeholders" bind="PerkTemplate" "perk.yoohee_dance_rehearsal" path="EventHandlers[0].Cooldown"
+    }
+
+    set "Icon" asset="yoohee/perks/dance_rehearsal"
+    set "IconDisabled" asset="yoohee/perks/dance_rehearsal_inactive"
+    set "PerkIcon" asset="yoohee/perks/dance_rehearsal"
+
+    set "ActionPointCost" 60
+    clear "SoundsOnUse"
+
+    clear "EventHandlers"
+    append "EventHandlers" type="WOMENACE:DanceRehearsal" {
+        set "Cooldown" 1
+        set "Times" 3
+    }
+}

@@ -3,15 +3,14 @@ clone "PerkTemplate" from="perk.gostepriimstvo_babushki" id="perk.wmgfl_limonad_
     // Gostepriimstvo Babushki's shape (a no-AP active the team uses on itself) with its handlers
     // replaced by the Lemonade handler (code/Systems/SupportTeams/SupportTeamPerks.cs), which gives
     // the AP, counts the drinks for the whole mission by Tipsy's stacks and keeps the skill's uses
-    // at the drinks left.
+    // at the drinks left. The card writes the limit from Uses, which is the same as MaxDrinks.
     set "Title" {
         set "m_DefaultTranslation" "\"Lemonade\""
     }
     set "ShortDescription" {
-        set "m_DefaultTranslation" "Drink \"Lemonade\": +$1 AP, and a stack of Tipsy for the rest of the mission. $2 drinks per mission."
+        set "m_DefaultTranslation" "Drink \"Lemonade\": +$1 AP, and a stack of Tipsy for the rest of the mission."
         clear "m_Placeholders"
         append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_limonad_lemonade" path="EventHandlers[1].ActionPoints"
-        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_limonad_lemonade" path="EventHandlers[1].MaxDrinks"
     }
     set "Description" {
         set "m_DefaultTranslation" """
@@ -20,14 +19,10 @@ clone "PerkTemplate" from="perk.gostepriimstvo_babushki" id="perk.wmgfl_limonad_
 
             <style="Highlight">• ACTIVATE: Drink "Lemonade".
               - +$1 <link="action_points">AP</link>.
-              - Adds a stack of Tipsy: -$3% <link="accuracy">Accuracy</link> per stack until the end of the mission.
-
-
-            ** $2 drinks per mission. **</style>
+              - Adds a stack of Tipsy: -$2% <link="accuracy">Accuracy</link> per stack until the end of the mission.</style>
             """
         clear "m_Placeholders"
         append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_limonad_lemonade" path="EventHandlers[1].ActionPoints"
-        append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_limonad_lemonade" path="EventHandlers[1].MaxDrinks"
         append "m_Placeholders" bind="SkillTemplate" "effect.wmgfl_limonad_tipsy" path="EventHandlers[0].AccuracyPenaltyPerStack" format="percent"
     }
 

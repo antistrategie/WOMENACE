@@ -33,11 +33,18 @@ public sealed class PlayerSettingsSystem : JiangyuSystem
         set => Write(_deploymentFlatView, value);
     }
 
-    // The rhythm game's timing offset in milliseconds, or null until the player has set one.
-    public static int? RhythmOffset
+    // How late the rhythm game's music is heard, in milliseconds, or null until the player has said.
+    public static int? RhythmMusicOffset
     {
-        get => _rhythmOffset is { } entry && entry.Value != RhythmOffsetUnset ? entry.Value : null;
-        set => Write(_rhythmOffset, value ?? RhythmOffsetUnset);
+        get => _rhythmMusicOffset is { } entry && entry.Value != RhythmOffsetUnset ? entry.Value : null;
+        set => Write(_rhythmMusicOffset, value ?? RhythmOffsetUnset);
+    }
+
+    // How late the player usually presses, in milliseconds, below nought for early.
+    public static int RhythmPressOffset
+    {
+        get => _rhythmPressOffset?.Value ?? 0;
+        set => Write(_rhythmPressOffset, value);
     }
 
     // How fast its notes fall.
@@ -57,7 +64,7 @@ public sealed class PlayerSettingsSystem : JiangyuSystem
     // How loud its music and its hits are, in percent of how the songs and sounds are made.
     public static int RhythmMusicVolume
     {
-        get => _rhythmMusicVolume?.Value ?? 100;
+        get => _rhythmMusicVolume?.Value ?? RhythmMusicVolumeDefault;
         set => Write(_rhythmMusicVolume, value);
     }
 
@@ -81,6 +88,14 @@ public sealed class PlayerSettingsSystem : JiangyuSystem
         set => Write(_rhythmHowToSeen, value);
     }
 
+    // Whether Yoohee's dances leave the mission's music alone. The player chooses on the card that
+    // shows the song.
+    public static bool DanceMusicSkipped
+    {
+        get => _danceMusicSkipped?.Value ?? false;
+        set => Write(_danceMusicSkipped, value);
+    }
+
     // The keys of its four lanes, left to right, by the names Unity gives them.
     public static string RhythmKeys
     {
@@ -91,6 +106,7 @@ public sealed class PlayerSettingsSystem : JiangyuSystem
     private const int RhythmOffsetUnset = -1000;
     // A second and a half from the top to the line, about what osu!mania starts a new player on.
     private const float RhythmSpeedDefault = 2f;
+    private const int RhythmMusicVolumeDefault = 60;
     private const string RhythmHitSoundDefault = "clap";
     internal const string RhythmKeysDefault = "D F J K";
 
@@ -103,9 +119,9 @@ public sealed class PlayerSettingsSystem : JiangyuSystem
     }
 
     private static MelonPreferences_Category _category;
-    private static MelonPreferences_Entry<bool> _outlines, _deploymentFlatView, _rhythmStageScreen, _rhythmHowToSeen;
+    private static MelonPreferences_Entry<bool> _outlines, _deploymentFlatView, _rhythmStageScreen, _rhythmHowToSeen, _danceMusicSkipped;
     private static MelonPreferences_Entry<float> _aimSensitivity, _rhythmSpeed;
-    private static MelonPreferences_Entry<int> _rhythmOffset, _rhythmMusicVolume, _rhythmHitVolume;
+    private static MelonPreferences_Entry<int> _rhythmMusicOffset, _rhythmPressOffset, _rhythmMusicVolume, _rhythmHitVolume;
     private static MelonPreferences_Entry<string> _rhythmKeys, _rhythmHitSound;
 
     private static string Find(string path, string key)
@@ -154,13 +170,15 @@ public sealed class PlayerSettingsSystem : JiangyuSystem
                 "Mouse sensitivity in Cheyanne's SSR aim trainer. 1.0 is raw desktop speed, lower is steadier.");
             _deploymentFlatView = _category.CreateEntry("DeploymentFlatView", false, "Deployment flat view",
                 "Deployment opens on the flat 2D map in place of the hologram. Set by the view's button on that screen.");
-            _rhythmOffset = _category.CreateEntry("RhythmOffset", RhythmOffsetUnset, "Rhythm game timing offset",
-                $"How late the music reaches you, in milliseconds. {RhythmOffsetUnset} works it out from the sound settings. The results of a song can set it.");
+            _rhythmMusicOffset = _category.CreateEntry("RhythmMusicOffset", RhythmOffsetUnset, "Rhythm game music offset",
+                $"How late the music reaches you, in milliseconds. {RhythmOffsetUnset} works it out from the sound settings.");
+            _rhythmPressOffset = _category.CreateEntry("RhythmPressOffset", 0, "Rhythm game press offset",
+                "How late you usually press, in milliseconds, below 0 for early. The results of a song can set it.");
             _rhythmSpeed = _category.CreateEntry("RhythmSpeed", RhythmSpeedDefault, "Rhythm game note speed",
                 "How fast the notes fall, from 1 to 12.");
             _rhythmHitSound = _category.CreateEntry("RhythmHitSound", RhythmHitSoundDefault, "Rhythm game hit sound",
                 "What each press sounds like over the music: off, clap or glass.");
-            _rhythmMusicVolume = _category.CreateEntry("RhythmMusicVolume", 100, "Rhythm game music volume",
+            _rhythmMusicVolume = _category.CreateEntry("RhythmMusicVolume", RhythmMusicVolumeDefault, "Rhythm game music volume",
                 "In percent, from 0 to 150, on top of the game's own volume settings.");
             _rhythmHitVolume = _category.CreateEntry("RhythmHitVolume", 100, "Rhythm game hit volume",
                 "In percent, from 0 to 200, on top of the game's own volume settings.");
@@ -168,6 +186,8 @@ public sealed class PlayerSettingsSystem : JiangyuSystem
                 "The song's cover and moving bars on the screen behind the stage. false leaves it dark.");
             _rhythmHowToSeen = _category.CreateEntry("RhythmHowToSeen", false, "Rhythm game how to play seen",
                 "How to play opens by itself with the rhythm game until this is true.");
+            _danceMusicSkipped = _category.CreateEntry("DanceMusicSkipped", false, "Always skip dance music",
+                "true keeps a mission's own music on when Yoohee dances.");
             _rhythmKeys = _category.CreateEntry("RhythmKeys", RhythmKeysDefault, "Rhythm game keys",
                 "The keys of the four lanes from left to right.");
             CarryOver(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "UserData", "womenace-settings")));

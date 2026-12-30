@@ -354,37 +354,41 @@ namespace Womenace.EditorTools
         // Sub-emitters are references between systems of one effect, rebuilt after every node exists.
         private static void WireSubEmitters(GameObject root, Node source)
         {
-            void Visit(Node node)
+            void Visit(Node node, Transform at)
             {
                 if (node.subEmitters.Length > 0)
                 {
-                    var host = Find(root, node.path).GetComponent<ParticleSystem>();
+                    var host = at.GetComponent<ParticleSystem>();
                     var module = host.subEmitters;
                     module.enabled = true;
                     foreach (var sub in node.subEmitters)
                     {
-                        var target = Find(root, sub.path).GetComponent<ParticleSystem>()
+                        // Mostly the host's own child, which its path alone cannot tell from a namesake's.
+                        var below = node.path.Length > 0 && sub.path.StartsWith(node.path + "/");
+                        var target = (below ? Find(at, sub.path.Substring(node.path.Length + 1)) : Find(root.transform, sub.path))
+                            .GetComponent<ParticleSystem>()
                             ?? throw new InvalidOperationException("Sub-emitter " + sub.path + " has no particle system");
                         module.AddSubEmitter(target, (ParticleSystemSubEmitterType)sub.type,
                             (ParticleSystemSubEmitterProperties)sub.properties, sub.probability);
                     }
                 }
-                foreach (var child in node.children) Visit(child);
+                // CreateNode adds the children in the source's order.
+                for (var i = 0; i < node.children.Length; i++) Visit(node.children[i], at.GetChild(i));
             }
-            Visit(source);
+            Visit(source, root.transform);
         }
 
-        private static Transform Find(GameObject root, string path)
+        private static Transform Find(Transform root, string path)
+            => Descend(root, path) ?? throw new InvalidOperationException("No node " + path + " under " + root.name);
+
+        // Sibling names repeat in GFL2 effects, so a namesake without the rest of the path is passed over.
+        private static Transform Descend(Transform from, string path)
         {
-            if (string.IsNullOrEmpty(path)) return root.transform;
-            // Sibling names repeat in GFL2 effects, so walk by name in child order.
-            var current = root.transform;
-            foreach (var part in path.Split('/'))
-            {
-                current = Enumerable.Range(0, current.childCount).Select(current.GetChild).FirstOrDefault(c => c.name == part)
-                    ?? throw new InvalidOperationException("No node " + path + " under " + root.name);
-            }
-            return current;
+            if (string.IsNullOrEmpty(path)) return from;
+            var cut = path.IndexOf('/');
+            var (part, rest) = cut < 0 ? (path, "") : (path.Substring(0, cut), path.Substring(cut + 1));
+            return Enumerable.Range(0, from.childCount).Select(from.GetChild).Where(c => c.name == part)
+                .Select(c => Descend(c, rest)).FirstOrDefault(found => found != null);
         }
 
         private static void AddRootEmitter(GameObject root, Material placeholder)

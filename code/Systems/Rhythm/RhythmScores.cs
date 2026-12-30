@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using UnityEngine;
 
 namespace WOMENACE.Code;
 
@@ -16,6 +17,7 @@ internal sealed class RhythmScores
 
     private const string Full = "full";
 
+    private static RhythmScores _player;
     private readonly string _path;
     private readonly Dictionary<string, RhythmBest> _bests = new(StringComparer.Ordinal);
 
@@ -32,10 +34,18 @@ internal sealed class RhythmScores
         }
     }
 
+    // The player's own, which the song list and the missions share.
+    internal static RhythmScores Player
+        => _player ??= new RhythmScores(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "UserData", "womenace-rhythm-scores")));
+
     internal RhythmBest? Of(RhythmSong song) => _bests.TryGetValue(song.Id, out var best) ? best : null;
 
-    // How strong the player's best on a song makes its dance, or 0 before it is cleared.
-    internal int Strength(RhythmSong song) => Of(song) is { } best ? RhythmStrength.Of(best.Score, song.Chart.Difficulty) : 0;
+    // How strong the player's best on a song makes its dance, or 0 before it is cleared. Yoohee knows the
+    // first song from the start, so she has a dance for her first mission.
+    internal int Strength(RhythmSong song)
+        => Of(song) is { } best ? RhythmStrength.Of(best.Score, song.Chart.Difficulty) : song == RhythmSongs.All[0] ? 1 : 0;
+
+    internal int Turns(RhythmSong song) => RhythmStrength.Turns(Of(song) is { FullCombo: true });
 
     // Whether every song can be played, for testing.
     internal static bool AllUnlocked { get; set; }

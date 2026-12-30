@@ -5,8 +5,12 @@ Reads a spec JSON naming the source archives and the effects to take from them:
 
     {
       "archives": [["<pack>.bundle", <offset>], ...],
-      "effects": {"<output name>": "<source root GameObject>", ...}
+      "effects": {"<output name>": "<source root GameObject>", ...},
+      "leave_out": {"<output name>": ["<node path>", ...]}
     }
+
+`leave_out` is optional and names nodes to drop with everything below them, for a layer whose GFL2
+shader has no counterpart in `Womenace/WeaponParticles`.
 
 and writes `source.json` plus `textures/*.png` beside the spec. The Unity side
 (`Womenace.EditorTools.BuildGfl2Effects`) turns that into materials, meshes and
@@ -51,6 +55,19 @@ def with_versions(value, node):
         element = next(child for child in array.m_Children if child.m_Name == "data")
         return [with_versions(child, element) for child in value]
     return value
+
+
+def held(keys):
+    """A curve's keys with its steps written as a second key just before the next one. A step is an
+    infinite slope, which JSON cannot carry."""
+    result = []
+    for key, following in zip(keys, keys[1:] + [None]):
+        flat = {name: 0.0 if name in ("inSlope", "outSlope") and abs(value) == float("inf") else value
+                for name, value in key.items()}
+        result.append(flat)
+        if following and float("inf") in (abs(key["outSlope"]), abs(following["inSlope"])):
+            result.append({**flat, "time": max(key["time"], following["time"] - 1e-4), "inSlope": 0.0, "outSlope": 0.0})
+    return result
 
 
 class Builtin:
@@ -123,13 +140,17 @@ def extract(bundles, spec_path):
         target = {"Material": materials, "Mesh": meshes, "Texture2D": textures}.get(kind)
         if target is None:
             raise ValueError(f"Unexpected effect resource: {kind} {name}")
-        existing = target.get(name)
-        if existing is not None and (existing.assets_file.name, existing.path_id) != (obj.assets_file.name, obj.path_id):
-            raise ValueError(f"Two different {kind} assets are named {name}")
+        # Two assets can share a name, and each is told apart by a number after it.
+        identity = (obj.assets_file.name, obj.path_id)
+        count = 1
+        base = name
+        while name in target and (target[name].assets_file.name, target[name].path_id) != identity:
+            count += 1
+            name = f"{base}_{count}"
         target[name] = obj
         return name
 
-    def effect(root_go):
+    def effect(root_go, leave_out):
         def go_of(transform):
             return source.resolve(transform, transform.read_typetree()["m_GameObject"])
 
@@ -182,7 +203,8 @@ def extract(bundles, spec_path):
                         return {"instanceID": 0}
                     return {key: strip(child, f"{path}.{key}") for key, child in value.items()}
                 if isinstance(value, list):
-                    return [strip(child, path) for child in value]
+                    keys = held(value) if path.endswith(".m_Curve") else value
+                    return [strip(child, path) for child in keys]
                 return value
 
             return json.dumps(strip(tree, "ParticleSystem"), separators=(",", ":"), allow_nan=False)
@@ -223,14 +245,22 @@ def extract(bundles, spec_path):
             for child in tree["m_Children"]:
                 child_transform = source.resolve(transform, child)
                 name = go_of(child_transform).read_typetree()["m_Name"]
-                result["children"].append(node(child_transform, f"{node_path}/{name}" if node_path else name))
+                child_path = f"{node_path}/{name}" if node_path else name
+                if child_path in leave_out:
+                    unused.discard(child_path)
+                    continue
+                result["children"].append(node(child_transform, child_path))
             return result
 
-        return node(root_transform, "")
+        unused = set(leave_out)
+        result = node(root_transform, "")
+        if unused:
+            raise KeyError(f"leave_out names no node: {sorted(unused)}")
+        return result
 
     effects = []
     for output_name, root_name in spec["effects"].items():
-        root = effect(source.find_root(root_name))
+        root = effect(source.find_root(root_name), spec.get("leave_out", {}).get(output_name, []))
         root["name"] = output_name
         root["source"] = root_name
         effects.append(root)

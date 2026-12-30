@@ -5,7 +5,7 @@ namespace WOMENACE.Code;
 
 // How early or late the last presses were, under the judgement: a strip of the times a hit may be
 // out by with a mark for each press, early to the left, that fades as it ages. The pointer under it
-// is where the presses have been lately, which is what a player with a wrong timing offset sees
+// is where the presses have been lately, which is what a player with a wrong press offset sees
 // standing to one side.
 internal sealed class RhythmErrorBar
 {

@@ -375,14 +375,11 @@ public sealed class AmmoSwapSystem : JiangyuSystem
                 state.CancelCurrentAction();
             Sound.Click();
             _panel.Close();
-            Bar()?.UpdateSkills();
+            SkillBarPanel.Bar()?.UpdateSkills();
             Context.Log.Debug($"loadout: '{ammo.Team.Name}' switched to '{fire}' for {cost} AP");
         }
         catch (Exception ex) { ReportOnce("switch", ex); }
     }
-
-    internal static Il2CppMenace.UI.Tactical.SkillBar Bar()
-        => Il2CppMenace.UI.UIManager.Get()?.GetActiveScreen()?.TryCast<Il2CppMenace.UI.UITactical>()?.GetSkillBar();
 
     internal void ReportOnce(string what, Exception ex)
     {

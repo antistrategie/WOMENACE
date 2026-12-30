@@ -1,0 +1,44 @@
+clone "ArmorTemplate" from="armor.player_fatigues" id="armor.yoohee_default" {
+    set "DeployCosts" {
+        set "m_Supplies" 0
+    }
+    set "Title" {
+        set "m_DefaultTranslation" "Fashion Dancer"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Dance Outfit"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "Yoohee's typical outfit. Youthful and energetic, dexterous and graceful. Not bound to a particular style, she's dedicated to delivering the passion of life to every audience."
+    }
+    set "Icon" asset="yoohee/armor/default/Icon"
+    set "IconEquipment" asset="yoohee/armor/default/IconEquipment"
+    set "IconSkillBar" asset="yoohee/armor/default/IconSkillBar"
+    set "SquadLeaderMode" enum="SquadLeaderModelMode" "SameAsOthers"
+    append "OnlyEquipableBy" "wmgfl_transmog"
+    append "Tags" "jy_no_sell"
+}
+
+clone "ArmorTemplate" from="armor.player_fatigues" id="armor.yoohee_miracle_sweetheart" {
+    set "DeployCosts" {
+        set "m_Supplies" 0
+    }
+    set "Title" {
+        set "m_DefaultTranslation" "Miracle Sweetheart"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Maid Uniform"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            "I'm going to enchant you with a spell of happiness next, Commander~"
+            Her eyes are filled with nothing but your presence, longing to see your smile.
+            """
+    }
+    set "Icon" asset="yoohee/armor/miracle_sweetheart/Icon"
+    set "IconEquipment" asset="yoohee/armor/miracle_sweetheart/IconEquipment"
+    set "IconSkillBar" asset="yoohee/armor/miracle_sweetheart/IconSkillBar"
+    set "SquadLeaderMode" enum="SquadLeaderModelMode" "SameAsOthers"
+    append "OnlyEquipableBy" "wmgfl_transmog"
+    append "Tags" "jy_no_sell"
+}

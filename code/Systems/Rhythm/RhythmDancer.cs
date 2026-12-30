@@ -13,7 +13,7 @@ internal sealed class RhythmDancer
 {
     // How tall a chibi is, in her rig's units, which are the same for every doll.
     private const float Height = 176f;
-    private const int Dances = 8;
+    internal const int Dances = 8;
     // Dances last six seconds. They are played a little faster or slower, to take whole bars.
     private const double DanceSeconds = 6;
 
@@ -57,8 +57,8 @@ internal sealed class RhythmDancer
         _element.MarkDirtyRepaint();
     }
 
-    // The dance at a beat of a song, one after another.
-    internal void Dance(double beat, double bpm)
+    // The dance at a beat of a song, one after another from the first.
+    internal void Dance(double beat, double bpm, int first = 0)
     {
         if (beat < 0)
         {
@@ -67,8 +67,11 @@ internal sealed class RhythmDancer
         }
         var beats = Math.Max(1, (int)Math.Round(DanceSeconds * bpm / 60 / RhythmTempo.BeatsPerBar)) * RhythmTempo.BeatsPerBar;
         var round = (int)(beat / beats);
-        Show($"round{round % Dances + 1:00}", beat / beats % 1, whole: true);
+        Act(round + first, beat / beats % 1);
     }
+
+    // A dance at a share of it.
+    internal void Act(int dance, double at) => Show($"round{dance % Dances + 1:00}", at, whole: true);
 
     internal void Idle(double seconds) => Show("idle", seconds, whole: false);
 

@@ -31,11 +31,23 @@
         <ui:VisualElement name="wm-rhythm-songs" class="wm-rhythm-fill" picking-mode="Ignore">
             <ui:Label name="@WOMENACE::ui/rhythm/title" text="Dance Rehearsal" class="wm-rhythm-title wm-rhythm-display" />
             <ui:VisualElement name="wm-rhythm-list" class="wm-rhythm-list" picking-mode="Ignore" />
+            <ui:VisualElement name="wm-rhythm-setlist" class="wm-rhythm-setlist">
+                <ui:VisualElement class="wm-rhythm-setlist-head">
+                    <ui:Label name="@WOMENACE::ui/rhythm/setlist" text="Setlist" class="wm-rhythm-setlist-title wm-rhythm-display" />
+                    <ui:Label name="wm-rhythm-setlist-count" class="wm-rhythm-setlist-count wm-rhythm-display" />
+                </ui:VisualElement>
+                <ui:VisualElement name="wm-rhythm-setlist-places" class="wm-rhythm-setlist-places" />
+                <ui:Label name="wm-rhythm-setlist-say" class="wm-rhythm-setlist-say" />
+            </ui:VisualElement>
             <ui:VisualElement class="wm-rhythm-hints" picking-mode="Ignore">
                 <ui:Label text="↑ ↓" class="wm-rhythm-hint-key wm-rhythm-display" />
                 <ui:Label name="@WOMENACE::ui/rhythm/hint_song" text="Song" class="wm-rhythm-hint" />
                 <ui:Label name="@WOMENACE::ui/rhythm/enter" text="Enter" class="wm-rhythm-hint-key wm-rhythm-display" />
                 <ui:Label name="@WOMENACE::ui/rhythm/play" text="Play" class="wm-rhythm-hint" />
+                <ui:VisualElement name="wm-rhythm-setlist-hint" class="wm-rhythm-hint-pair" picking-mode="Ignore">
+                    <ui:Label name="@WOMENACE::ui/rhythm/space" text="Space" class="wm-rhythm-hint-key wm-rhythm-display" />
+                    <ui:Label name="@WOMENACE::ui/rhythm/setlist" text="Setlist" class="wm-rhythm-hint" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="wm-rhythm-corner">
                 <ui:Button name="wm-rhythm-close" class="wm-rhythm-button" />
@@ -65,7 +77,37 @@
                         <ui:Label name="@WOMENACE::ui/rhythm/howto_performance_say" text="Misses and extra presses drain life until you fail. Higher scores strengthen mission dances." class="wm-rhythm-howto-say" />
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:Button name="wm-rhythm-howto-close" class="wm-rhythm-button wm-rhythm-howto-close" />
+                <ui:VisualElement class="wm-rhythm-howto-buttons">
+                    <ui:Button name="wm-rhythm-howto-close" class="wm-rhythm-button" />
+                    <ui:Button name="wm-rhythm-howto-next" class="wm-rhythm-button" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="wm-rhythm-scoring" class="wm-rhythm-fill wm-rhythm-veil wm-rhythm-howto">
+            <ui:VisualElement class="wm-rhythm-howto-sheet">
+                <ui:Label name="@WOMENACE::ui/rhythm/scoring" text="Scoring" class="wm-rhythm-heading wm-rhythm-display" />
+                <ui:VisualElement class="wm-rhythm-howto-parts">
+                    <ui:VisualElement class="wm-rhythm-howto-part">
+                        <ui:VisualElement name="wm-rhythm-scoring-grades" class="wm-rhythm-howto-picture" picking-mode="Ignore" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/scoring_score" text="Score" class="wm-rhythm-howto-name wm-rhythm-display" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/scoring_score_say" text="Your score is the average of all note grades." class="wm-rhythm-howto-say" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-rhythm-howto-part">
+                        <ui:VisualElement name="wm-rhythm-scoring-strength" class="wm-rhythm-howto-picture" picking-mode="Ignore" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/dance_strength" text="Dance strength" class="wm-rhythm-howto-name wm-rhythm-display" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/scoring_strength_say" text="Higher scores make a dance stronger in missions. Difficulty sets the maximum strength a song can reach." class="wm-rhythm-howto-say" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wm-rhythm-howto-part">
+                        <ui:VisualElement name="wm-rhythm-scoring-dances" class="wm-rhythm-howto-picture" picking-mode="Ignore" />
+                        <ui:Label name="@WOMENACE::ui/rhythm/scoring_missions" text="Missions" class="wm-rhythm-howto-name wm-rhythm-display" />
+                        <ui:Label name="wm-rhythm-scoring-dances-say" class="wm-rhythm-howto-say" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-rhythm-howto-buttons">
+                    <ui:Button name="wm-rhythm-scoring-back" class="wm-rhythm-button" />
+                    <ui:Button name="wm-rhythm-scoring-close" class="wm-rhythm-button" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -78,10 +120,16 @@
                 <ui:Button name="wm-rhythm-speed-more" text="+" class="wm-rhythm-button wm-rhythm-step" />
             </ui:VisualElement>
             <ui:VisualElement class="wm-rhythm-setting">
-                <ui:Label name="@WOMENACE::ui/rhythm/offset" text="Timing offset" class="wm-rhythm-setting-name" />
+                <ui:Label name="@WOMENACE::ui/rhythm/music_offset" text="Music offset" class="wm-rhythm-setting-name" />
                 <ui:Button name="wm-rhythm-offset-less" text="–" class="wm-rhythm-button wm-rhythm-step" />
                 <ui:Label name="wm-rhythm-offset" class="wm-rhythm-setting-value wm-rhythm-display" />
                 <ui:Button name="wm-rhythm-offset-more" text="+" class="wm-rhythm-button wm-rhythm-step" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-rhythm-setting">
+                <ui:Label name="@WOMENACE::ui/rhythm/press_offset" text="Press offset" class="wm-rhythm-setting-name" />
+                <ui:Button name="wm-rhythm-press-less" text="–" class="wm-rhythm-button wm-rhythm-step" />
+                <ui:Label name="wm-rhythm-press" class="wm-rhythm-setting-value wm-rhythm-display" />
+                <ui:Button name="wm-rhythm-press-more" text="+" class="wm-rhythm-button wm-rhythm-step" />
             </ui:VisualElement>
             <ui:VisualElement class="wm-rhythm-setting">
                 <ui:Label name="@WOMENACE::ui/rhythm/music_volume" text="Music volume" class="wm-rhythm-setting-name" />
@@ -219,5 +267,14 @@
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+    </ui:VisualElement>
+
+    <ui:VisualElement name="wm-rhythm-curtain" class="wm-rhythm wm-game-font wm-rhythm-curtain">
+        <ui:VisualElement name="wm-rhythm-curtain-cloth" class="wm-rhythm-fill" picking-mode="Ignore" />
+        <ui:VisualElement name="wm-rhythm-curtain-floor" class="wm-rhythm-curtain-floor" picking-mode="Ignore" usage-hints="DynamicTransform">
+            <ui:VisualElement name="wm-rhythm-curtain-dancer" class="wm-rhythm-curtain-dancer" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="wm-rhythm-curtain-night" class="wm-rhythm-fill" picking-mode="Ignore" />
+        <ui:Label name="wm-rhythm-curtain-title" class="wm-rhythm-curtain-title wm-rhythm-display" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

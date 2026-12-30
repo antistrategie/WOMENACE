@@ -19,7 +19,7 @@ columns: filename, transcript, english, note.
 
 Usage:
     uv run --script transcribe.py assets/audio/cheyanne
-    uv run --script transcribe.py path/to/clips --asr-model gpt-4o-transcribe --translate-model gpt-5
+    uv run --script transcribe.py path/to/clips --asr-model gpt-4o-transcribe --translate-model gpt-5.5
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 DEFAULT_OUTPUT_NAME = ".trans.csv"
 DEFAULT_ASR_MODEL = "gpt-4o-transcribe"
-DEFAULT_TRANSLATE_MODEL = "gpt-5"
+DEFAULT_TRANSLATE_MODEL = "gpt-5.5"
 
 TRANSLATE_SYSTEM = (
     "You are a translator. Translate the user's Japanese text into natural "

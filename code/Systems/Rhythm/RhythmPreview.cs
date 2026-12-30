@@ -32,8 +32,6 @@ internal sealed class RhythmPreview
         Stop();
         _song = song;
         _clip = _context.Assets.Load<AudioClip>(RhythmSongs.ClipName(song));
-        if (_clip != null && _clip.loadState == AudioDataLoadState.Unloaded)
-            _clip.LoadAudioData();
     }
 
     internal void Stop()
@@ -52,7 +50,7 @@ internal sealed class RhythmPreview
         var at = _playing ? _audio.At(RhythmAudio.Now) / 1000 - _song.Preview / 1000 : Seconds;
         if (at >= Seconds)
         {
-            if (!_audio.Ready || _clip.loadState != AudioDataLoadState.Loaded)
+            if (!_audio.Load(_clip) || !_audio.Ready)
                 return;
             _audio.Play(_clip, _song.Preview / 1000, _song.Volume * Loudness);
             _playing = true;

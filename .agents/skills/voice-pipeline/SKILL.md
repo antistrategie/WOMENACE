@@ -61,7 +61,7 @@ The reference is a character whose audio is already normalised to vanilla. Media
 
 ## 3. Transcribe + translate
 
-`transcribe.py` uses OpenAI's `gpt-4o-transcribe` for JP ASR and `gpt-5` (or override via `--translate-model`) for JP→EN translation. Output is `<source>/.trans.csv` with columns `filename, transcript, english, note`.
+`transcribe.py` uses OpenAI's `gpt-4o-transcribe` for JP ASR and `gpt-5.5` (or override via `--translate-model`) for JP→EN translation. Output is `<source>/.trans.csv` with columns `filename, transcript, english, note`.
 
 ```bash
 uv run --script scripts/voice/transcribe.py assets/audio/<char>

@@ -160,9 +160,9 @@ public sealed partial class SupportWeaponAttackFilter : Il2CppSystem.Object
 
 // Lemonade, Limonad's starting perk. Each drink gives the team ActionPoints and one more stack
 // of Tipsy, which stays to the end of the mission. The drinks are counted by Tipsy's stack
-// count, which a mid-mission save keeps, so MaxDrinks is a cap for the whole mission while the
-// skill's own uses are a budget the game refills every turn. The uses are set back to the
-// drinks left at each turn start, and IsUsable holds the cap if a refill lands after that.
+// count, which a mid-mission save keeps, so MaxDrinks is a cap for the whole mission. An effect
+// that refills ammo can give the skill's own uses back, so they are set to the drinks left at
+// each turn start, and IsUsable holds the cap if a refill lands after that.
 //
 // A drink can take the team past its maximum AP. Actor.SetActionPoints caps AP at the maximum
 // (RVA 0x677FC0), so a drink sets them uncapped and raises the maximum by what goes over it until

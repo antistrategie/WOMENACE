@@ -32,7 +32,7 @@ DOLLS = {
     "leva": "Leva", "lewis": "Lewis", "makiatto": "Macqiato", "nemesis": "NemesisGnosis",
     "papasha": "Papasha", "robella": "Robella", "sextans": "Sextans", "soppo": "Soppo",
     "springfield": "Springfield", "suomi": "Suomi", "vector": "Vector",
-    "voymastina": "Voymastina", "welrod": "Welrod",
+    "voymastina": "Voymastina", "welrod": "Welrod", "yoohee": "YooHee",
 }
 # The loops the diorama plays.
 TAKES = ("Idle_0_Loop", "LongIdle_0_Loop", "Sit_0_Loop")

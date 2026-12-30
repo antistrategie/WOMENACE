@@ -11,8 +11,8 @@ internal enum RhythmGrade
 // How far from its note a press may be for each grade, in milliseconds either side.
 internal readonly record struct RhythmWindows(int Perfect, int Great, int Good)
 {
-    internal static RhythmWindows For(RhythmDifficulty difficulty)
-        => difficulty != RhythmDifficulty.Hard ? new(35, 70, 130) : new(25, 50, 100);
+    // The same on every song, so what a player learns of the timing on one holds on all of them.
+    internal static readonly RhythmWindows Standard = new(35, 70, 130);
 
     internal RhythmGrade Grade(double error)
     {
@@ -76,7 +76,7 @@ internal sealed class RhythmJudge
     private const int OffsetHits = 30;
     private const double OffsetWorth = 5;
 
-    private readonly RhythmWindows _windows;
+    private readonly RhythmWindows _windows = RhythmWindows.Standard;
     private readonly Lane[] _lanes = new Lane[RhythmChart.Lanes];
     private readonly int[] _counts = new int[4];
     private int _near;
@@ -103,10 +103,10 @@ internal sealed class RhythmJudge
     // The score as it is shown and kept, which never says more than was earned.
     internal double ShownScore => Math.Floor(Score * 100) / 100;
     internal double Accuracy => Judged == 0 ? 100 : _earned / Judged;
-    // How late the hits were on average, in milliseconds. A player whose timing offset is right
+    // How late the hits were on average, in milliseconds. A player whose press offset is right
     // sits near zero.
     internal double AverageError => _errors.Count == 0 ? 0 : _errors.Average();
-    // The timing offset that would have had the run's hits on time, given the one it was played with.
+    // The press offset that would have had the run's hits on time, given the one it was played with.
     // Null when it is as good as right, or too few notes were hit to say.
     internal int? BetterOffset(double offset)
         => _errors.Count < OffsetHits || Math.Abs(AverageError) < OffsetWorth ? null : (int)Math.Round(offset + AverageError);
@@ -117,14 +117,14 @@ internal sealed class RhythmJudge
     internal RhythmJudge(RhythmChart chart)
     {
         _chart = chart;
-        _windows = RhythmWindows.For(chart.Difficulty);
         for (var i = 0; i < _lanes.Length; i++)
             _lanes[i] = new Lane();
         for (var i = 0; i < chart.Notes.Count; i++)
             _lanes[chart.Notes[i].Lane].Notes.Add(i);
     }
 
-    private static double Worth(RhythmGrade grade) => grade switch
+    // What a note of this grade adds to the score, of 100.
+    internal static double Worth(RhythmGrade grade) => grade switch
     {
         RhythmGrade.Perfect => 100,
         RhythmGrade.Great => 90,

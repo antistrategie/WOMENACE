@@ -60,7 +60,7 @@
 /* ---- songs ---- */
 /* A dance is a row, and opens to its two songs under it. The songs of a closed one have no height, so the
    list keeps its length as one closes and another opens. */
-.wm-rhythm .wm-rhythm-list { position: absolute; left: 50%; top: 32px; width: 600px; }
+.wm-rhythm .wm-rhythm-list { position: absolute; left: 50%; margin-left: -50px; top: 32px; width: 650px; }
 .wm-rhythm .wm-rhythm-dance { margin-bottom: 6px; }
 .wm-rhythm .wm-rhythm-dance-row { flex-direction: row; height: 50px; background-color: rgb(12, 18, 21); }
 .wm-rhythm .wm-rhythm-dance-row:hover { background-color: rgb(22, 32, 37); }
@@ -77,22 +77,26 @@
 .wm-rhythm .wm-rhythm-glyph-suppression { background-image: url("glyph_suppression.png"); }
 .wm-rhythm .wm-rhythm-glyph-actionpoints { background-image: url("glyph_actionpoints.png"); }
 .wm-rhythm .wm-rhythm-glyph-criticalchance { background-image: url("glyph_criticalchance.png"); }
-.wm-rhythm .wm-rhythm-dance-name { flex-shrink: 0; white-space: nowrap; font-size: 19px; color: rgb(232, 228, 246); margin-left: 16px; }
+.wm-rhythm .wm-rhythm-dance-words { flex-grow: 1; flex-shrink: 1; margin-left: 16px; }
+.wm-rhythm .wm-rhythm-dance-line { flex-direction: row; align-items: center; }
+.wm-rhythm .wm-rhythm-dance-name { flex-shrink: 0; white-space: nowrap; font-size: 19px; color: rgb(232, 228, 246); }
 .wm-rhythm .wm-rhythm-dance-amount { flex-shrink: 0; font-size: 19px; color: rgb(255, 138, 87); margin-left: 12px; }
 .wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-name { font-size: 22px; color: rgb(255, 255, 255); }
 .wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-amount { font-size: 22px; }
 .wm-rhythm .wm-rhythm-dance-turns { flex-shrink: 0; font-size: 14px; color: rgb(255, 194, 61); margin: 3px 16px 0 10px; }
-.wm-rhythm .wm-rhythm-dance-learn { display: none; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: rgb(169, 188, 193); margin: 3px 16px 0 0; }
-.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-learn--on { display: flex; }
-.wm-rhythm .wm-rhythm-dance-space { flex-grow: 1; }
+.wm-rhythm .wm-rhythm-dance-learn { display: none; white-space: nowrap; font-size: 13px; color: rgb(169, 188, 193); margin-top: -1px; }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-learn--on, .wm-rhythm .wm-rhythm-dance--unlearned .wm-rhythm-dance-learn { display: flex; }
+.wm-rhythm .wm-rhythm-dance--unlearned .wm-rhythm-dance-learn { color: rgb(255, 177, 140); }
 .wm-rhythm .wm-rhythm-dance-head .wm-rhythm-pips { margin-right: 13px; }
-.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-head .wm-rhythm-pips { margin-right: 19px; }
+/* An open dance's strength stands over its songs', which the setlist's buttons are right of. */
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-head .wm-rhythm-pips { margin-right: 91px; }
 
 .wm-rhythm .wm-rhythm-pips { flex-direction: row; flex-shrink: 0; }
-.wm-rhythm .wm-rhythm-pip { width: 14px; height: 8px; margin-right: 3px; background-color: rgb(70, 86, 92); }
-.wm-rhythm .wm-rhythm-pip--shut { background-color: rgb(35, 45, 49); }
+.wm-rhythm .wm-rhythm-pip { width: 14px; height: 8px; margin-right: 3px; background-color: rgb(92, 111, 119); }
+/* A step the song is too easy to give is only an outline, so that it does not look like one still to be earned. */
+.wm-rhythm .wm-rhythm-pips .wm-rhythm-pip--shut { background-color: rgba(0, 0, 0, 0); border-width: 1px; border-color: rgb(74, 91, 98); }
 .wm-rhythm .wm-rhythm-song--on .wm-rhythm-pip { background-color: rgb(185, 178, 204); }
-.wm-rhythm .wm-rhythm-song--on .wm-rhythm-pip--shut { background-color: rgb(222, 218, 234); }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-pips .wm-rhythm-pip--shut { background-color: rgba(0, 0, 0, 0); border-color: rgb(160, 151, 184); }
 .wm-rhythm .wm-rhythm-pips .wm-rhythm-pip--on { background-color: rgb(255, 91, 31); }
 .wm-rhythm .wm-rhythm-pips--full .wm-rhythm-pip--on { background-color: rgb(255, 194, 61); }
 .wm-rhythm .wm-rhythm-song--on .wm-rhythm-pips--full .wm-rhythm-pip--on { background-color: rgb(231, 154, 0); }
@@ -117,12 +121,14 @@
 .wm-rhythm .wm-rhythm-song-line { flex-direction: row; align-items: center; }
 .wm-rhythm .wm-rhythm-song-title { white-space: nowrap; font-size: 19px; color: rgb(232, 228, 246); }
 .wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-title { font-size: 24px; color: rgb(12, 10, 18); }
-.wm-rhythm .wm-rhythm-song-say { white-space: nowrap; font-size: 14px; color: rgb(142, 166, 171); margin-top: 1px; }
-.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-say { font-size: 15px; color: rgb(91, 85, 112); }
+.wm-rhythm .wm-rhythm-song-by { font-size: 14px; color: rgb(142, 166, 171); margin-top: 1px; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-by { font-size: 15px; color: rgb(91, 85, 112); }
+.wm-rhythm .wm-rhythm-song-artist, .wm-rhythm .wm-rhythm-song-unlock { white-space: nowrap; }
+.wm-rhythm .wm-rhythm-song-unlock { display: none; color: rgb(255, 177, 140); margin-left: 14px; }
+.wm-rhythm .wm-rhythm-song--locked .wm-rhythm-song-unlock { display: flex; }
 .wm-rhythm .wm-rhythm-song--locked .wm-rhythm-song-title { color: rgb(127, 146, 152); }
-.wm-rhythm .wm-rhythm-song--locked .wm-rhythm-song-say { color: rgb(255, 177, 140); }
 .wm-rhythm .wm-rhythm-song--on.wm-rhythm-song--locked .wm-rhythm-song-title { color: rgb(91, 85, 112); }
-.wm-rhythm .wm-rhythm-song--on.wm-rhythm-song--locked .wm-rhythm-song-say { color: rgb(190, 58, 8); }
+.wm-rhythm .wm-rhythm-song--on.wm-rhythm-song--locked .wm-rhythm-song-unlock { color: rgb(190, 58, 8); }
 .wm-rhythm .wm-rhythm-song-facts, .wm-rhythm .wm-rhythm-song-best { display: none; }
 .wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-facts, .wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-best { display: flex; }
 .wm-rhythm .wm-rhythm-song-facts { font-size: 15px; color: rgb(91, 85, 112); margin-top: 2px; }
@@ -133,7 +139,7 @@
 .wm-rhythm .wm-rhythm-song-full { display: none; flex-shrink: 0; font-size: 13px; color: rgb(26, 18, 4); background-color: rgb(255, 194, 61); padding: 1px 8px; margin-left: 12px; }
 .wm-rhythm .wm-rhythm-song-full--on { display: flex; }
 .wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-full--beside { display: none; }
-.wm-rhythm .wm-rhythm-song-side { position: absolute; right: 0; top: 0; align-items: flex-end; justify-content: space-between; height: 60px; padding: 9px 22px 11px 10px; }
+.wm-rhythm .wm-rhythm-song-side { position: absolute; right: 72px; top: 0; align-items: flex-end; justify-content: space-between; height: 60px; padding: 9px 22px 11px 10px; }
 .wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-side { height: 118px; padding: 14px 22px 12px 10px; }
 .wm-rhythm .wm-rhythm-song-level { font-size: 14px; color: rgb(255, 255, 255); padding: 1px 10px; }
 .wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-level { font-size: 16px; padding: 3px 12px; }
@@ -142,12 +148,50 @@
 .wm-rhythm .wm-rhythm-level-hard { background-color: rgb(216, 48, 79); }
 .wm-rhythm .wm-rhythm-song-worth { align-items: flex-end; }
 .wm-rhythm .wm-rhythm-song-worth .wm-rhythm-pips { margin-right: -3px; }
+/* What it takes to unlock a song can be as long as the row, and a locked song has no strength to show. */
+.wm-rhythm .wm-rhythm-song--locked .wm-rhythm-song-worth { display: none; }
+.wm-rhythm .wm-rhythm-song--on.wm-rhythm-song--locked .wm-rhythm-song-worth { display: flex; }
 .wm-rhythm .wm-rhythm-song-turns { display: none; font-size: 14px; color: rgb(91, 85, 112); margin-top: 3px; }
 .wm-rhythm .wm-rhythm-song--on .wm-rhythm-song-turns { display: flex; }
+
+/* The button that puts a song in the setlist: a square on a closed dance, and a column with its name on the
+   songs of the open one. */
+.wm-rhythm .wm-rhythm-set { flex-shrink: 0; width: 47px; margin-left: 3px; align-items: center; justify-content: center; background-color: rgb(30, 45, 51); }
+.wm-rhythm .wm-rhythm-set:hover { background-color: rgb(58, 84, 93); }
+.wm-rhythm .wm-rhythm-set-glyph { width: 20px; height: 20px; background-image: url("glyph_plus.png"); -unity-background-image-tint-color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-set-name { font-size: 13px; color: rgb(255, 255, 255); margin-top: 3px; }
+.wm-rhythm .wm-rhythm-set--in { background-color: rgb(255, 91, 31); }
+.wm-rhythm .wm-rhythm-set--in:hover { background-color: rgb(255, 122, 66); }
+.wm-rhythm .wm-rhythm-set--in .wm-rhythm-set-glyph { background-image: url("glyph_tick.png"); }
+.wm-rhythm .wm-rhythm-set--refused, .wm-rhythm .wm-rhythm-set--refused:hover { background-color: rgb(20, 29, 33); }
+.wm-rhythm .wm-rhythm-set--refused .wm-rhythm-set-glyph { -unity-background-image-tint-color: rgb(83, 101, 107); }
+.wm-rhythm .wm-rhythm-set--refused .wm-rhythm-set-name { color: rgb(127, 146, 152); }
+.wm-rhythm .wm-rhythm-dance--open .wm-rhythm-dance-row .wm-rhythm-set { display: none; }
+.wm-rhythm .wm-rhythm-song .wm-rhythm-set { position: absolute; right: 0; top: 0; bottom: 0; width: 72px; margin-left: 0; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-set-glyph { width: 26px; height: 26px; }
 
 .wm-rhythm .wm-rhythm-hints { position: absolute; left: 44px; bottom: 30px; flex-direction: row; align-items: center; }
 .wm-rhythm .wm-rhythm-hint-key { font-size: 13px; padding: 4px 9px; margin-right: 8px; color: rgb(255, 255, 255); background-color: rgb(30, 45, 51); }
 .wm-rhythm .wm-rhythm-hint { font-size: 14px; margin-right: 24px; }
+.wm-rhythm .wm-rhythm-hint-pair { flex-direction: row; align-items: center; }
+
+.wm-rhythm .wm-rhythm-setlist { position: absolute; left: 44px; bottom: 78px; padding: 13px 9px 12px 16px; background-color: rgb(12, 18, 21); }
+.wm-rhythm .wm-rhythm-setlist-head { flex-direction: row; align-items: center; }
+.wm-rhythm .wm-rhythm-setlist-title { font-size: 19px; color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-setlist-count { font-size: 19px; color: rgb(255, 138, 87); margin-left: 10px; }
+.wm-rhythm .wm-rhythm-setlist-places { flex-direction: row; margin-top: 9px; }
+.wm-rhythm .wm-rhythm-setlist-place { width: 78px; height: 78px; margin-right: 7px; border-width: 3px; border-color: rgb(26, 38, 44); background-color: rgb(26, 38, 44); -unity-background-scale-mode: scale-and-crop; }
+.wm-rhythm .wm-rhythm-setlist-place--taken { border-color: rgb(70, 86, 92); }
+.wm-rhythm .wm-rhythm-setlist-place--taken:hover { border-color: rgb(169, 188, 193); }
+.wm-rhythm .wm-rhythm-setlist-place--on, .wm-rhythm .wm-rhythm-setlist-place--on:hover { border-color: rgb(255, 91, 31); }
+.wm-rhythm .wm-rhythm-setlist-glyph { display: none; position: absolute; left: 0; bottom: 0; width: 26px; height: 26px; background-color: rgb(12, 18, 21); -unity-background-image-tint-color: rgb(232, 228, 246); }
+.wm-rhythm .wm-rhythm-setlist-place--taken .wm-rhythm-setlist-glyph { display: flex; }
+.wm-rhythm .wm-rhythm-setlist-remove { display: none; position: absolute; right: 0; top: 0; width: 24px; height: 24px; align-items: center; justify-content: center; background-color: rgb(12, 18, 21); }
+.wm-rhythm .wm-rhythm-setlist-place--taken:hover .wm-rhythm-setlist-remove { display: flex; }
+.wm-rhythm .wm-rhythm-setlist-remove:hover { background-color: rgb(216, 48, 79); }
+.wm-rhythm .wm-rhythm-setlist-cross { width: 14px; height: 14px; background-image: url("glyph_plus.png"); rotate: 45deg; }
+.wm-rhythm .wm-rhythm-setlist-say { font-size: 14px; color: rgb(169, 188, 193); margin-top: 8px; }
+.wm-rhythm .wm-rhythm-setlist-say--refused { color: rgb(255, 177, 140); }
 
 /* ---- how to play ---- */
 .wm-rhythm .wm-rhythm-howto { align-items: center; justify-content: center; }
@@ -165,12 +209,40 @@
 .wm-rhythm .wm-rhythm-howto-names { position: absolute; left: 0; right: 0; top: 0; height: 40px; padding: 0 56px; flex-direction: row; justify-content: space-between; background-color: rgb(9, 13, 16); font-size: 22px; color: rgb(214, 226, 228); }
 .wm-rhythm .wm-rhythm-howto-name { font-size: 21px; color: rgb(255, 255, 255); margin-top: 16px; }
 .wm-rhythm .wm-rhythm-howto-say { font-size: 17px; white-space: normal; margin-top: 4px; }
-.wm-rhythm .wm-rhythm-howto-close { align-self: flex-end; margin-top: 18px; }
+.wm-rhythm .wm-rhythm-howto-buttons { flex-direction: row; justify-content: flex-end; margin-top: 18px; }
+.wm-rhythm .wm-rhythm-howto-buttons .wm-rhythm-button { min-width: 108px; margin-left: 12px; }
+
+.wm-rhythm .wm-rhythm-scoring-grade { flex-direction: row; align-items: center; justify-content: space-between; height: 68px; margin-bottom: 8px; padding: 0 16px; background-color: rgb(20, 29, 33); }
+.wm-rhythm .wm-rhythm-scoring-fill { position: absolute; left: 0; top: 0; bottom: 0; }
+.wm-rhythm .wm-rhythm-scoring-fill.wm-rhythm-perfect { background-color: rgb(166, 140, 66); }
+.wm-rhythm .wm-rhythm-scoring-fill.wm-rhythm-great { background-color: rgb(138, 66, 34); }
+.wm-rhythm .wm-rhythm-scoring-fill.wm-rhythm-good { background-color: rgb(40, 84, 104); }
+.wm-rhythm .wm-rhythm-scoring-name { font-size: 24px; color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-scoring-name.wm-rhythm-miss { color: rgb(255, 96, 100); }
+.wm-rhythm .wm-rhythm-scoring-worth { font-size: 24px; color: rgb(255, 255, 255); }
+
+/* Five columns of 58, 63.5 apart, which the difficulties under them reach along. */
+.wm-rhythm .wm-rhythm-scoring-steps { flex-direction: row; align-items: flex-end; justify-content: space-between; height: 160px; margin-bottom: 10px; }
+.wm-rhythm .wm-rhythm-scoring-step { width: 58px; align-items: center; padding-top: 9px; background-color: rgb(255, 91, 31); }
+.wm-rhythm .wm-rhythm-scoring-step--top { background-color: rgb(240, 207, 106); }
+.wm-rhythm .wm-rhythm-scoring-needed { font-size: 18px; color: rgb(12, 10, 18); }
+.wm-rhythm .wm-rhythm-scoring-reach { height: 38px; margin-bottom: 5px; padding: 0 12px; justify-content: center; }
+.wm-rhythm .wm-rhythm-scoring-difficulty { font-size: 17px; color: rgb(255, 255, 255); }
+
+.wm-rhythm .wm-rhythm-scoring-panel { height: 298px; padding: 18px 0; justify-content: space-between; border-width: 1px; border-color: rgb(110, 116, 100); background-color: rgb(16, 15, 13); }
+.wm-rhythm .wm-rhythm-scoring-title { font-size: 18px; color: rgb(152, 157, 148); margin-left: 16px; }
+.wm-rhythm .wm-rhythm-scoring-dance { flex-direction: row; align-items: center; height: 66px; padding: 0 16px; }
+.wm-rhythm .wm-rhythm-scoring-dance--used { opacity: 0.4; }
+.wm-rhythm .wm-rhythm-scoring-key { width: 20px; height: 20px; font-size: 13px; -unity-text-align: middle-center; color: rgb(255, 255, 255); background-color: rgb(0, 0, 0); border-width: 1px; border-color: rgb(110, 116, 100); }
+.wm-rhythm .wm-rhythm-scoring-glyph { flex-shrink: 0; width: 24px; height: 24px; margin: 0 9px; -unity-background-image-tint-color: rgb(232, 228, 246); }
+.wm-rhythm .wm-rhythm-scoring-buff { flex-grow: 1; font-size: 16px; color: rgb(250, 250, 249); }
+.wm-rhythm .wm-rhythm-scoring-turns { font-size: 14px; color: rgb(255, 194, 61); margin-right: 10px; }
+.wm-rhythm .wm-rhythm-scoring-amount { font-size: 16px; color: rgb(255, 138, 87); }
 
 /* ---- settings ---- */
 /* A solid sheet over the right of the room, whose clutter would show through anything thinner. */
-.wm-rhythm .wm-rhythm-column { position: absolute; left: 584px; right: 0; top: 0; bottom: 0; padding: 72px 40px 0 48px; background-color: rgb(9, 13, 16); }
-.wm-rhythm .wm-rhythm-setting { flex-direction: row; align-items: center; height: 62px; border-bottom-width: 1px; border-bottom-color: rgba(190, 180, 230, 0.16); }
+.wm-rhythm .wm-rhythm-column { position: absolute; left: 584px; right: 0; top: 0; bottom: 0; padding: 44px 40px 0 48px; background-color: rgb(9, 13, 16); }
+.wm-rhythm .wm-rhythm-setting { flex-direction: row; align-items: center; height: 54px; border-bottom-width: 1px; border-bottom-color: rgba(190, 180, 230, 0.16); }
 .wm-rhythm .wm-rhythm-setting-name { width: 156px; font-size: 17px; color: rgb(236, 232, 251); }
 .wm-rhythm .wm-rhythm-setting-value { width: 92px; font-size: 20px; color: rgb(255, 255, 255); -unity-text-align: middle-center; }
 .wm-rhythm .wm-rhythm-step { width: 46px; padding: 9px 0; font-size: 19px; }
@@ -337,3 +409,11 @@
 .wm-rhythm .wm-rhythm-button.wm-rhythm-result-offset { font-size: 15px; padding: 9px 10px; margin-top: 14px; }
 .wm-rhythm .wm-rhythm-result-buttons { position: absolute; left: 0; bottom: 0; flex-direction: row; }
 .wm-rhythm .wm-rhythm-result-buttons .wm-rhythm-button { margin-right: 12px; padding: 13px 34px; font-size: 20px; }
+
+/* ---- the curtain ---- */
+/* The floor she stands on comes up with the cloth. RhythmCurtain draws the cloth and the dark round the
+   light, and knows the floor's height and where on it she stands. */
+.wm-rhythm.wm-rhythm-curtain { background-color: rgba(0, 0, 0, 0); }
+.wm-rhythm .wm-rhythm-curtain-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; background-color: rgb(58, 35, 27); border-top-width: 3px; border-top-color: rgb(255, 91, 31); }
+.wm-rhythm .wm-rhythm-curtain-dancer { position: absolute; left: 50%; bottom: 56px; width: 282px; height: 236px; margin-left: -141px; }
+.wm-rhythm .wm-rhythm-curtain-title { position: absolute; left: 0; right: 0; top: 180px; height: 112px; font-size: 76px; -unity-text-align: middle-center; white-space: nowrap; color: rgb(255, 255, 255); }

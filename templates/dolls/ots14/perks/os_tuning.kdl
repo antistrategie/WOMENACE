@@ -38,8 +38,7 @@ clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_os_tuning" {
     }
     // The kit's one charge. Using either skill tagged wmgfl_field_kit makes OTs-14 use the spend
     // skill on herself, which plants the spent marker, and both skills grey while she carries it.
-    // `Uses 1` on the skills is no gate: the engine re-derives uses from the template at every
-    // turn boundary.
+    // Each skill has its own count of uses, so `Uses 1` on both would give her one of each.
     append "EventHandlers" type="ApplySkillToSelf" {
         set "SkillToApply" "active.wmgfl_field_kit_spend"
         set "Event" enum="ApplyOnEvent" "OnSkillWithTagsUsed"
@@ -99,8 +98,8 @@ clone "SkillTemplate" from="active.treat_wounds" id="active.wmgfl_bay_repair" {
     set "Icon" asset="ots14/skills/repair"
     set "IconDisabled" asset="ots14/skills/repair_disabled"
     set "ActionPointCost" 20
-    // No use counter. The charge is the spent marker, and a counter the engine refills each
-    // turn would disagree with it on the tile.
+    // No use counter. The charge is the spent marker, which the refill skill spends as well, and
+    // a counter of the skill's own would still show a use on the tile.
     set "IsLimitedUses" #false
     set "IsRemovedAfterCombat" #true
     append "Tags" "wmgfl_field_kit"

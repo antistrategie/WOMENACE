@@ -11,18 +11,12 @@ namespace WOMENACE.Code;
 // perk, does Taryz's work at the end of each of Springfield's turns: it heals the most wounded
 // allied squad near Taryz and marks the nearest enemies in Taryz's sight with the vanilla
 // Designated Target effect, on Springfield's turn rather than Taryz's own.
-//
-// The handler also counts deploys. The first plants FirstDeploy on Springfield and the next
-// plants Spent, which the deploy skill's LimitUsability reads. Both markers are status effects
-// in her own container, so the count survives turn resyncs and a mid-mission save.
 [JiangyuType("TaryzSupport")]
 public sealed partial class TaryzSupport : SkillEventHandlerTemplate
 {
     public EntityTemplate Taryz;
     public SkillTemplate Deploy;
     public SkillTemplate Mark;
-    public SkillTemplate FirstDeploy;
-    public SkillTemplate Spent;
 
     // share of each element's maximum hitpoints restored per heal, capped per element at HealMax
     public float HealFraction = 0.5f;
@@ -42,8 +36,6 @@ public sealed partial class TaryzSupport : SkillEventHandlerTemplate
         Taryz = Taryz,
         Deploy = Deploy,
         Mark = Mark,
-        FirstDeploy = FirstDeploy,
-        Spent = Spent,
         HealFraction = HealFraction,
         HealMax = HealMax,
         HealRange = HealRange,
@@ -62,8 +54,6 @@ public sealed partial class TaryzSupportHandler : SkillEventHandler
     public EntityTemplate Taryz;
     public SkillTemplate Deploy;
     public SkillTemplate Mark;
-    public SkillTemplate FirstDeploy;
-    public SkillTemplate Spent;
     public float HealFraction;
     public int HealMax;
     public int HealRange;
@@ -75,25 +65,6 @@ public sealed partial class TaryzSupportHandler : SkillEventHandler
     public string MarkSound;
 
     public override void OnMissionStarted() => TaryzLaunchSystem.Ensure(Deploy);
-
-    public override void OnAnySkillUsed(Skill _skill)
-    {
-        try
-        {
-            if (Deploy == null || _skill?.GetTemplate()?.Pointer != Deploy.Pointer)
-                return;
-            var owner = GetActor();
-            var skills = owner?.GetSkills();
-            if (skills == null)
-                return;
-            var marker = SkillEffects.FindInstance(skills, FirstDeploy) == null ? FirstDeploy : Spent;
-            SkillEffects.TryAddEffect(owner, marker, message => Log.Warn($"taryz: {message}"));
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"taryz: deploy count failed: {ex.GetType().Name}: {ex.Message}");
-        }
-    }
 
     public override void OnTurnEnd()
     {

@@ -16,6 +16,8 @@ internal sealed class RhythmField
     private const float NoteHeight = 18f;
     // How long a note that was missed keeps falling past the line.
     private const double Past = 700;
+    // The countdown to the first note starts at this many seconds.
+    private const int CountFrom = 3;
 
     // How long things last, in seconds. A judgement is in full view for the first half of its time.
     private const double GradeSeconds = 0.5, PopSeconds = 0.09, GoldSeconds = 0.5;
@@ -60,6 +62,8 @@ internal sealed class RhythmField
         _run = run;
         _speed = speed;
         _done = new bool[run.Chart.Notes.Count];
+        // The lines of the bars come down through the quiet before the music as well.
+        _nextBar = (int)Math.Floor(run.Beat / RhythmTempo.BeatsPerBar);
         VisualElement Find(string name) => UI.Find(root, UiSelector.Name("wm-rhythm-" + name)) ?? throw new InvalidOperationException($"no element {name}");
         VisualElement Empty(string name)
         {
@@ -401,13 +405,24 @@ internal sealed class RhythmField
             SetScale(_strength[i], 1f, (float)Math.Clamp(_easedStrength - i, 0, 1));
         _progress.style.width = new StyleLength(new Length(
             (float)Math.Clamp(time / _run.Chart.LastEnd, 0, 1) * 100f, LengthUnit.Percent));
-        var left = _run.Phase == RhythmPhase.Returning ? (int)Math.Ceiling((_run.PausedAt - time) / 1000) : 0;
+        var left = CountDown(time);
         if (left == _shownCount)
             return;
         _shownCount = left;
         _count.text = left > 0 ? left.ToString() : "";
         // The countdown stands where the combo does.
         _combo.SetVisible(left == 0);
+    }
+
+    // The last seconds before the first note, or before play goes on after a pause.
+    private int CountDown(double time)
+    {
+        var notes = _run.Chart.Notes;
+        var to = _run.Judge.Judged == 0 && notes.Count > 0 ? notes[0].Start : double.NegativeInfinity;
+        if (_run.Phase == RhythmPhase.Returning)
+            to = Math.Max(to, _run.PausedAt);
+        var left = Math.Ceiling((to - time) / 1000);
+        return left is > 0 and <= CountFrom ? (int)left : 0;
     }
 
     // The last note is judged, or life has run out: the rig goes down and the stage says how it went.

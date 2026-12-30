@@ -8,6 +8,7 @@ namespace WOMENACE.Code;
 // Dev verbs for the rhythm game, over the dev-loader bridge:
 //
 //   {"verb":"Rhythm.Open","mutate":true}                                  the song list
+//   {"verb":"Rhythm.Enter","mutate":true} and Rhythm.Leave                in and out behind the curtain
 //   {"verb":"Rhythm.HowTo","mutate":true}                                 how to play
 //   {"verb":"Rhythm.Play","args":["what_am_i_fighting_for"],"mutate":true}
 //   {"verb":"Rhythm.Auto","args":["what_am_i_fighting_for",110000,10,0.98],"mutate":true}
@@ -27,6 +28,20 @@ public static class Rhythm
 
     [MutatingVerb]
     public static object Open() => new { ok = RhythmSystem.Instance?.Open() != null };
+
+    [MutatingVerb]
+    public static object Enter()
+    {
+        RhythmSystem.Instance?.Enter();
+        return new { ok = RhythmEntrance.Current != null };
+    }
+
+    [MutatingVerb]
+    public static object Leave()
+    {
+        RhythmEntrance.Current?.Leave();
+        return new { ok = true };
+    }
 
     [MutatingVerb]
     public static object HowTo()

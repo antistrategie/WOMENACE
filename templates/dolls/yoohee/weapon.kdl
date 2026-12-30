@@ -1,0 +1,85 @@
+clone "WeaponTemplate" from="weapon.generic_assault_rifle_tier1_kpac" id="weapon.yoohee" {
+    append "Tags" "wmgfl_doll_weapon"
+    append "Tags" "jy_no_sell"
+    append "Tags" "wmgfl_class_ar"
+    set "Title" {
+        set "m_DefaultTranslation" "K2"
+    }
+    set "ShortName" {
+        set "m_DefaultTranslation" "Assault Rifle"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A firearm highly compatible with Yoohee. Modified based on her combat preferences. Its stability and ease of carrying have been greatly improved, ensuring firing accuracy on the move."
+    }
+
+    set "Icon" asset="weapon/yoohee/Icon"
+    set "IconEquipment" asset="weapon/yoohee/IconEquipment"
+    set "IconEquipmentDisabled" asset="weapon/yoohee/IconEquipmentDisabled"
+    set "IconSkillBar" asset="weapon/yoohee/IconSkillBar"
+    set "IconSkillBarDisabled" asset="weapon/yoohee/IconSkillBarDisabled"
+
+    set "AccuracyBonus" 0.0
+    set "AccuracyDropoff" -6.0
+    set "ArmorPenetration" 29.0
+    set "ArmorPenetrationDropoff" -1.82
+
+    set "Damage" 9.0
+    set "DamageDropoff" -0.81
+    set "DamageToArmorDurability" 9.0
+    set "DamageToArmorDurabilityDropoff" -0.61
+
+    set "MaxRange" 8
+    set "IdealRange" 4
+    set "Suppression" 3.0
+
+    set "DeployCosts" {
+        set "m_Supplies" 9
+    }
+
+    set "BlackMarketMaxQuantity" 0
+
+    set "SkillsGranted" index=0 "active.fire_yoohee_k2"
+    set "SkillsGranted" index=1 "active.fire_yoohee_k2_sustained"
+}
+
+clone "SkillTemplate" from="active.fire_assault_rifle_tier1_556" id="active.fire_yoohee_k2" {
+    clear "SoundsOnAttack"
+    append "SoundsOnAttack" {
+        set "bankId" "wmgfl_weapons_ar_addition_bank"
+        set "itemId" "ar_burst"
+    }
+    append "SoundsOnAttack" {
+        set "bankId" "weapons_soundbank"
+        set "itemId" "small_caliber_brass_burst"
+    }
+    append "SoundsOnAttack" {
+        set "bankId" "wmgfl_weapons_ar_addition_bank"
+        set "itemId" "ar_burst_distant"
+    }
+    clear "SoundsOnAttackFar"
+    append "SoundsOnAttackFar" {
+        set "bankId" "wmgfl_weapons_ar_addition_bank"
+        set "itemId" "ar_burst_distant"
+    }
+}
+
+clone "SkillTemplate" from="active.fire_assault_rifle_sustained_fire_tier1_556" id="active.fire_yoohee_k2_sustained" {
+    clear "SoundsOnAttack"
+    append "SoundsOnAttack" {
+        set "bankId" "wmgfl_weapons_ar_addition_bank"
+        set "itemId" "ar_single"
+    }
+    append "SoundsOnAttack" {
+        set "bankId" "weapons_soundbank"
+        set "itemId" "small_caliber_brass_burst"
+    }
+    append "SoundsOnAttack" {
+        set "bankId" "wmgfl_weapons_ar_addition_bank"
+        set "itemId" "ar_single_distant"
+    }
+    clear "SoundsOnAttackFar"
+    append "SoundsOnAttackFar" {
+        set "bankId" "wmgfl_weapons_ar_addition_bank"
+        set "itemId" "ar_single_distant"
+    }
+}

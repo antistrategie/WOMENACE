@@ -55,6 +55,25 @@ internal sealed class RhythmScreenData
         return (_levels[line] + (_levels[line + 1] - _levels[line]) * (at - frame)) / 255;
     }
 
+    // How loud the song is all the way through, 0 to 1, as a number of columns.
+    internal float[] Loudness(int columns)
+    {
+        var loudness = new float[columns];
+        for (var column = 0; column < columns; column++)
+        {
+            int from = column * Frames / columns, to = Math.Max(from + 1, (column + 1) * Frames / columns);
+            var sum = 0;
+            for (var bar = 0; bar < Bars; bar++)
+                for (var frame = from; frame < to; frame++)
+                    sum += _levels[bar * Frames + frame];
+            loudness[column] = (float)sum / ((to - from) * Bars);
+        }
+        var (least, most) = (loudness.Min(), loudness.Max());
+        for (var column = 0; column < columns; column++)
+            loudness[column] = most > least ? (loudness[column] - least) / (most - least) : 1f;
+        return loudness;
+    }
+
     internal Vector3 Colour(int across, int down) => _colours[down * Across + across];
 
     // The colour at a place on the screen, given as shares of its width and its height.

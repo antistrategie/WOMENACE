@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using Il2CppMenace.PlayerSettings;
+using Il2CppMenace.Strategy;
 using Il2CppMenace.UI;
 using Jiangyu.Game.Ui;
 using Jiangyu.Sdk;
@@ -10,11 +11,12 @@ using UnityEngine.UIElements;
 
 namespace WOMENACE.Code;
 
-// The rhythm game's screens, laid over whatever the game is showing: the songs, how to play, the
-// settings, the play itself with its pause, and how it went. The layout is rhythm/rhythm.
+// The rhythm game's screens, laid over whatever the game is showing: the songs, how to play and
+// how it is scored, the settings, the play itself with its pause, and how it went. The layout is rhythm/rhythm.
 //
 // While it is open it holds three things of the game's: its key bindings, its sound and, during a
-// song, the cursor. Close gives them all back, and every way out goes through it.
+// song, the cursor. Close gives them all back, and every way out goes through it. RhythmEntrance opens
+// it and takes the player out of it.
 internal sealed class RhythmView
 {
     private const float SlowestNotes = 1f, FastestNotes = 12f, SpeedStep = 0.1f;
@@ -37,12 +39,15 @@ internal sealed class RhythmView
     private readonly ModContext _context;
     private readonly RhythmAudio _audio;
     private readonly VisualElement _root;
+    private readonly Action _leave, _left;
     private readonly RhythmBackdrop _backdrop;
     private readonly RhythmPreview _preview;
     private readonly RhythmSongList _songs;
     private readonly AudioClip _click;
     private readonly Dictionary<string, AudioClip> _hits = new(StringComparer.Ordinal);
     private readonly RhythmScores _scores;
+    // Null when there is no Yoohee to choose one for.
+    private readonly RhythmSetlist _setlist;
     private readonly Dictionary<string, VisualElement> _screens = new(StringComparer.Ordinal);
     // The buttons the arrow keys go between on a screen, and what each does.
     private readonly Dictionary<string, List<(Button Button, Action Act)>> _menus = new(StringComparer.Ordinal);
@@ -58,7 +63,7 @@ internal sealed class RhythmView
     private string _screen;
     private int _listening = -1, _menuAt;
     private double _introUntil = double.NaN, _clicked, _struck;
-    private bool _closed, _escapeTaken;
+    private bool _closed, _escapeTaken, _soundsLoaded;
     // Whether the run is the player's own and goes the whole way, and so may be their best.
     private bool _counts = true;
     private (int VSync, int Target)? _frames;
@@ -71,22 +76,20 @@ internal sealed class RhythmView
     internal VisualElement Root => _root;
     internal RhythmBackdrop Backdrop => _backdrop;
 
-    internal static RhythmView Open(ModContext context)
+    // Whether the curtain is still in front of it, and what the player presses is not for it.
+    internal bool Held { get; set; }
+    // Where the song that plays in the list is, in beats, and NaN when none does.
+    internal double Beat => _preview.Beat;
+    internal double Bpm => _songs.Song.Tempo.Bpm;
+
+    // Opens the game in its place in the layout. It takes the audio, and shuts that as well if it cannot
+    // open. Leave is asked for when the player wants to go, and left is called once it is shut.
+    internal static RhythmView Open(ModContext context, VisualElement root, RhythmAudio audio, DanceSetlist setlist, bool held, Action leave, Action left)
     {
-        if (_open != null)
-            return _open;
-        var host = UIManager.Get()?.GetLayer(PermanentUILayers.Dialogs);
-        var tree = context.Assets.Load<VisualTreeAsset>("rhythm/rhythm");
-        if (host == null || tree == null || RhythmSongs.All.Count == 0)
-        {
-            context.Log.Warn($"rhythm: cannot open. layer {host != null}, layout {tree != null}, songs {RhythmSongs.All.Count}");
-            return null;
-        }
-        var audio = new RhythmAudio();
         RhythmView view = null;
         try
         {
-            view = new RhythmView(context, host, tree, audio);
+            view = new RhythmView(context, root, audio, setlist, leave, left) { Held = held };
             _open = view;
             context.Coroutines.Start(view.Drive());
         }
@@ -101,10 +104,13 @@ internal sealed class RhythmView
         return _open;
     }
 
-    private RhythmView(ModContext context, VisualElement host, VisualTreeAsset tree, RhythmAudio audio)
+    private RhythmView(ModContext context, VisualElement root, RhythmAudio audio, DanceSetlist setlist, Action leave, Action left)
     {
         _context = context;
         _audio = audio;
+        _root = root;
+        _leave = leave;
+        _left = left;
         _inputFocus = KeyBinding.IsInputFocused;
         _cursor = UnityEngine.Cursor.visible;
         _click = context.Assets.Load<AudioClip>("rhythm__tick");
@@ -113,34 +119,40 @@ internal sealed class RhythmView
             _hits[name] = context.Assets.Load<AudioClip>("rhythm__hit_" + name);
             if (_hits[name] == null)
                 context.Log.Warn($"rhythm: clip rhythm__hit_{name} is not in the mod bundles");
-            else if (_hits[name].loadState == AudioDataLoadState.Unloaded)
-                _hits[name].LoadAudioData();
         }
-        _scores = new RhythmScores(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "UserData", "womenace-rhythm-scores")));
-        _root = tree.Instantiate();
-        UI.Localise(_root);
-        _root.style.position = Position.Absolute;
-        _root.style.left = _root.style.top = _root.style.right = _root.style.bottom = 0f;
-        foreach (var name in new[] { "songs", "howto", "settings", "stage", "pause", "failed", "result" })
+        _scores = RhythmScores.Player;
+        foreach (var name in new[] { "songs", "howto", "scoring", "settings", "stage", "pause", "failed", "result" })
             _screens[name] = Find("wm-rhythm-" + name);
         _backdrop = new RhythmBackdrop(context, _root);
         _preview = new RhythmPreview(context, audio);
-        _songs = new RhythmSongList(context, Find("wm-rhythm-list"), _scores, () =>
+        _songs = new RhythmSongList(context, Find("wm-rhythm-list"), _scores, setlist, () =>
         {
             Click();
             _preview.Play(_songs.Song);
+            _setlist?.Refresh();
             ShowPlayable();
-        });
+        }, SetlistChanged);
+        Find("wm-rhythm-setlist").SetVisible(setlist != null);
+        Find("wm-rhythm-setlist-hint").SetVisible(setlist != null);
+        if (setlist != null)
+            _setlist = new RhythmSetlist(context, _root, setlist, _songs, _songs.Pick, SetlistChanged);
         Bind();
         ShowSongs();
         if (!PlayerSettingsSystem.RhythmHowToSeen)
             ShowHowTo();
-        host.Add(_root);
+        _root.SetVisible(true);
         _audio.HoldSound(true);
     }
 
     private VisualElement Find(string name)
         => UI.Find(_root, UiSelector.Name(name)) ?? throw new InvalidOperationException($"no element {name}");
+
+    private void SetlistChanged()
+    {
+        Click();
+        _songs.Refresh();
+        _setlist?.Refresh();
+    }
 
     private Label Text(string name) => Find(name).Cast<Label>();
 
@@ -206,15 +218,17 @@ internal sealed class RhythmView
         var settings = Locale.Text("WOMENACE::ui/rhythm/settings", "Settings");
         var songs = Locale.Text("WOMENACE::ui/rhythm/songs", "Song list");
         var retry = Locale.Text("WOMENACE::ui/rhythm/retry", "Retry");
-        OnClick("close", close, Close);
+        OnClick("close", close, _leave);
         OnClick("play", Locale.Text("WOMENACE::ui/rhythm/play", "Play"), PlayChosen);
         OnClick("howto-open", Locale.Text("WOMENACE::ui/rhythm/howto", "How to play"), ShowHowTo);
         OnClick("settings-open", settings, ShowSettings);
         OnClick("settings-back", back, ShowSongs);
         OnHold("speed-less", () => ChangeSpeed(-SpeedStep));
         OnHold("speed-more", () => ChangeSpeed(SpeedStep));
-        OnHold("offset-less", () => ChangeOffset(-OffsetStep));
-        OnHold("offset-more", () => ChangeOffset(OffsetStep));
+        OnHold("offset-less", () => ChangeMusicOffset(-OffsetStep));
+        OnHold("offset-more", () => ChangeMusicOffset(OffsetStep));
+        OnHold("press-less", () => ChangePressOffset(-OffsetStep));
+        OnHold("press-more", () => ChangePressOffset(OffsetStep));
         OnHold("music-less", () => ChangeMusicVolume(-VolumeStep));
         OnHold("music-more", () => ChangeMusicVolume(VolumeStep));
         OnClick("sound-off", Locale.Text("WOMENACE::ui/rhythm/off", "Off"), () => ChangeHitSound("off"));
@@ -230,7 +244,12 @@ internal sealed class RhythmView
             ShowSettings();
         });
         OnClick("result-offset", null, TakeOffset);
-        Menu("howto", ("close", close, ShowSongs));
+        Menu("howto",
+            ("close", close, ShowSongs),
+            ("next", Locale.Text("WOMENACE::ui/rhythm/next", "Next"), ShowScoring));
+        Menu("scoring",
+            ("back", back, ShowHowTo),
+            ("close", close, ShowSongs));
         Menu("pause",
             ("resume", Locale.Text("WOMENACE::ui/rhythm/resume", "Resume"), Resume),
             ("again", Locale.Text("WOMENACE::ui/rhythm/restart", "Restart"), () => Play()),
@@ -325,6 +344,7 @@ internal sealed class RhythmView
     internal void ShowUnlocks()
     {
         _songs.Refresh();
+        _setlist?.Refresh();
         ShowPlayable();
     }
 
@@ -338,12 +358,27 @@ internal sealed class RhythmView
     {
         PlayerSettingsSystem.RhythmHowToSeen = true;
         Show("howto");
+        PointAt(1);
         _howTo = new RhythmHowTo(Find("wm-rhythm-howto-notes"), Find("wm-rhythm-howto-holds"), Find("wm-rhythm-howto-meters"), KeyNames());
+    }
+
+    // Its second page: how a run is scored and what the score is for.
+    internal void ShowScoring()
+    {
+        Show("scoring");
+        PointAt(1);
+        RhythmScoring.DrawGrades(Find("wm-rhythm-scoring-grades"));
+        RhythmScoring.DrawStrength(Find("wm-rhythm-scoring-strength"));
+        RhythmScoring.DrawDances(Find("wm-rhythm-scoring-dances"));
+        Text("wm-rhythm-scoring-dances-say").text = RhythmScoring.DancesSay();
     }
 
     // ---- settings ------------------------------------------------------------
 
-    private static int Offset => PlayerSettingsSystem.RhythmOffset ?? RhythmAudio.GuessedLatency();
+    // Where the notes are against the music, which has nothing to do with how the player presses. If it
+    // followed their presses, someone who plays by eye would be the same few milliseconds out after each
+    // change, and the notes would go further from the music every time. The press offset is for that.
+    private static int MusicOffset => PlayerSettingsSystem.RhythmMusicOffset ?? RhythmAudio.GuessedLatency();
 
     private static Key[] Keys()
     {
@@ -360,7 +395,8 @@ internal sealed class RhythmView
         StopPlaying();
         Show("settings");
         Text("wm-rhythm-speed").text = PlayerSettingsSystem.RhythmSpeed.ToString("0.0");
-        Text("wm-rhythm-offset").text = Locale.Format("WOMENACE::ui/rhythm/milliseconds", "{0} ms", Offset);
+        Text("wm-rhythm-offset").text = Milliseconds(MusicOffset);
+        Text("wm-rhythm-press").text = Milliseconds(PlayerSettingsSystem.RhythmPressOffset);
         Text("wm-rhythm-music").text = Percent(PlayerSettingsSystem.RhythmMusicVolume);
         Text("wm-rhythm-hits-volume").text = Percent(PlayerSettingsSystem.RhythmHitVolume);
         foreach (var name in HitSounds)
@@ -387,7 +423,7 @@ internal sealed class RhythmView
         }
         Text("wm-rhythm-settings-note").text = _listening >= 0
             ? Locale.Text("WOMENACE::ui/rhythm/press_key", "Press a key, or Escape to cancel.")
-            : Locale.Text("WOMENACE::ui/rhythm/offset_note", "Raise the offset if the notes come before the music, lower it if they come after. The results screen can also set it for you.");
+            : Locale.Text("WOMENACE::ui/rhythm/offsets_note", "Raise Music offset if the notes come before the music, or lower it if they come after. Press offset changes when a key press counts as on time if you usually press early or late. The results screen can set Press offset for you.");
     }
 
     private void ChangeSpeed(float by)
@@ -397,11 +433,19 @@ internal sealed class RhythmView
         ShowSettings();
     }
 
-    private void ChangeOffset(int by)
+    private void ChangeMusicOffset(int by)
     {
-        PlayerSettingsSystem.RhythmOffset = Math.Clamp(Offset + by, -OffsetReach, OffsetReach);
+        PlayerSettingsSystem.RhythmMusicOffset = Math.Clamp(MusicOffset + by, -OffsetReach, OffsetReach);
         ShowSettings();
     }
+
+    private void ChangePressOffset(int by)
+    {
+        PlayerSettingsSystem.RhythmPressOffset = Math.Clamp(PlayerSettingsSystem.RhythmPressOffset + by, -OffsetReach, OffsetReach);
+        ShowSettings();
+    }
+
+    private static string Milliseconds(int time) => Locale.Format("WOMENACE::ui/rhythm/milliseconds", "{0} ms", time);
 
     private static string Percent(int volume) => Locale.Format("WOMENACE::ui/rhythm/percent", "{0}%", volume);
 
@@ -480,7 +524,7 @@ internal sealed class RhythmView
         var keys = Keys();
         _input = new RhythmInput(_context, keys);
         var source = new KeySource { Keys = _input };
-        _run = new RhythmRun(_context, _audio, source, _songs.Song, chart, Offset, from, HitSound);
+        _run = new RhythmRun(_context, _audio, source, _songs.Song, chart, MusicOffset, _player == null ? PlayerSettingsSystem.RhythmPressOffset : 0, from, HitSound);
         if (_player != null)
             source.Keys = _player(chart, _run);
         _field = new RhythmField(_root, _run, PlayerSettingsSystem.RhythmSpeed, KeyNames());
@@ -547,22 +591,22 @@ internal sealed class RhythmView
         var unlocked = locked && _scores.Unlocked(harder) ? harder : null;
         _result = new RhythmResult(_root, run, best, unlocked, () => _audio.Tick(_click, ConeVolume));
         _preview.Play(run.Song);
-        var better = run.Judge.BetterOffset(run.Offset);
+        var better = run.Judge.BetterOffset(run.PressOffset);
         var button = Find("wm-rhythm-result-offset").Cast<Button>();
         button.SetVisible(better != null);
         button.SetEnabled(true);
         if (better is { } offset)
-            button.text = Locale.Format("WOMENACE::ui/rhythm/set_offset", "Set timing offset to {0} ms", offset);
+            button.text = Locale.Format("WOMENACE::ui/rhythm/set_press_offset", "Set press offset to {0} ms", offset);
     }
 
     // Takes the offset the song just played would have been on time with.
     private void TakeOffset()
     {
-        if (_run?.Judge.BetterOffset(_run.Offset) is not { } offset)
+        if (_run?.Judge.BetterOffset(_run.PressOffset) is not { } offset)
             return;
-        PlayerSettingsSystem.RhythmOffset = Math.Clamp(offset, -OffsetReach, OffsetReach);
+        PlayerSettingsSystem.RhythmPressOffset = Math.Clamp(offset, -OffsetReach, OffsetReach);
         var button = Find("wm-rhythm-result-offset").Cast<Button>();
-        button.text = Locale.Format("WOMENACE::ui/rhythm/offset_set", "Timing offset set to {0} ms", offset);
+        button.text = Locale.Format("WOMENACE::ui/rhythm/press_offset_set", "Press offset set to {0} ms", offset);
         button.SetEnabled(false);
     }
 
@@ -609,6 +653,7 @@ internal sealed class RhythmView
         }
         KeyBinding.IsInputFocused = true;
         _audio.Sample();
+        _soundsLoaded = _soundsLoaded || _hits.Values.Append(_click).All(clip => clip == null || _audio.Load(clip));
         var keyboard = Keyboard.current;
         if (_listening >= 0 && keyboard != null)
             Rebind(keyboard);
@@ -621,6 +666,12 @@ internal sealed class RhythmView
         TickBackdrop();
         if (keyboard == null)
             return;
+        if (Held)
+        {
+            // A key that is down when the curtain has gone was not meant for the songs.
+            _escapeTaken = keyboard.escapeKey.isPressed;
+            return;
+        }
         MenuKeys(keyboard);
         Escape(keyboard.escapeKey);
     }
@@ -667,6 +718,8 @@ internal sealed class RhythmView
         {
             if (down != 0)
                 _songs.Step(down);
+            if (keyboard[Key.Space].wasPressedThisFrame && _setlist is { CanToggle: true })
+                _setlist.Toggle();
             if (enter && _scores.Unlocked(_songs.Song))
             {
                 Click();
@@ -718,7 +771,7 @@ internal sealed class RhythmView
         }
         switch (_screen)
         {
-            case "songs": Close(); break;
+            case "songs": _leave(); break;
             case "pause": Resume(); break;
             default: ShowSongs(); break;
         }
@@ -737,6 +790,7 @@ internal sealed class RhythmView
         KeyBinding.IsInputFocused = _inputFocus;
         UnityEngine.Cursor.visible = _cursor;
         _root.RemoveFromHierarchy();
+        _left();
     }
 }
 
@@ -747,9 +801,17 @@ public sealed class RhythmSystem : JiangyuSystem
 
     public override void OnInit() => Instance = this;
 
-    public override void OnSceneLoaded(int buildIndex, string sceneName) => RhythmView.Current?.Close();
+    public override void OnSceneLoaded(int buildIndex, string sceneName) => RhythmEntrance.Current?.Drop();
 
-    public override void OnUnload() => RhythmView.Current?.Close();
+    public override void OnUnload() => RhythmEntrance.Current?.Drop();
 
-    internal RhythmView Open() => RhythmView.Open(Context);
+    // Takes the player in, for the Yoohee on the roster when no leader is given and with no setlist when
+    // there is none.
+    internal void Enter(BaseUnitLeader leader = null) => RhythmEntrance.Enter(Context, SetlistOf(leader));
+
+    // The game at once, without the curtain.
+    internal RhythmView Open() => RhythmEntrance.Open(Context, SetlistOf(null));
+
+    private static DanceSetlist SetlistOf(BaseUnitLeader leader)
+        => (leader ?? DanceSystem.HiredLeader()) is { } yoohee ? DanceSystem.Instance?.SetlistOf(yoohee) : null;
 }

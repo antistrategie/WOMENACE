@@ -3,11 +3,11 @@
 # dependencies = ["numpy", "pillow"]
 # ///
 """Draws the rhythm game's pictures: the speaker frame round the lanes, the cones, the notes, the
-bursts, the lights and the song list's icons.
+bursts, the lights, the curtain and the song list's icons.
 
     uv run scripts/rhythm/make_ui.py [--art <dir>]
 
-It writes to unity/Assets/UI/rhythm/. Everything is drawn here except the backgrounds and Yoohee's
+It writes to unity/Assets/UI/rhythm/, and the curtain to assets/textures/rhythm/. Everything is drawn here except the backgrounds and Yoohee's
 picture, which are the GFL2 client's own. --art names a folder holding those as PNGs, exported with
 `scripts/support_team/gfl2_client.py texture`, and is only needed to make them again:
 
@@ -27,7 +27,10 @@ import pathlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-OUT = pathlib.Path(__file__).resolve().parents[2] / "unity/Assets/UI/rhythm"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+OUT = ROOT / "unity/Assets/UI/rhythm"
+# What the code draws with itself, and so loads as a texture.
+CLOTH = ROOT / "assets/textures/rhythm"
 
 SHELL, INK, ORANGE = (241, 238, 246), (12, 10, 18), (255, 91, 31)
 # The burst sheets: frames across and down, one frame's size in pixels and in panel units, and where
@@ -180,6 +183,33 @@ def lights():
     save("life_bars", white(bars))
 
 
+def curtain():
+    """One half of the curtain, hung from its left edge, which the code mirrors for the other half. It is
+    as bright as it can be, and the code gives it its colour: compression would show in dark cloth."""
+    size, folds = 1024, 10
+    v, u = np.mgrid[0:size, 0:size] / (size - 1)
+    # The folds are not all as wide as each other, and drift a little on their way down.
+    at = folds * (u + .016 * np.sin(5.1 * u * math.pi + .6) + .009 * np.sin(13.7 * u * math.pi + 2)
+                  + .012 * v * np.sin(9.3 * u * math.pi + 1.1))
+    # Round where a fold comes forward and sharp where it goes back, with smaller ones that open towards
+    # the foot.
+    deep = np.abs(np.sin(math.pi * at)) ** .72 + (.1 + .16 * v) * np.sin(2 * math.pi * (at * 2.0 + .23 * np.sin(4 * u * math.pi)))
+    slope = np.gradient(deep, axis=1) * size / folds / 3.2
+    lit = .5 + .5 * np.clip((.62 - .78 * slope) / np.sqrt(1 + slope ** 2), -1, 1)
+    lit = lit * (.3 + .7 * np.clip(deep, 0, 1) ** .8)
+    lit *= np.interp(v, [0, .12, .5, .85, 1], [.55, .8, 1, .92, .7])
+    lit *= 1 + np.random.default_rng(3).normal(0, .022, lit.shape)
+    # The leading edge is hemmed.
+    lit *= np.interp(u, [0, .975, .982, .99, 1], [1, 1, .55, .95, .5])
+    lit = np.clip(lit / np.percentile(lit, 99.7), 0, 1)
+    # The light catches the cloth a little greener than its shadows.
+    colour = np.stack([lit ** 1.12, lit, lit ** .93], -1)
+    CLOTH.mkdir(parents=True, exist_ok=True)
+    picture = Image.fromarray((colour * 255).astype(np.uint8), "RGB")
+    picture.save(CLOTH / "curtain.png", optimize=True)
+    print(f"curtain.png  {size} x {size}")
+
+
 def white(alpha):
     out = np.full((*alpha.shape, 4), 255, np.uint8)
     out[..., 3] = np.clip(alpha * 255, 0, 255).astype(np.uint8)
@@ -249,7 +279,8 @@ def bursts():
 
 
 def glyphs():
-    """The song list's icons: one for each buff a dance gives, and the lock. All are white, for a tint."""
+    """The song list's icons: one for each buff a dance gives, the lock, and a plus and a tick for the
+    setlist. All are white, for a tint."""
     size, k = (64, 64), 64 / 32 * OVER
 
     def glyph(name, draw):
@@ -324,9 +355,17 @@ def glyphs():
         round_(d, 16, 20, 2.3, 0)
         box(d, 14.9, 20, 17.1, 25, 0)
 
+    def plus(d):
+        box(d, 13.5, 4, 18.5, 28)
+        box(d, 4, 13.5, 28, 18.5)
+
+    def tick(d):
+        shape(d, [(3.5, 16.5), (7.1, 12.9), (13, 18.8), (24.9, 6.9), (28.5, 10.5), (13, 26)])
+
     for name, draw in (("accuracy", accuracy), ("damage", damage), ("damagereduction", shield),
                        ("armourpenetration", penetration), ("suppression", suppression),
-                       ("actionpoints", hourglass), ("criticalchance", star), ("lock", lock)):
+                       ("actionpoints", hourglass), ("criticalchance", star), ("lock", lock),
+                       ("plus", plus), ("tick", tick)):
         glyph(name, draw)
 
 
@@ -351,7 +390,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--art", type=pathlib.Path, help="folder of the GFL2 pictures, to make those again")
     options = parser.parse_args()
-    for part in (frame, cones, notes, lights, bursts, glyphs):
+    for part in (frame, cones, notes, lights, curtain, bursts, glyphs):
         part()
     if options.art:
         art(options.art)

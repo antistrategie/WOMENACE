@@ -45,6 +45,11 @@ internal static class RhythmSongs
 
     internal static RhythmSong HarderThan(RhythmSong song) => Pairs.FirstOrDefault(pair => pair.Easier == song).Harder;
 
+    internal static RhythmBuff BuffOf(RhythmSong song) => Pairs.First(pair => pair.Easier == song || pair.Harder == song).Buff;
+
+    // The song of this name, or null.
+    internal static RhythmSong Find(string id) => All.FirstOrDefault(song => song.Id == id);
+
     internal static string ClipName(RhythmSong song) => "rhythm__" + song.Id;
 
     // What the stage's screen shows for it, which is a file beside the song's own.

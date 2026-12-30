@@ -10,6 +10,8 @@ internal static class RhythmStrength
 
     internal static int Most => Steps.Length;
 
+    internal static double Needed(int strength) => Steps[strength - 1];
+
     // The strongest a song of this difficulty can make its dance.
     internal static int Cap(RhythmDifficulty difficulty) => difficulty switch
     {

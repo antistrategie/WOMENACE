@@ -14,7 +14,7 @@ clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_falconer_observer" {
             Priding themselves on being Vepley's biggest fans, the "Troublesome Trio" of Maggie, Corva and Gleda make sure to capture every bit of their idol's radiance on stage, and from every angle.
 
 
-            <style="Highlight">• ACTIVATE: Deploy Falconer UAV (2 uses per mission) for standard low-altitude scouting.
+            <style="Highlight">• ACTIVATE: Deploy Falconer UAV ($4 uses per mission) for standard low-altitude scouting.
             • High-Altitude Climb ($2 AP): Ascends straight up and locks movement to enable the live optical feed.
             • UAV Camera Feed ($3 AP): Opens full-screen EO/IR gimbal optics over the battlefield and lets the crew manually mark up to $1 enemy per round.</style>
             """
@@ -22,6 +22,7 @@ clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_falconer_observer" {
         append "m_Placeholders" bind="PerkTemplate" "perk.wmgfl_falconer_observer" path="EventHandlers[4].MaxMarksPerTurn"
         append "m_Placeholders" bind="SkillTemplate" "active.falconer_uav_high_altitude" path="ActionPointCost"
         append "m_Placeholders" bind="SkillTemplate" "active.falconer_uav_camera_feed" path="ActionPointCost"
+        append "m_Placeholders" bind="SkillTemplate" "active.falconer_deploy_uav" path="Uses"
     }
 
     set "Icon" asset="support_teams/perks/observer"
@@ -48,8 +49,6 @@ clone "PerkTemplate" from="perk.steady_gun" id="perk.wmgfl_falconer_observer" {
     append "EventHandlers" type="WOMENACE:FalconerOverwatch" {
         set "Uav" "player_falconer_uav"
         set "Deploy" "active.falconer_deploy_uav"
-        set "FirstDeploy" "effect.falconer_uav_deployed"
-        set "Spent" "effect.falconer_uav_spent"
         set "MaxMarksPerTurn" 1
     }
 }
@@ -69,11 +68,9 @@ clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.falconer_depl
     }
     set "Icon" asset="falconer/skills/deploy_uav"
     set "IconDisabled" asset="falconer/skills/deploy_uav_disabled"
+    set "Uses" 2
     set "EventHandlers" index=0 {
         set "EntityToSpawn" "player_falconer_uav"
-    }
-    append "EventHandlers" type="LimitUsability" {
-        append "NotUsableIfActorHasSkill" "effect.falconer_uav_spent"
     }
 }
 
@@ -166,24 +163,4 @@ clone "MovementType" from="movement_type.recon_skybot" id="movement_type.falcone
     set "TurnSpeedSlow" 360.0
     set "TurnSpeedCrawl" 360.0
     set "TurnInPlaceBeforeMovement" #true
-}
-
-clone "SkillTemplate" from="effect.reduced_ap_after_transport" id="effect.falconer_uav_deployed" {
-    set "Title" {
-        set "m_DefaultTranslation" "UAV Deployed"
-    }
-    set "Description" {
-        set "m_DefaultTranslation" "Falconer has deployed their UAV once this mission."
-    }
-    clear "EventHandlers"
-}
-
-clone "SkillTemplate" from="effect.reduced_ap_after_transport" id="effect.falconer_uav_spent" {
-    set "Title" {
-        set "m_DefaultTranslation" "UAV Expended"
-    }
-    set "Description" {
-        set "m_DefaultTranslation" "Falconer has no UAV launches remaining this mission."
-    }
-    clear "EventHandlers"
 }

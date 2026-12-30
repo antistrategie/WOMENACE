@@ -101,6 +101,10 @@ TRANSLUCENT_OVERRIDES = {
     # P1-Cloth2-Top's and Cloth4-Cape-SnowFlakes' respectively. The repack's
     # sheets carry no marker.
     "suomi/fluffy_korvatunturi": {"P1-Cloth2-Top", "Cloth4-Cape-SnowFlakes"},
+    # The cn client draws the sticker on her thigh as
+    # c_YooHeeSSR0101_slg_cloth_trans, whose UVs are Tattoo's exactly. The
+    # repack's cloth sheet carries no marker.
+    "yoohee/miracle_sweetheart": {"Tattoo"},
 }
 
 # First match wins, so the specific parts come before the general ones. Matching

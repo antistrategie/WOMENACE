@@ -1,0 +1,49 @@
+clone "ConversationTemplate" from="JeanSy/response_kill_anyone_nice" id="Yoohee/response_kill" {
+    set "Active" #true
+    set "Roles" index=2 {
+        set "m_SerializedRequirements" index=2 type="HasOneTag" {
+            set "Tags" "wmgfl_yoohee"
+        }
+    }
+    set "Nodes" {
+        clear "m_SerializedNodes"
+        append "m_SerializedNodes" type="VARIATION" {
+            append "Variations" {
+                append "m_SerializedNodes" type="SAY" {
+                    set "Sound" {
+                        set "bankId" "wmgfl_tactical_barks_yoohee_va"
+                        set "itemId" "Series_Up_004"
+                    }
+                    set "RoleGuid" "JeanSy"
+                    set "Text" "Hmm, big improvement!"
+                }
+            }
+        }
+        append "m_SerializedNodes" type="EMPTY" {}
+    }
+}
+
+clone "ConversationTemplate" from="JeanSy/response_taking_fire_anyone" id="Yoohee/response_taking_fire_anyone" {
+    set "Active" #true
+    set "Roles" index=2 {
+        set "m_SerializedRequirements" index=2 type="HasOneTag" {
+            set "Tags" "wmgfl_yoohee"
+        }
+    }
+    set "Nodes" {
+        clear "m_SerializedNodes"
+        append "m_SerializedNodes" type="VARIATION" {
+            append "Variations" {
+                append "m_SerializedNodes" type="SAY" {
+                    set "Sound" {
+                        set "bankId" "wmgfl_tactical_barks_yoohee_va"
+                        set "itemId" "Series_Chosen_Auto_Series_Tone_Positive_007"
+                    }
+                    set "RoleGuid" "JeanSy"
+                    set "Text" "Relax a bit."
+                }
+            }
+        }
+        append "m_SerializedNodes" type="EMPTY" {}
+    }
+}

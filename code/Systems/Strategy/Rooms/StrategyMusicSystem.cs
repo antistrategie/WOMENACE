@@ -31,6 +31,8 @@ public sealed class StrategyMusicSystem : JiangyuSystem
     // Vanilla's audio config, held once the ops room's track is in it. Null leaves the music
     // to vanilla.
     private AudioConfig _config;
+    private const float LookSeconds = 0.5f;
+    private float _nextLook;
     // The track both of vanilla's strategy names are on, and the one last asked for here.
     private ID? _named;
 
@@ -98,6 +100,7 @@ public sealed class StrategyMusicSystem : JiangyuSystem
         var system = _instance;
         if (system?._config == null)
             return;
+        system.Revive();
         if ((planning ? system._prep : system.Track(room)) is not { } wanted || (system._named is { } named && Same(named, wanted)))
             return;
         var audio = AudioManager.Get();
@@ -117,6 +120,26 @@ public sealed class StrategyMusicSystem : JiangyuSystem
         var playing = scheduled.IsValid() ? scheduled : audio.m_CurrentMusicId;
         if (system.IsStrategyTrack(playing) && !Same(wanted, playing))
             audio.PlayMusic(wanted, true);
+    }
+
+    // The game lets go of a sound that has stopped for a frame, which starting the engine's audio again
+    // does to every sound, and goes on taking the track for the one that is playing. It is forgotten here,
+    // so that asking for it starts it.
+    private void Revive()
+    {
+        if (UnityEngine.Time.unscaledTime < _nextLook)
+            return;
+        _nextLook = UnityEngine.Time.unscaledTime + LookSeconds;
+        var audio = AudioManager.Get();
+        if (audio == null || audio.m_ScheduledMusicId.IsValid())
+            return;
+        var track = audio.m_CurrentMusicId;
+        if (!track.IsValid() || !IsStrategyTrack(track) || audio.m_CurrentMusicInstance is { } playing && (playing.Paused || playing.Playing))
+            return;
+        Context.Log.Debug("strategy music: the track had stopped, starting it again");
+        audio.m_CurrentMusicInstance = null;
+        audio.m_CurrentMusicId = ID.NONE;
+        audio.PlayMusic(track, true);
     }
 
     // With no room showing, both of vanilla's names are on the ops room's track: the strategy

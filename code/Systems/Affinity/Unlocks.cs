@@ -106,6 +106,10 @@ public static class Unlocks
             new Entry { Level = 2, Feature = Feature.Skins, Armors = new[] { "armor.welrod_welwyn_mist" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_welrod/lv2", "Outfit: Welwyn Mist") },
             new Entry { Level = 7, Feature = Feature.SpecialWeapon, Items = new[] { "specialweapon.welrod_umbrella" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_welrod/lv7", "Special Weapon: Umbrella") },
         },
+        ["wmgfl_yoohee"] = new[]
+        {
+            new Entry { Level = 2, Feature = Feature.Skins, Armors = new[] { "armor.yoohee_miracle_sweetheart" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_yoohee/lv2", "Outfit: Miracle Sweetheart") },
+        },
         ["wmgfl_suomi"] = new[]
         {
             new Entry { Level = 2, Feature = Feature.Skins, Armors = new[] { "armor.suomi_sparkling_ocean" }, Title = new LocalisedText("WOMENACE::ui/affinity/wmgfl_suomi/lv2", "Outfit: Sparkling Ocean") },

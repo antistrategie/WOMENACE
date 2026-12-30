@@ -25,16 +25,12 @@ public sealed partial class FalconerOverwatch : SkillEventHandlerTemplate
 {
     public EntityTemplate Uav;
     public SkillTemplate Deploy;
-    public SkillTemplate FirstDeploy;
-    public SkillTemplate Spent;
     public int MaxMarksPerTurn = 1;
 
     public override SkillEventHandler Create() => new FalconerOverwatchHandler
     {
         Uav = Uav,
         Deploy = Deploy,
-        FirstDeploy = FirstDeploy,
-        Spent = Spent,
         MaxMarksPerTurn = MaxMarksPerTurn,
     };
 }
@@ -44,8 +40,6 @@ public sealed partial class FalconerOverwatchHandler : SkillEventHandler
 {
     public EntityTemplate Uav;
     public SkillTemplate Deploy;
-    public SkillTemplate FirstDeploy;
-    public SkillTemplate Spent;
     public int MaxMarksPerTurn = 1;
 
     public override void OnMissionStarted()
@@ -61,19 +55,12 @@ public sealed partial class FalconerOverwatchHandler : SkillEventHandler
     {
         try
         {
-            if (Deploy == null || _skill?.GetTemplate()?.Pointer != Deploy.Pointer)
-                return;
-            var owner = GetActor();
-            var skills = owner?.GetSkills();
-            if (skills == null)
-                return;
-            var marker = SkillEffects.FindInstance(skills, FirstDeploy) == null ? FirstDeploy : Spent;
-            SkillEffects.TryAddEffect(owner, marker, message => Log.Warn($"falconer uav: {message}"));
-            FalconerUavSystem.NotifyUavDeployed();
+            if (Deploy != null && _skill?.GetTemplate()?.Pointer == Deploy.Pointer)
+                FalconerUavSystem.NotifyUavDeployed();
         }
         catch (Exception ex)
         {
-            Log.Warn($"falconer uav: deploy count failed: {ex.GetType().Name}: {ex.Message}");
+            Log.Warn($"falconer uav: deploy failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 }
@@ -368,7 +355,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
                     owner.SetActionPoints(Math.Max(0, owner.GetActionPoints() - apCost), false);
                 }
                 ToggleHighAltitude(uav);
-                AmmoSwapSystem.Bar()?.UpdateSkills();
+                SkillBarPanel.Bar()?.UpdateSkills();
                 return;
             }
 
@@ -395,7 +382,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
                 if (apCost > 0)
                 {
                     owner.SetActionPoints(Math.Max(0, owner.GetActionPoints() - apCost), false);
-                    AmmoSwapSystem.Bar()?.UpdateSkills();
+                    SkillBarPanel.Bar()?.UpdateSkills();
                 }
             }
         }
@@ -556,12 +543,12 @@ public sealed class FalconerUavSystem : JiangyuSystem
                 DestroyBeacon(state);
                 _uavs.Remove(actor.Pointer);
                 FalconerCameraFeedSystem.CloseIfTarget(actor);
-                AmmoSwapSystem.Bar()?.UpdateSkills();
+                SkillBarPanel.Bar()?.UpdateSkills();
             }
             else if (IsFalconerUav(actor))
             {
                 FalconerCameraFeedSystem.CloseIfTarget(actor);
-                AmmoSwapSystem.Bar()?.UpdateSkills();
+                SkillBarPanel.Bar()?.UpdateSkills();
             }
         }
         catch (Exception ex) { Report("on entity died", ex); }
@@ -572,7 +559,7 @@ public sealed class FalconerUavSystem : JiangyuSystem
         if (_spawnRefreshUntil >= 0f && (FindLiveUav() != null || Time.unscaledTime > _spawnRefreshUntil))
         {
             _spawnRefreshUntil = -1f;
-            AmmoSwapSystem.Bar()?.UpdateSkills();
+            SkillBarPanel.Bar()?.UpdateSkills();
         }
 
         if (_uavs.Count == 0)

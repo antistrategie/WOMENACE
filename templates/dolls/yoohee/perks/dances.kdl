@@ -1,0 +1,216 @@
+clone "SkillTemplate" from="effect.bleeding" id="effect.yoohee_dance_accuracy" {
+    // The numbers and lifetimes of the dances here are those of the weakest one. DanceSystem writes in
+    // what the player's score on the song has earned, and takes the ones that guard off at Yoohee's next
+    // turn, so their own lifetime is only for when she is not there to.
+    set "Icon" asset="yoohee/effects/dance_accuracy"
+    set "Title" {
+        set "m_DefaultTranslation" "Accuracy Dance"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "+$1% <link=\"accuracy\">Accuracy</link>."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.yoohee_dance_accuracy" path="EventHandlers[1].Properties[0].AmountMult" format="bonus-percent"
+    }
+    clear "EventHandlers"
+    append "EventHandlers" type="LifetimeLimit" {
+        set "Event" enum="LifetimeType" "OnTurnEnd"
+        set "Lifetime" 1
+        set "ResetLifetimeOnRefresh" #true
+    }
+    append "EventHandlers" type="ChangeProperty" {
+        set "Trigger" enum="UpdateEvent" "OnUpdate"
+        append "Properties" {
+            set "PropertyType" enum="EntityPropertyType" "AccuracyMult"
+            set "Amount" 0
+            set "AmountMult" 1.05
+        }
+    }
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "OnAdded"
+        set "LocaKey" "yoohee_dance_accuracy"
+        set "DefaultText" "Accuracy up!"
+    }
+}
+
+clone "SkillTemplate" from="effect.bleeding" id="effect.yoohee_dance_damage" {
+    set "Icon" asset="yoohee/effects/dance_damage"
+    set "Title" {
+        set "m_DefaultTranslation" "Damage Dance"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "+$1% Damage."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.yoohee_dance_damage" path="EventHandlers[1].Properties[0].AmountMult" format="bonus-percent"
+    }
+    clear "EventHandlers"
+    append "EventHandlers" type="LifetimeLimit" {
+        set "Event" enum="LifetimeType" "OnTurnEnd"
+        set "Lifetime" 1
+        set "ResetLifetimeOnRefresh" #true
+    }
+    append "EventHandlers" type="ChangeProperty" {
+        set "Trigger" enum="UpdateEvent" "OnUpdate"
+        append "Properties" {
+            set "PropertyType" enum="EntityPropertyType" "DamageMult"
+            set "Amount" 0
+            set "AmountMult" 1.05
+        }
+    }
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "OnAdded"
+        set "LocaKey" "yoohee_dance_damage"
+        set "DefaultText" "Damage up!"
+    }
+}
+
+clone "SkillTemplate" from="effect.bleeding" id="effect.yoohee_dance_damage_reduction" {
+    set "Icon" asset="yoohee/effects/dance_damage_reduction"
+    set "Title" {
+        set "m_DefaultTranslation" "Damage Reduction Dance"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "+$1% <link=\"damage_reduction\">Damage Reduction</link>."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.yoohee_dance_damage_reduction" path="EventHandlers[1].Properties[0].AmountMult" format="reduction-percent"
+    }
+    clear "EventHandlers"
+    append "EventHandlers" type="LifetimeLimit" {
+        set "Event" enum="LifetimeType" "OnRoundStart"
+        set "Lifetime" 2
+        set "ResetLifetimeOnRefresh" #true
+    }
+    append "EventHandlers" type="ChangeProperty" {
+        set "Trigger" enum="UpdateEvent" "OnUpdate"
+        append "Properties" {
+            set "PropertyType" enum="EntityPropertyType" "DamageSustainedMult"
+            set "Amount" 0
+            set "AmountMult" 0.9
+        }
+    }
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "OnAdded"
+        set "LocaKey" "yoohee_dance_damage_reduction"
+        set "DefaultText" "Damage Reduction up!"
+    }
+}
+
+clone "SkillTemplate" from="effect.bleeding" id="effect.yoohee_dance_armour_penetration" {
+    set "Icon" asset="yoohee/effects/dance_armour_penetration"
+    set "Title" {
+        set "m_DefaultTranslation" "Armour Penetration Dance"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "+$1% <link=\"armor_penetration\">Armour Penetration</link>."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.yoohee_dance_armour_penetration" path="EventHandlers[1].Properties[0].AmountMult" format="bonus-percent"
+    }
+    clear "EventHandlers"
+    append "EventHandlers" type="LifetimeLimit" {
+        set "Event" enum="LifetimeType" "OnTurnEnd"
+        set "Lifetime" 1
+        set "ResetLifetimeOnRefresh" #true
+    }
+    append "EventHandlers" type="ChangeProperty" {
+        set "Trigger" enum="UpdateEvent" "OnUpdate"
+        append "Properties" {
+            set "PropertyType" enum="EntityPropertyType" "ArmorPenetrationMult"
+            set "Amount" 0
+            set "AmountMult" 1.1
+        }
+    }
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "OnAdded"
+        set "LocaKey" "yoohee_dance_armour_penetration"
+        set "DefaultText" "Armour Penetration up!"
+    }
+}
+
+clone "SkillTemplate" from="effect.bleeding" id="effect.yoohee_dance_suppression" {
+    set "Icon" asset="yoohee/effects/dance_suppression"
+    set "Title" {
+        set "m_DefaultTranslation" "Suppression Dance"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "-$1% <link=\"suppression\">Suppression</link> taken."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.yoohee_dance_suppression" path="EventHandlers[1].Properties[0].AmountMult" format="reduction-percent"
+    }
+    clear "EventHandlers"
+    append "EventHandlers" type="LifetimeLimit" {
+        set "Event" enum="LifetimeType" "OnRoundStart"
+        set "Lifetime" 2
+        set "ResetLifetimeOnRefresh" #true
+    }
+    append "EventHandlers" type="ChangeProperty" {
+        set "Trigger" enum="UpdateEvent" "OnUpdate"
+        append "Properties" {
+            set "PropertyType" enum="EntityPropertyType" "SuppressionImpactMult"
+            set "Amount" 0
+            set "AmountMult" 0.8
+        }
+    }
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "OnAdded"
+        set "LocaKey" "yoohee_dance_suppression"
+        set "DefaultText" "Suppression down!"
+    }
+}
+
+clone "SkillTemplate" from="effect.bleeding" id="effect.yoohee_dance_action_points" {
+    // The pool is raised as well, for an ally at full AP and for one whose next turn is still to come.
+    set "Icon" asset="yoohee/effects/dance_action_points"
+    set "Title" {
+        set "m_DefaultTranslation" "Action Points Dance"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "+$1 <link=\"action_points\">AP</link>."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.yoohee_dance_action_points" path="EventHandlers[1].ActionPoints"
+    }
+    clear "EventHandlers"
+    append "EventHandlers" type="LifetimeLimit" {
+        set "Event" enum="LifetimeType" "OnTurnEnd"
+        set "Lifetime" 1
+        set "ResetLifetimeOnRefresh" #true
+    }
+    append "EventHandlers" type="GainActionPoints" {
+        set "ActionPoints" 5
+        set "AlwaysIncreaseMaxActionPoints" #true
+    }
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "OnAdded"
+        set "LocaKey" "yoohee_dance_action_points"
+        set "DefaultText" "AP up!"
+    }
+}
+
+clone "SkillTemplate" from="effect.bleeding" id="effect.yoohee_dance_critical_chance" {
+    set "Icon" asset="yoohee/effects/dance_critical_chance"
+    set "Title" {
+        set "m_DefaultTranslation" "Critical Chance Dance"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "+$1% <link=\"critical_chance\">Critical Chance</link>."
+        clear "m_Placeholders"
+        append "m_Placeholders" bind="SkillTemplate" "effect.yoohee_dance_critical_chance" path="EventHandlers[1].Properties[0].Amount"
+    }
+    clear "EventHandlers"
+    append "EventHandlers" type="LifetimeLimit" {
+        set "Event" enum="LifetimeType" "OnTurnEnd"
+        set "Lifetime" 1
+        set "ResetLifetimeOnRefresh" #true
+    }
+    append "EventHandlers" type="ChangeProperty" {
+        set "Trigger" enum="UpdateEvent" "OnUpdate"
+        append "Properties" {
+            set "PropertyType" enum="EntityPropertyType" "CriticalChance"
+            set "Amount" 10
+            set "AmountMult" 1.0
+        }
+    }
+    append "EventHandlers" type="DisplayText" {
+        set "Event" enum="DisplayEvent" "OnAdded"
+        set "LocaKey" "yoohee_dance_critical_chance"
+        set "DefaultText" "Critical Chance up!"
+    }
+}

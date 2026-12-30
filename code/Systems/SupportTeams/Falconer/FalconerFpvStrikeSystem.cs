@@ -298,7 +298,7 @@ public sealed class FalconerFpvStrikeSystem : JiangyuSystem
             skill.SetUses(Math.Max(0, skill.GetUses() - 1));
             AmmoSwapSystem.SyncGroup(skill);
             AmmoSwapSystem.RecordManualUse(actor, skill, tile);
-            AmmoSwapSystem.Bar()?.UpdateSkills();
+            SkillBarPanel.Bar()?.UpdateSkills();
         }
         catch (Exception ex)
         {

@@ -20,6 +20,10 @@ internal readonly record struct RhythmNote(int Lane, int Start, int End)
 internal sealed class RhythmChart
 {
     internal const int Lanes = 4;
+    // How long the lanes stand before the first note is due, and the least quiet before the music. A
+    // note is on its way for three seconds at the slowest speed, and the player has to find the keys.
+    internal const double LeadIn = 5000;
+    internal const double Quiet = 2000;
 
     internal RhythmDifficulty Difficulty { get; }
     internal IReadOnlyList<RhythmNote> Notes { get; }
@@ -27,6 +31,10 @@ internal sealed class RhythmChart
     // What a run is marked out of: a tap is judged once, a hold on its head and on its tail.
     internal int Judgements { get; }
     internal int LastEnd { get; }
+
+    // Where a run that plays the music from a place in it begins, which is before that place.
+    internal double Opening(double from)
+        => Notes.Count == 0 ? from - Quiet : Math.Min(from - Quiet, Notes[0].Start - LeadIn);
 
     internal RhythmChart(RhythmDifficulty difficulty, IEnumerable<RhythmNote> notes)
     {

@@ -1,0 +1,34 @@
+clone "PerkTemplate" from="perk.taunt" id="perk.yoohee_best_dancer" {
+    set "Title" {
+        set "m_DefaultTranslation" "Encore!"
+    }
+    set "ShortDescription" {
+        set "m_DefaultTranslation" "ACTIVATE: Repeat the last dance."
+        clear "m_Placeholders"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            An encore usually means the audience loved the show. Out here it means some of them survived it.
+
+
+            <style="Highlight">• ACTIVATE: Repeat the last dance. This ignores the dance cooldown and does not count towards the setlist.</style>
+            """
+        clear "m_Placeholders"
+    }
+
+    set "Icon" asset="yoohee/perks/best_dancer"
+    set "IconDisabled" asset="yoohee/perks/best_dancer_inactive"
+    set "PerkIcon" asset="yoohee/perks/best_dancer"
+
+    set "ActionPointCost" 70
+    set "IsLimitedUses" #true
+    set "Uses" 1
+    clear "SoundsOnUse"
+    append "SoundsOnUse" {
+        set "bankId" "wmgfl_tactical_barks_yoohee_va"
+        set "itemId" "Series_Skill02_Single_Skill_002"
+    }
+
+    clear "EventHandlers"
+    append "EventHandlers" type="WOMENACE:BestDancer" {}
+}

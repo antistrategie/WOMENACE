@@ -39,6 +39,11 @@ internal sealed class RhythmAudio : IDisposable
     internal bool Started => !double.IsNaN(_zero);
     internal AudioSource Source => _source;
 
+    // Whether the engine's audio may be started again yet, which stops the picture for a moment.
+    internal bool MayRestart { get; set; } = true;
+    // How loud the clip is as a share of itself, for it to go down as the game is left.
+    internal float Level { get; set; } = 1f;
+
     internal RhythmAudio()
     {
         _listenerVolume = AudioListener.volume;
@@ -62,6 +67,17 @@ internal sealed class RhythmAudio : IDisposable
         return source;
     }
 
+    // Whether a clip can be played, which it is loaded for. Starting the engine's audio again drops what
+    // was loaded, so nothing is loaded until that has been done, and this asks again if it has to.
+    internal bool Load(AudioClip clip)
+    {
+        if (double.IsNaN(_settled))
+            return false;
+        if (clip.loadState == AudioDataLoadState.Unloaded)
+            clip.LoadAudioData();
+        return clip.loadState == AudioDataLoadState.Loaded;
+    }
+
     // The sound of a button. The game's own is silent with everything else.
     internal void Tick(AudioClip clip, float volume = 1f)
     {
@@ -73,7 +89,7 @@ internal sealed class RhythmAudio : IDisposable
     }
 
     // The player's own master and music volume, as the game's mixer would apply them.
-    private static float PlayerVolume()
+    internal static float PlayerVolume()
         => Gain(IntPlayerSetting.AudioMasterVolume) * Gain(IntPlayerSetting.AudioMusicVolume);
 
     private static float Gain(IntPlayerSetting setting)
@@ -90,7 +106,7 @@ internal sealed class RhythmAudio : IDisposable
             return;
         var quiet = Mathf.Clamp01((float)(Now - _holdSince) / MuteSeconds);
         AudioListener.volume = _listenerVolume * (1f - quiet);
-        if (quiet < 1f || !double.IsNaN(_settled))
+        if (quiet < 1f || !MayRestart || !double.IsNaN(_settled))
             return;
         // Shortening the buffer stops every sound for a moment, which is only heard if it is done sooner.
         // The audio clock is another one after it.
@@ -117,7 +133,7 @@ internal sealed class RhythmAudio : IDisposable
         _source.clip = clip;
         _source.pitch = 1f;
         _volume = volume * PlayerVolume();
-        _source.volume = _volume * MusicVolume;
+        _source.volume = _volume * MusicVolume * Level;
         _source.timeSamples = from > 0 ? (int)Math.Round(from * clip.frequency) : 0;
         var start = Math.Max(AudioSettings.dspTime, _clock.At(Now)) + Lead;
         _source.PlayScheduled(start - Math.Min(0, from));
@@ -137,7 +153,7 @@ internal sealed class RhythmAudio : IDisposable
     // Turns the clip down as it winds up, from 0 to 1, slowing it as well when it has failed.
     internal void Fade(float gone, float slow)
     {
-        _source.volume = _volume * MusicVolume * (1f - gone);
+        _source.volume = _volume * MusicVolume * Level * (1f - gone);
         _source.pitch = 1f - slow * gone;
     }
 

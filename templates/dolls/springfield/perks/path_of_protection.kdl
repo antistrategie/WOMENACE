@@ -44,8 +44,6 @@ clone "PerkTemplate" from="perk.steady_gun" id="perk.springfield_path_of_protect
         set "Taryz" "player_springfield_taryz"
         set "Deploy" "active.springfield_deploy_taryz"
         set "Mark" "effect.designated_target"
-        set "FirstDeploy" "effect.springfield_taryz_deployed"
-        set "Spent" "effect.springfield_taryz_spent"
         set "HealFraction" 0.5
         set "HealMax" 25
         set "HealRange" 3
@@ -73,6 +71,7 @@ clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.springfield_d
     }
     set "Icon" asset="springfield/skills/deploy_taryz"
     set "IconDisabled" asset="springfield/skills/deploy_taryz_disabled"
+    set "Uses" 2
     clear "SoundsOnUse"
     append "SoundsOnUse" {
         set "bankId" "wmgfl_springfield_taryz_bank"
@@ -80,9 +79,6 @@ clone "SkillTemplate" from="active.deploy_recon_skybot" id="active.springfield_d
     }
     set "EventHandlers" index=0 {
         set "EntityToSpawn" "player_springfield_taryz"
-    }
-    append "EventHandlers" type="LimitUsability" {
-        append "NotUsableIfActorHasSkill" "effect.springfield_taryz_spent"
     }
 }
 
@@ -124,27 +120,6 @@ clone "MovementType" from="movement_type.recon_skybot" id="movement_type.springf
     set "TurnSpeedSlow" 360.0
     set "TurnSpeedCrawl" 360.0
     set "TurnInPlaceBeforeMovement" #true
-}
-
-// Deploy markers, hidden status effects on Springfield that the engine drops after combat.
-clone "SkillTemplate" from="effect.reduced_ap_after_transport" id="effect.springfield_taryz_deployed" {
-    set "Title" {
-        set "m_DefaultTranslation" "Taryz Deployed"
-    }
-    set "Description" {
-        set "m_DefaultTranslation" "Springfield has deployed Taryz this mission."
-    }
-    clear "EventHandlers"
-}
-
-clone "SkillTemplate" from="effect.reduced_ap_after_transport" id="effect.springfield_taryz_spent" {
-    set "Title" {
-        set "m_DefaultTranslation" "Taryz Spent"
-    }
-    set "Description" {
-        set "m_DefaultTranslation" "Springfield has no deploys of Taryz left this mission."
-    }
-    clear "EventHandlers"
 }
 
 clone "SoundBank" from="weapons_soundbank" id="wmgfl_springfield_taryz_bank" {

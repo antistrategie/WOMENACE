@@ -19,10 +19,8 @@ RhythmChart Chart(params RhythmNote[] notes) => new(RhythmDifficulty.Hard, notes
 }
 
 // Every edge of every window, early and late.
-foreach (var (difficulty, perfect, great, good) in new[]
-{
-    (RhythmDifficulty.Easy, 35, 70, 130), (RhythmDifficulty.Normal, 35, 70, 130), (RhythmDifficulty.Hard, 25, 50, 100),
-})
+const int perfect = 35, great = 70, good = 130;
+foreach (var difficulty in Enum.GetValues<RhythmDifficulty>())
     foreach (var (error, grade) in new (int, RhythmGrade?)[]
     {
         (0, RhythmGrade.Perfect), (perfect, RhythmGrade.Perfect), (-perfect, RhythmGrade.Perfect),
@@ -45,15 +43,15 @@ foreach (var (difficulty, perfect, great, good) in new[]
     Assert(marks.Count == 1 && judge.Strays == 1, "A press must use its note up, so a second press has none");
     judge.Press(1, 1400);
     Assert(marks.Count == 1, "A press must only take a note of its own lane");
-    judge.Advance(1500);
+    judge.Advance(1530);
     Assert(marks.Count == 1, "A note must stay open to the end of its Good window");
-    judge.Advance(1501);
+    judge.Advance(1531);
     Assert(marks.Count == 2 && marks[1].Grade == RhythmGrade.Miss && !marks[1].Pressed, "A note past its Good window must be missed");
     var life = judge.Life;
     var strays = judge.Strays;
-    judge.Press(0, 1540);
+    judge.Press(0, 1570);
     Assert(judge.Life == life && judge.Strays == strays, "A press just after its note was given up must not cost a second time");
-    judge.Press(0, 1545);
+    judge.Press(0, 1575);
     Assert(judge.Strays == strays + 1, "Only one press may be excused by a missed note");
 }
 {
@@ -157,6 +155,17 @@ foreach (var (difficulty, perfect, great, good) in new[]
 }
 
 {
+    // Every song gives the player as long to get ready, however soon its first note comes.
+    foreach (var song in RhythmSongs.All)
+    {
+        var opening = song.Chart.Opening(0);
+        Assert(song.Chart.Notes[0].Start - opening >= RhythmChart.LeadIn && opening <= -RhythmChart.Quiet, $"{song.Id} must not start before the player is ready");
+        Assert(song.Chart.Opening(60000) <= 60000 - RhythmChart.Quiet, $"{song.Id} must open before the place it is played from");
+    }
+    Assert(new RhythmChart(RhythmDifficulty.Easy, Array.Empty<RhythmNote>()).Opening(1000) == 1000 - RhythmChart.Quiet, "A chart with no notes must open before its music");
+}
+
+{
     // Every dance has two songs, the harder of them locked until the player gets 85% on the easier.
     double Pace(RhythmSong song) => song.Chart.Notes.Count * 1000.0 / (song.Chart.LastEnd - song.Chart.Notes[0].Start);
     Assert(RhythmSongs.Pairs.Select(pair => pair.Buff).Order().SequenceEqual(Enum.GetValues<RhythmBuff>()), "Every buff must have one pair of songs");
@@ -182,6 +191,91 @@ foreach (var (difficulty, perfect, great, good) in new[]
     }
     Console.WriteLine("Notes a second: " + string.Join(", ", RhythmSongs.All.OrderBy(Pace).Select(song => FormattableString.Invariant($"{song.Id} {Pace(song):F1}"))));
     Assert(RhythmSongs.All.MaxBy(Pace) == RhythmSongs.All[^1], "The last song must be the hardest");
+}
+
+{
+    // Yoohee's setlist, and the songs of it she can still dance.
+    var path = Path.Combine(Path.GetTempPath(), "womenace-rhythm-scores-" + Guid.NewGuid());
+    var scores = new RhythmScores(path);
+    var state = new DanceState();
+    var learned = new HashSet<RhythmBuff> { RhythmBuff.Accuracy, RhythmBuff.Damage, RhythmBuff.DamageReduction };
+    var setlist = new DanceSetlist(state, scores, learned.Contains, new DanceLimits(Cooldown: 1, Times: 2));
+    RhythmSong Easier(RhythmBuff buff) => RhythmSongs.Pairs.First(pair => pair.Buff == buff).Easier;
+    RhythmSong Harder(RhythmBuff buff) => RhythmSongs.Pairs.First(pair => pair.Buff == buff).Harder;
+    void Clear(RhythmSong song, double score, bool fullCombo = false) => scores.Add(song, new RhythmBest(score, fullCombo));
+    void Holds(string when, params RhythmSong[] songs) => Assert(setlist.Songs.SequenceEqual(songs),
+        $"{when}, the setlist must be {string.Join(", ", songs.Select(song => song.Id))}, not {string.Join(", ", setlist.Songs.Select(song => song.Id))}");
+    var (accuracy, damage, guard) = (Easier(RhythmBuff.Accuracy), Easier(RhythmBuff.Damage), Easier(RhythmBuff.DamageReduction));
+
+    Holds("Before any song is cleared", accuracy);
+    Assert(scores.Strength(accuracy) == 1 && scores.Turns(accuracy) == 1, "The first song must be worth the weakest dance before it is cleared");
+    Assert(setlist.Refusal(accuracy) == DanceRefusal.OnlyOne, "The only song must stay");
+    Assert(setlist.Refusal(damage) == DanceRefusal.NotCleared, "A song must be cleared to be added");
+    Clear(damage, 60);
+    Clear(Easier(RhythmBuff.ActionPoints), 99);
+    Holds("Unchanged, with a dance she has not learned", accuracy, damage);
+    Assert(setlist.Refusal(Easier(RhythmBuff.ActionPoints)) == DanceRefusal.NotLearned, "A dance must be learned to be added");
+    Clear(accuracy, 90);
+    Clear(Harder(RhythmBuff.Accuracy), 98);
+    Holds("Unchanged, with a stronger song for a dance", Harder(RhythmBuff.Accuracy), damage);
+    setlist.Toggle(accuracy);
+    Holds("With a song added in place of its dance's other", accuracy, damage);
+    setlist.Toggle(damage);
+    Holds("With a song taken out", accuracy);
+    var accuracies = RhythmSongs.Pairs.First(pair => pair.Buff == RhythmBuff.Accuracy);
+    Assert(setlist.SongFor(accuracies) == accuracy, "The song in the setlist must stand for its dance, before a better one that is not");
+    Assert(setlist.SongFor(RhythmSongs.Pairs.First(pair => pair.Buff == RhythmBuff.Damage)) == damage, "The better song must stand for a dance that is not in the setlist");
+    Clear(guard, 60);
+    Holds("Once the player has changed it, with another song cleared", accuracy);
+
+    learned.UnionWith(Enum.GetValues<RhythmBuff>());
+    foreach (var pair in RhythmSongs.Pairs)
+        Clear(pair.Easier, 60);
+    foreach (var buff in new[] { RhythmBuff.Damage, RhythmBuff.DamageReduction, RhythmBuff.ArmourPenetration, RhythmBuff.Suppression })
+        setlist.Toggle(Easier(buff));
+    Assert(setlist.Songs.Count == DanceSetlist.Most && setlist.Refusal(Easier(RhythmBuff.ActionPoints)) == DanceRefusal.Full, "A sixth dance must be refused");
+    Assert(setlist.Refusal(Harder(RhythmBuff.Accuracy)) == DanceRefusal.None, "A full setlist must still take the other song of a dance it has");
+    foreach (var song in setlist.Songs.Skip(3))
+        setlist.Toggle(song);
+    Holds("With three left", accuracy, damage, guard);
+
+    // Any order, a round's rest after each, and none twice until all of them have been danced.
+    setlist.Start();
+    Assert(setlist.CanDance(1) && setlist.Repeatable(1) == null, "She must be able to dance in the first round, with nothing to repeat");
+    setlist.Dance(guard, 1);
+    Assert(!setlist.CanDance(1) && !setlist.CanDance(2) && setlist.CanDance(3), "She must rest for a round after a dance");
+    Assert(setlist.Songs.Where(setlist.IsOpen).SequenceEqual(new[] { accuracy, damage }), "A song must be used up by its dance");
+    Assert(setlist.Repeatable(1) == null && setlist.Repeatable(2) == guard, "Best Dancer must repeat the last dance while she rests, and not in the same round");
+    setlist.Repeat(2);
+    Assert(!setlist.CanDance(2) && setlist.CanDance(3) && setlist.Repeatable(3) == null, "Best Dancer must not make her rest longer, and be used once a mission");
+    Assert(!setlist.IsOpen(guard) && setlist.IsOpen(accuracy), "Best Dancer must leave the setlist as it was");
+    setlist.Dance(accuracy, 3);
+    Assert(!setlist.IsLastTime, "The setlist must start over after the first time through");
+    setlist.Dance(damage, 5);
+    Assert(setlist.Songs.All(setlist.IsOpen) && setlist.IsLastTime, "The setlist must start over once every song has been danced, for the last time");
+    setlist.Dance(damage, 7);
+    var saved = System.Text.Json.JsonSerializer.Deserialize<DanceState>(System.Text.Json.JsonSerializer.Serialize(state));
+    var loaded = new DanceSetlist(saved, scores, learned.Contains, new DanceLimits(Cooldown: 1, Times: 2));
+    Assert(!loaded.IsOpen(damage) && loaded.IsOpen(guard) && !loaded.CanDance(8) && loaded.CanDance(9) && loaded.IsLastTime && loaded.Repeatable(8) == null,
+        "A save must hold how far through she is");
+    setlist.Dance(guard, 9);
+    setlist.Dance(accuracy, 11);
+    Assert(!setlist.CanDance(13) && !setlist.CanDance(40), "She must be done once the setlist has been gone through twice");
+    setlist.Start();
+    foreach (var (song, round) in new[] { accuracy, damage, guard, guard, damage, accuracy }.Select((song, i) => (song, 1 + 2 * i)))
+    {
+        Assert(setlist.CanDance(round) && setlist.IsOpen(song), $"She must be able to dance {song.Id} in round {round}");
+        setlist.Dance(song, round);
+    }
+    Assert(!setlist.CanDance(13) && setlist.Repeatable(12) == accuracy, "Best Dancer must still be there once the setlist is done");
+    setlist.Guard(RhythmBuff.DamageReduction, 6);
+    setlist.Guard(RhythmBuff.Suppression, 7);
+    Assert(setlist.TakeOver(5).Count == 0 && setlist.TakeOver(6).SequenceEqual(new[] { RhythmBuff.DamageReduction }) && setlist.TakeOver(6).Count == 0,
+        "A guard must be over once, in its round");
+    setlist.Start();
+    Assert(setlist.CanDance(5) && setlist.IsOpen(damage) && setlist.Repeatable(5) == null && setlist.TakeOver(9).Count == 0, "A new mission must start afresh");
+    Holds("In a new mission", accuracy, damage, guard);
+    File.Delete(path);
 }
 
 // The audio clock steps by a whole buffer, a few milliseconds late each time, and drifts against the
@@ -246,6 +340,20 @@ foreach (var (error, notes, better) in new (int, int, int?)[] { (-37, 60, 18), (
     for (var i = 1; i <= notes; i++)
         judge.Press(i % 4, i * 500 + error + (i % 2 == 0 ? 4 : -4));
     Assert(judge.BetterOffset(55) == better, $"{notes} hits {error} ms late must offer {better}, offered {judge.BetterOffset(55)}");
+}
+
+// Someone who plays by eye presses as early or late whatever the notes are set to, so the offer has to put
+// it right the first time and then have nothing more to say.
+foreach (var habit in new[] { -45, -20, 12, 60 })
+{
+    int? Offer(int press)
+    {
+        var (judge, _) = Run(new RhythmChart(RhythmDifficulty.Normal, Enumerable.Range(1, 60).Select(i => Tap(i % 4, i * 500))));
+        for (var i = 1; i <= 60; i++)
+            judge.Press(i % 4, i * 500 + habit - press);
+        return judge.BetterOffset(press);
+    }
+    Assert(Offer(0) == habit && Offer(habit) == null, $"A habit of {habit} ms must be put right by one offer");
 }
 
 Assert(RhythmSongs.Embedded.Order().SequenceEqual(RhythmSongs.All.Select(song => song.Id).Order()), "Every song file must be in the list of songs, and every song listed must have its file");
@@ -370,6 +478,57 @@ for (var song = 0; song < 900 * came.Count; song++)
     came[partner = next]++;
 }
 Assert(came.Values.All(times => times is > 750 and < 1050), "Every partner must come about as often: " + string.Join(", ", came));
+
+// The curtain closes with no gap, waits for what is behind it, and is gone at the end with nothing left on
+// the screen, whenever the player hurries it. Nothing jumps from one frame to the next, and the cloth is
+// never folded over itself, which would draw it inside out.
+foreach (var entering in new[] { true, false })
+{
+    var whole = 0.0;
+    for (var hurry = -1; hurry < 260; hurry += hurry < 0 ? 1 : 3)
+    {
+        var staging = new RhythmStaging(entering);
+        var drape = new RhythmDrape();
+        var (shut, frames, before) = (0, 0, (Dark: 0.0, Floor: 0.0, Title: 1.0));
+        float[] places = null;
+        for (; staging.Now != RhythmStaging.Part.Done && frames < 1000; frames++)
+        {
+            if (frames == hurry)
+                staging.Hurry();
+            staging.Tick(1 / 60.0);
+            var closed = staging.Now is RhythmStaging.Part.Shut or RhythmStaging.Part.Spot;
+            foreach (var wide in new[] { 480, 640, 1280 })
+            {
+                drape.Pose(wide, 720, staging.Opening, staging.Seconds);
+                for (var row = 0; row <= RhythmDrape.Rows; row++)
+                {
+                    var line = drape.Places.AsSpan(row * (RhythmDrape.Columns + 1), RhythmDrape.Columns + 1);
+                    for (var i = 1; i < line.Length; i++)
+                        if (!(line[i].X > line[i - 1].X))
+                            throw new Exception($"the cloth is folded over at row {row}, {staging.Now} {staging.Seconds:F2}");
+                    if (closed && (line[^1].X < wide || line[0].X > 0.01f))
+                        throw new Exception($"the shut curtain has a gap at row {row}: {line[0].X} to {line[^1].X} of {wide}");
+                }
+                if (wide != 640)
+                    continue;
+                var now = drape.Places.Select(place => place.X).ToArray();
+                Assert(places == null || now.Zip(places, (a, b) => Math.Abs(a - b)).Max() < 60, $"The cloth must not jump at {staging.Now} {staging.Seconds:F2}, hurried at {hurry}");
+                places = now;
+            }
+            Assert(Math.Abs(staging.Dark - before.Dark) < 0.09 && Math.Abs(staging.Floor - before.Floor) < 0.17 && Math.Abs(staging.Title - before.Title) < 0.17,
+                $"Nothing may jump at {staging.Now} {staging.Seconds:F2}, hurried at {hurry}");
+            before = (staging.Dark, staging.Floor, staging.Title);
+            if (staging.Now == RhythmStaging.Part.Shut && ++shut == 20)
+                staging.Changed();
+        }
+        Assert(shut == 20, "The curtain must stay shut until what is behind it is there");
+        Assert(staging.Now == RhythmStaging.Part.Done && staging.Dark == 0 && staging.Floor == 0 && staging.Title == 0, $"Nothing may be left on the screen, hurried at {hurry}");
+        Assert(places.All(x => x < 0), "The cloth must be off the screen at the end");
+        whole = hurry < 0 ? frames : whole;
+        Assert(frames <= whole, "Hurrying must not make it longer");
+    }
+    Console.WriteLine($"{(entering ? "in" : "out")} behind the curtain: {whole / 60:F1} s, with a third of a second shut");
+}
 
 Console.WriteLine($"Checks passed: {checks}");
 return Simulation.Run();

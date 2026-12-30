@@ -1,0 +1,220 @@
+clone "TagTemplate" from="unique" id="wmgfl_yoohee"
+
+clone "SpeakerTemplate" from="sy" id="wmgfl_yoohee_speaker" {
+    set "Tags" "wmgfl_yoohee pirate_sl female infantry waybacker wmgfl_class_ar"
+    set "Nickname" {
+        set "m_DefaultTranslation" "Yoohee"
+    }
+    set "Forename" {
+        set "m_DefaultTranslation" "Yoohee"
+    }
+    set "Surname" {
+        set "m_DefaultTranslation" ""
+    }
+    set "Description" {
+        set "m_DefaultTranslation" """
+            Name: Yoohee (K2)
+
+            Proficiency: Support & Physical
+
+            Birth: Unknown
+
+            Age: Classified
+
+            Affiliation(s): Sparkle Squad
+            """
+    }
+
+    set "BarkImage" asset="yoohee/bark"
+    set "StandLookLeftImage" asset="yoohee/stand_look_left"
+    set "StandLookRightImage" asset="yoohee/stand_look_right"
+    set "StandLookRightInactiveImage" asset="yoohee/stand_look_right_inactive"
+}
+
+clone "EntityTemplate" from="player_squad.sy" id="player_squad.yoohee" {
+    append "Tags" "wmgfl_yoohee"
+    set "Title" {
+        set "m_DefaultTranslation" "Sparkle Squad"
+    }
+    set "Description" {
+        set "m_DefaultTranslation" "A passionate and responsible Doll who's devoted to the art of dancing. A compliment from the Commander set her on the path to becoming a dancer, and she founded the dancing troupe called \"Sparkle Squad\" to provide wandering Dolls with a place to call home. \"Keep up with the beat! Let's blow the roof off this place!\""
+    }
+
+    set "Badge" asset="yoohee/badge_unit_window"
+    set "BadgeWhite" asset="yoohee/badge_white"
+    clear "Items"
+    append "Items" "armor.player_fatigues"
+    append "Items" "weapon.yoohee"
+
+    set "Scale" {
+        set "x" 1.0
+        set "y" 1.0
+    }
+    set "OverrideScaleForSquadLeader" #false
+}
+
+clone "UnitLeaderTemplate" from="squad_leader.sy" id="squad_leader.yoohee" {
+    set "FactionBackground" asset="factions/background_sparkle_1180x1040"
+    set "SlotFactionBackground" asset="factions/background_sparkle_162x162"
+    set "InfantryUnitTemplate" "player_squad.yoohee"
+    set "SpeakerTemplate" "wmgfl_yoohee_speaker"
+    set "CustomHead" #null
+    set "UnitTitle" {
+        set "m_DefaultTranslation" "Tactical Doll"
+    }
+    set "UnitDescription" {
+        set "m_DefaultTranslation" "A passionate and responsible Doll who's devoted to the art of dancing. A compliment from the Commander set her on the path to becoming a dancer, and she founded the dancing troupe called \"Sparkle Squad\" to provide wandering Dolls with a place to call home. \"Keep up with the beat! Let's blow the roof off this place!\""
+    }
+
+    set "InitialAttributes" index=0 88
+    set "InitialAttributes" index=1 70
+    set "InitialAttributes" index=2 90
+    set "InitialAttributes" index=3 100
+    set "InitialAttributes" index=4 100
+    set "InitialAttributes" index=5 10
+    set "InitialAttributes" index=6 80
+
+    set "QualityLevel" 3
+    set "GrowthPotential" 5
+    set "FixedSupplyCost" 100
+    set "PromotionCostMult" 0.8
+    set "SquaddieTax" 25
+    set "Rarity" 5
+
+    set "InitialPerk" "perk.yoohee_dance_rehearsal"
+    set "PerkTrees" index=0 "perk_tree.yoohee"
+
+    set "Slot" asset="yoohee/slot"
+    set "SlotInactive" asset="yoohee/slot_inactive"
+    set "SlotBadge" asset="yoohee/slot_badge"
+
+    set "BadgeDragged" asset="yoohee/badge_dragged"
+    set "BigBadge" asset="yoohee/big_badge"
+    set "BadgeUnitWindow" asset="yoohee/badge_unit_window"
+    set "BadgeMini" asset="yoohee/badge_mini"
+
+    clear "HiringSelectBarkSounds"
+    append "HiringSelectBarkSounds" {
+        set "bankId" "wmgfl_tactical_barks_yoohee_va"
+        set "itemId" "Series_Set_Click_Series_Tone_Positive_004"
+    }
+    set "HiredBarkSound" {
+        set "bankId" "wmgfl_tactical_barks_yoohee_va"
+        set "itemId" "Series_Set_Fall_Series_Tone_Positive_005"
+    }
+
+    set "PromotionBarkSounds" index=0 {
+        set "PerkTier" 1
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Up_001"
+        }
+    }
+    set "PromotionBarkSounds" index=1 {
+        set "PerkTier" 2
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Up_002"
+        }
+    }
+    set "PromotionBarkSounds" index=2 {
+        set "PerkTier" 3
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Up_004"
+        }
+    }
+    set "PromotionBarkSounds" index=3 {
+        set "PerkTier" 4
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Up_005"
+        }
+    }
+
+    clear "EmotionalStateResponses"
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Eager"
+        set "Text" {
+            set "m_DefaultTranslation" "Ready to steal the show!"
+        }
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Up_005"
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Determined"
+        set "Text" {
+            set "m_DefaultTranslation" "We're not done yet, let's turn it up!"
+        }
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Skill02_Single_Skill_002"
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Overconfident"
+        set "Text" {
+            set "m_DefaultTranslation" "Don't blink!"
+        }
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Attack_Series_Tone_Positive_003"
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Euphoric"
+        set "Text" {
+            set "m_DefaultTranslation" "What a thrilling performance! I had so much fun!"
+        }
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Win_Single_Win_001"
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Hesitant"
+        set "Text" {
+            set "m_DefaultTranslation" "Y-you can tell I'm nervous? It's that obvious? Actually... I've got a performance coming up next week..."
+        }
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Daily_001"
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Frustrated"
+        set "Text" {
+            set "m_DefaultTranslation" "Can't believe... I messed up... I'll definitely take my revenge!"
+        }
+        set "Sound" {
+            set "bankId" "wmgfl_tactical_barks_yoohee_va"
+            set "itemId" "Series_Lose_Single_Lose_001"
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Disheartened"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "Miserable"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "GoodwillTowards"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+    append "EmotionalStateResponses" {
+        set "EmotionalState" enum="EmotionalStateType" "AnimosityTowards"
+        set "Text" {
+            set "m_DefaultTranslation" ""
+        }
+    }
+}

@@ -13,13 +13,16 @@ It writes code/Systems/Rhythm/Songs/<id>.txt, which the game embeds, and the mus
 assets/audio/rhythm/<id>.ogg, and reports what it changed. The volume it writes brings every song to
 the same loudness.
 
---difficulty is what the player is told, and how strictly the notes are timed: hard asks for more.
+--difficulty is what the player is told, and how strong the song can make its dance.
 
 Charts made by ensomi (make_charts.py) sit about 20 ms early, so the chart is moved as a whole onto the song's
 beat, which --tempo gives (tempo.py says how, and how a song that changes tempo is given). Notes after the sound ends are
 cut, and so is a note that lands on another in its lane. A hold too short to tell from a tap becomes
 a tap. A stretch that is off the beat on its own is reported and left alone, because it means the
 charting tool misread the song's tempo there and moving it would only hide that.
+
+ensomi also writes triplets and other odd parts of a beat where the music has none. Notes that are not on
+a 16th are moved onto the nearest one, unless more is heard to start where they are, as in a real triplet.
 """
 
 import argparse
@@ -48,6 +51,14 @@ LANE_GAP = 40
 STRETCH_SECONDS = 4
 STRETCH_OFF = 10
 STRETCH_SHARE = 0.2
+# A 16th is as fine as most music goes. A note further than this from one is on an odd part of the beat, and
+# such notes are judged together when they are no more than this many beats apart.
+ODD = 2
+ODD_APART = 2
+# How much more has to start where odd notes are than on the 16ths beside them for them to stay.
+ODD_HEARD = 1.25
+# Notes in one lane closer than this are more than a finger can repeat with ease.
+FAST_REPEAT = 170
 # How loud every song is played, in LUFS, before the player's own volume. It is what streamed music is
 # levelled to, and leaves the hit sounds a few decibels above the music they fall on.
 LOUDNESS = -14
@@ -78,6 +89,59 @@ def sound_end(audio):
         capture_output=True, check=True).stdout
     loud = np.flatnonzero(np.abs(np.frombuffer(raw, np.float32)) > 0.01)
     return loud[-1] * 1000 / rate + 100
+
+
+def attacks(audio):
+    """How much starts to sound at each millisecond of the music: the rise of its spectrum."""
+    rate, hop, width, back = 16000, 16, 256, 8
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(audio), "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"],
+        capture_output=True, check=True).stdout
+    sound = np.pad(np.frombuffer(raw, np.float32), (width // 2, width))
+    frames = np.lib.stride_tricks.sliding_window_view(sound, width)[::hop]
+    rise, before = [], np.zeros((back, width // 2 + 1))
+    for at in range(0, len(frames), 20000):
+        level = np.concatenate([before, np.log1p(50 * np.abs(np.fft.rfft(frames[at:at + 20000] * np.hanning(width))))])
+        rise.append(np.maximum(level[back:] - level[:-back], 0).sum(1))
+        before = level[-back:]
+    return np.concatenate(rise)
+
+
+def onto_sixteenths(notes, tempo, rise):
+    """The notes with the odd ones moved, and how many moved, were dropped for want of room, and stayed."""
+    times = np.array(sorted({n[0] for n in notes}), float)
+    off = tempo.off(times, 4)
+    # The rise is at its highest about 3 ms after a sound starts.
+    def heard(time):
+        return rise[max(0, round(time) - 2):round(time) + 9].max(initial=0)
+    to, stayed, run = {}, 0, []
+    odd = np.flatnonzero(np.abs(off) > ODD)
+    for i, at in enumerate(odd):
+        run.append(at)
+        if i + 1 < len(odd) and tempo.beats(times[odd[i + 1]]) - tempo.beats(times[at]) <= ODD_APART:
+            continue
+        if sum(heard(times[j]) for j in run) > ODD_HEARD * sum(heard(times[j] - off[j]) for j in run):
+            stayed += len(run)
+        else:
+            to.update({int(times[j]): round(times[j] - off[j]) for j in run})
+        run = []
+    # The other notes stay where they are, and each of these goes in round them.
+    out = [note for note in notes if note[0] not in to]
+    dropped = 0
+    for start, lane, end in notes:
+        if start not in to:
+            continue
+        start, end = to[start], end + to[start] - start
+
+        def free(lane, gap):
+            return all(other != lane or until + gap <= start or begin >= end + gap for begin, other, until in out)
+        near = sorted(range(LANES), key=lambda other: abs(other - lane))
+        lanes = [other for other in near if free(other, FAST_REPEAT)] or [other for other in near if free(other, LANE_GAP)]
+        if not lanes or sum(begin == start for begin, _, _ in out) >= 2:
+            dropped += 1
+            continue
+        out.append((start, lanes[0], end))
+    return sorted(out), len(to), dropped, stayed
 
 
 def loudness(audio):
@@ -146,11 +210,13 @@ def main():
     lines = [f"title {args.title}", f"artist {args.artist}", *tempo.lines(),
              f"volume {volume:.3f}", f"preview {args.preview:g}", f"colour {args.colour}"]
     notes, shift, late, crowded, shortened = convert(read_notes(args.chart), tempo, end)
+    notes, odd, dropped, stayed = onto_sixteenths(notes, tempo, attacks(args.audio))
     lines += ["", f"chart {args.difficulty}"]
     lines += [f"{s} {lane} {e}" if e > s else f"{s} {lane}" for s, lane, e in notes]
     holds = sum(e > s for s, _, e in notes)
     print(f"  {len(notes)} notes, {holds} holds, moved {shift:+.1f} ms, cut {late} after the end"
           f" and {crowded} crowded, {shortened} short holds made taps")
+    print(f"  {odd} moments moved onto the 16ths, {dropped} of their notes dropped for want of room, {stayed} moments left off them")
     for start, stop, share in stray_stretches(notes, tempo):
         print(f"    OFF THE BEAT from {start:.0f} s to {stop:.0f} s, up to {share:.0%} of the notes, check it by ear")
     songs, music = (args.out, args.out) if args.out else (SONGS, MUSIC)

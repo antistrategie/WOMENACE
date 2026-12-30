@@ -30,6 +30,7 @@ internal static class BodyModels
         ["wmgfl_vector"] = "SSD-62D",
         ["wmgfl_voymastina"] = "CSD-09B4M",
         ["wmgfl_welrod"] = "SSD-62D",
+        ["wmgfl_yoohee"] = "SSD-62D",
     };
 
     public static string For(string characterTag)

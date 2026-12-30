@@ -9,8 +9,9 @@ namespace WOMENACE.Code;
 // MENACE keeps four buffers of 1024 samples, 85 ms, where a press is heard so late that it sounds like
 // a mistake. The rhythm game keeps them short while it is open.
 //
-// Changing it starts the engine's audio again. Every sound stops and the mixer forgets its levels, so
-// both are put back here. Unity's own method for this is stripped from the game, and the engine's call
+// Changing it starts the engine's audio again. Every sound stops, the mixer forgets its levels, and a clip
+// that is not kept loaded, as the mod's own are not, loses its data. All of it is put back here, and at
+// once: the game lets go of a sound that is not playing the next time it looks. Unity's own method for this is stripped from the game, and the engine's call
 // behind it is not.
 internal static unsafe class RhythmBuffer
 {
@@ -74,6 +75,8 @@ internal static unsafe class RhythmBuffer
         {
             if (source.isPlaying)
                 continue;
+            if (source.clip.loadState != AudioDataLoadState.Loaded)
+                source.clip.LoadAudioData();
             source.timeSamples = at;
             source.Play();
         }

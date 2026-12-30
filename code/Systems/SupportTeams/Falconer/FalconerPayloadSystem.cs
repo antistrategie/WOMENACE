@@ -1042,7 +1042,7 @@ public sealed class FalconerPayloadSystem : JiangyuSystem
                 AmmoSwapSystem.SyncGroup(skill);
                 Il2CppMenace.States.TacticalState.Get()?.CancelCurrentAction();
                 AmmoSwapSystem.RecordManualUse(actor, skill, targetTile);
-                AmmoSwapSystem.Bar()?.UpdateSkills();
+                SkillBarPanel.Bar()?.UpdateSkills();
 
                 var harass = payload == Payload.SwarmHarass;
                 TriggerAnimator(actor, harass ? "SwarmDeploy" : "SwarmAttack");
