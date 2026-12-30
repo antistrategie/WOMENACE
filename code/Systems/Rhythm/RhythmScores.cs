@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.IO;
-using UnityEngine;
+using System.IO.Compression;
+using System.Text;
+using Il2CppMenace.Strategy;
 
 namespace WOMENACE.Code;
 
@@ -10,13 +12,16 @@ internal readonly record struct RhythmBest(double Score, bool FullCombo);
 // The player's best on every song they have cleared. It is theirs and not a campaign's, so no score has to
 // be got twice. What a campaign asks for is in DanceState. A song from osu! is kept under a name made from its
 // map, so it is the same song wherever its file is. The file has a line for each song: its name, the
-// score, and "full" after a full combo.
+// score, and "full" after a full combo. It is packed, with a sum of what is in it before that, so it is not
+// read or changed in a text editor. That only keeps a score from being too easy to write in, because anyone
+// who reads this can work the sum out.
 internal sealed class RhythmScores
 {
     // The score on a dance's easier song that unlocks its harder one.
     internal const double UnlockScore = 85;
 
     private const string Full = "full";
+    private const string Salt = "Yoohee keeps the score";
 
     private static RhythmScores _player;
     private readonly string _path;
@@ -27,7 +32,14 @@ internal sealed class RhythmScores
         _path = path;
         if (!File.Exists(path))
             return;
-        foreach (var line in File.ReadAllLines(path))
+        if (Unpack(File.ReadAllBytes(path)) is not { } lines)
+        {
+            // The next score is written to the place of this one, which may be all there is of the player's.
+            SetAside = path + ".bad";
+            File.Move(path, SetAside, overwrite: true);
+            return;
+        }
+        foreach (var line in lines)
         {
             var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (words.Length >= 2 && double.TryParse(words[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var score))
@@ -35,9 +47,13 @@ internal sealed class RhythmScores
         }
     }
 
-    // The player's own, which the song list and the missions share.
+    // Where the file went when it was not as the game wrote it, or null.
+    internal string SetAside { get; }
+
+    // The player's own, which the song list and the missions share. They are beside the game's saves, because
+    // Steam Cloud keeps whatever is in that folder.
     internal static RhythmScores Player
-        => _player ??= new RhythmScores(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "UserData", "womenace-rhythm-scores")));
+        => _player ??= new RhythmScores(Path.GetFullPath(Path.Combine(SaveSystem.GetAndCreateSaveFileFolderPath(), "WomenaceRhythmScores.dat")));
 
     internal RhythmBest? Of(RhythmSong song) => Of(song.Id);
 
@@ -59,6 +75,14 @@ internal sealed class RhythmScores
     internal bool Unlocked(RhythmSong song)
         => AllUnlocked || RhythmSongs.EasierThan(song) is not { } easier || Of(easier) is { Score: >= UnlockScore };
 
+    // The average of the player's bests on the dances' songs, how many of those have a full combo, and how many
+    // have been cleared. A song that has not been cleared is left out of the average.
+    internal (double Average, int FullCombos, int Cleared) Totals()
+    {
+        var bests = RhythmSongs.All.Select(Of).OfType<RhythmBest>().ToArray();
+        return (bests.Select(best => best.Score).DefaultIfEmpty().Average(), bests.Count(best => best.FullCombo), bests.Length);
+    }
+
     // Keeps a cleared run, and says whether it beat the player's best score.
     internal bool Add(RhythmSong song, RhythmBest run)
     {
@@ -76,9 +100,46 @@ internal sealed class RhythmScores
     private void Save()
     {
         var fresh = _path + ".new";
-        File.WriteAllLines(fresh, _bests.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+        File.WriteAllBytes(fresh, Pack(_bests.OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .Select(entry => string.Create(CultureInfo.InvariantCulture, $"{entry.Key} {entry.Value.Score:0.00}")
-                + (entry.Value.FullCombo ? " " + Full : "")));
+                + (entry.Value.FullCombo ? " " + Full : ""))));
         File.Move(fresh, _path, overwrite: true);
+    }
+
+    internal static byte[] Pack(IEnumerable<string> lines)
+    {
+        var text = Encoding.UTF8.GetBytes(string.Join('\n', lines));
+        var packed = new MemoryStream();
+        packed.Write(BitConverter.GetBytes(SumOf(text)));
+        using (var into = new DeflateStream(packed, CompressionMode.Compress))
+            into.Write(text);
+        return packed.ToArray();
+    }
+
+    // The lines of a file, or null when it is not as it was written.
+    internal static string[] Unpack(byte[] file)
+    {
+        if (file.Length < sizeof(ulong))
+            return null;
+        var text = new MemoryStream();
+        try
+        {
+            using var from = new DeflateStream(new MemoryStream(file, sizeof(ulong), file.Length - sizeof(ulong)), CompressionMode.Decompress);
+            from.CopyTo(text);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+        return SumOf(text.ToArray()) == BitConverter.ToUInt64(file) ? Encoding.UTF8.GetString(text.ToArray()).Split('\n') : null;
+    }
+
+    // FNV-1a, begun with the salt.
+    private static ulong SumOf(byte[] text)
+    {
+        var sum = 14695981039346656037;
+        foreach (var part in Encoding.UTF8.GetBytes(Salt).Concat(text))
+            sum = unchecked((sum ^ part) * 1099511628211);
+        return sum;
     }
 }

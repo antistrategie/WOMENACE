@@ -133,8 +133,10 @@ internal sealed class RhythmView
                 context.Log.Warn($"rhythm: clip rhythm__hit_{name} is not in the mod bundles");
         }
         _scores = RhythmScores.Player;
+        if (_scores.SetAside is { } aside)
+            context.Log.Warn($"rhythm: the scores were not as the game wrote them, and were put in {aside}");
         _dances = setlist;
-        foreach (var name in new[] { "songs", "howto", "timing", "scoring", "settings", "stage", "pause", "failed", "result" })
+        foreach (var name in new[] { "songs", "scores", "howto", "timing", "scoring", "settings", "stage", "pause", "failed", "result" })
             _screens[name] = Find("wm-rhythm-" + name);
         _backdrop = new RhythmBackdrop(context, _root);
         _preview = new RhythmPreview(context, audio);
@@ -247,6 +249,7 @@ internal sealed class RhythmView
         OnClick("folder-rescan", rescan, () => _maps.Rescan());
         OnClick("maps-rescan", rescan, () => _maps.Rescan());
         OnClick("play", Locale.Text("WOMENACE::ui/rhythm/play", "Play"), PlayChosen);
+        OnClick("scores-open", Locale.Text("WOMENACE::ui/rhythm/scores", "Scores"), ShowScores);
         OnClick("howto-open", Locale.Text("WOMENACE::ui/rhythm/howto", "How to play"), ShowHowTo);
         OnClick("settings-open", settings, ShowSettings);
         OnClick("settings-back", back, ShowSongs);
@@ -275,6 +278,8 @@ internal sealed class RhythmView
         });
         OnClick("result-offset", null, TakeOffset);
         OnClick("result-speed", null, TakeSpeed);
+        Menu("scores",
+            ("back", back, ShowSongs));
         Menu("howto",
             ("close", close, ShowSongs),
             ("next", next, ShowTiming));
@@ -316,7 +321,7 @@ internal sealed class RhythmView
             "failed" => RhythmScene.Failed,
             "result" => RhythmScene.Result,
             _ => RhythmScene.Backstage,
-        }, figure: screen != "settings");
+        }, figure: screen is not ("settings" or "scores"));
         _listening = -1;
         _down.Rest();
         _across.Rest();
@@ -387,6 +392,7 @@ internal sealed class RhythmView
         Find("wm-rhythm-maps-hint").SetVisible(maps);
         Find("wm-rhythm-setlist").SetVisible(!maps && _dances != null);
         Find("wm-rhythm-setlist-hint").SetVisible(!maps && _dances != null);
+        Find("wm-rhythm-scores-open").SetVisible(!maps);
         ShowUnlocks();
         _preview.Play(Song);
     }
@@ -404,6 +410,12 @@ internal sealed class RhythmView
     private bool Playable => Song is { } song && _scores.Unlocked(song);
 
     private void ShowPlayable() => Find("wm-rhythm-play").SetEnabled(Playable);
+
+    internal void ShowScores()
+    {
+        Show("scores");
+        RhythmScoreboard.Draw(_context, name => Find("wm-rhythm-scores-" + name), _scores);
+    }
 
     // ---- how to play ---------------------------------------------------------
 

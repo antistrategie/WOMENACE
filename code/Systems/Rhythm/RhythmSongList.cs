@@ -178,11 +178,11 @@ internal sealed class RhythmSongList
     private Card MakeCard(VisualElement row, VisualElement parent, RhythmSong song)
     {
         var card = new Card { Song = song };
-        card.Thumb = MakeCover(row, song, "wm-rhythm-thumb");
+        card.Thumb = MakeCover(_context, row, song, "wm-rhythm-thumb");
         card.Root = Add("wm-rhythm-song", parent);
         foreach (var element in new[] { card.Thumb, card.Root })
             element.RegisterCallback<ClickEvent>((Action<ClickEvent>)(_ => Pick(song)));
-        card.Cover = MakeCover(card.Root, song, "wm-rhythm-song-cover");
+        card.Cover = MakeCover(_context, card.Root, song, "wm-rhythm-song-cover");
         var words = Add("wm-rhythm-song-words", card.Root);
         var title = Add("wm-rhythm-song-line wm-rhythm-song-name", words);
         card.Title = new RhythmMarquee(title, song.Title, "wm-rhythm-song-title wm-rhythm-display");
@@ -218,10 +218,10 @@ internal sealed class RhythmSongList
         _set();
     }
 
-    private VisualElement MakeCover(VisualElement parent, RhythmSong song, string classes)
+    internal static VisualElement MakeCover(ModContext context, VisualElement parent, RhythmSong song, string classes)
     {
         var cover = Add("wm-rhythm-cover " + classes, parent);
-        if (Cover(_context, song) is { } picture)
+        if (Cover(context, song) is { } picture)
             cover.style.backgroundImage = new StyleBackground(picture);
         Add(new VisualElement { pickingMode = PickingMode.Ignore }, "wm-rhythm-lock", cover);
         return cover;

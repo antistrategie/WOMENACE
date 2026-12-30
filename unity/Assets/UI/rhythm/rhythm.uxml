@@ -96,9 +96,28 @@
             </ui:VisualElement>
             <ui:VisualElement class="wm-rhythm-corner">
                 <ui:Button name="wm-rhythm-close" class="wm-rhythm-button" />
+                <ui:Button name="wm-rhythm-scores-open" class="wm-rhythm-button" />
                 <ui:Button name="wm-rhythm-howto-open" class="wm-rhythm-button" />
                 <ui:Button name="wm-rhythm-settings-open" class="wm-rhythm-button" />
                 <ui:Button name="wm-rhythm-play" class="wm-rhythm-button wm-rhythm-go" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="wm-rhythm-scores" class="wm-rhythm-fill wm-rhythm-scores">
+            <ui:VisualElement class="wm-rhythm-scores-sheet">
+                <ui:Label name="@WOMENACE::ui/rhythm/title" text="Dance Rehearsal" class="wm-rhythm-title wm-rhythm-display" />
+                <ui:VisualElement class="wm-rhythm-scores-totals">
+                    <ui:Label name="@WOMENACE::ui/rhythm/average_score" text="Average score" class="wm-rhythm-scores-name" />
+                    <ui:Label name="wm-rhythm-scores-average" class="wm-rhythm-scores-total wm-rhythm-scores-total--average wm-rhythm-display" />
+                    <ui:Label name="@WOMENACE::ui/rhythm/full_combos" text="Full combos" class="wm-rhythm-scores-name" />
+                    <ui:Label name="wm-rhythm-scores-combos" class="wm-rhythm-scores-total wm-rhythm-display" />
+                    <ui:Label name="@WOMENACE::ui/rhythm/cleared" text="Cleared" class="wm-rhythm-scores-name" />
+                    <ui:Label name="wm-rhythm-scores-cleared" class="wm-rhythm-scores-total wm-rhythm-display" />
+                </ui:VisualElement>
+                <ui:VisualElement name="wm-rhythm-scores-dances" class="wm-rhythm-scores-dances" />
+                <ui:VisualElement class="wm-rhythm-corner">
+                    <ui:Button name="wm-rhythm-scores-back" class="wm-rhythm-button" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

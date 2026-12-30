@@ -11,6 +11,7 @@ namespace WOMENACE.Code;
 //   {"verb":"Rhythm.Enter","mutate":true} and Rhythm.Leave                in and out behind the curtain
 //   {"verb":"Rhythm.HowTo","args":[2],"mutate":true}                      a page of how to play, the first by itself
 //   {"verb":"Rhythm.Settings","mutate":true}
+//   {"verb":"Rhythm.Scores","mutate":true}                                the player's best on every song
 //   {"verb":"Rhythm.Play","args":["what_am_i_fighting_for"],"mutate":true}
 //   {"verb":"Rhythm.Auto","args":["what_am_i_fighting_for",110000,10,0.98],"mutate":true}
 //       plays itself from 110 s in, with a 10 ms spread, hitting 98 notes in 100. A fifth argument of true
@@ -66,6 +67,14 @@ public static class Rhythm
     {
         var view = RhythmSystem.Instance?.Open();
         view?.ShowSettings();
+        return new { ok = view != null, screen = view?.Screen };
+    }
+
+    [MutatingVerb]
+    public static object Scores()
+    {
+        var view = RhythmSystem.Instance?.Open();
+        view?.ShowScores();
         return new { ok = view != null, screen = view?.Screen };
     }
 

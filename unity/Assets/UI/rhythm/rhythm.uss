@@ -104,10 +104,10 @@
 .wm-rhythm .wm-rhythm-song--on .wm-rhythm-pips--full .wm-rhythm-pip--on { background-color: rgb(231, 154, 0); }
 
 .wm-rhythm .wm-rhythm-cover { flex-shrink: 0; -unity-background-scale-mode: scale-and-crop; background-color: rgb(42, 36, 54); }
-.wm-rhythm .wm-rhythm-cover--locked { -unity-background-image-tint-color: rgb(92, 96, 100); }
+.wm-rhythm .wm-rhythm-cover--locked, .wm-rhythm .wm-rhythm-cover--dark { -unity-background-image-tint-color: rgb(92, 96, 100); }
 .wm-rhythm .wm-rhythm-lock { display: none; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin-left: -11px; margin-top: -11px; background-image: url("glyph_lock.png"); }
 .wm-rhythm .wm-rhythm-cover--locked .wm-rhythm-lock { display: flex; }
-.wm-rhythm .wm-rhythm-song--on .wm-rhythm-lock { width: 34px; height: 34px; margin-left: -17px; margin-top: -17px; }
+.wm-rhythm .wm-rhythm-song--on .wm-rhythm-lock, .wm-rhythm .wm-rhythm-scores-cover .wm-rhythm-lock { width: 34px; height: 34px; margin-left: -17px; margin-top: -17px; }
 .wm-rhythm .wm-rhythm-thumb { width: 50px; height: 50px; }
 .wm-rhythm .wm-rhythm-thumb--full { border-width: 3px; border-color: rgb(255, 194, 61); }
 .wm-rhythm .wm-rhythm-dance--open .wm-rhythm-thumb { display: none; }
@@ -271,6 +271,32 @@
 .wm-rhythm .wm-rhythm-setlist-cross { width: 14px; height: 14px; background-image: url("glyph_plus.png"); rotate: 45deg; }
 .wm-rhythm .wm-rhythm-setlist-say { font-size: 14px; color: rgb(169, 188, 193); margin-top: 8px; }
 .wm-rhythm .wm-rhythm-setlist-say--refused { color: rgb(255, 177, 140); }
+
+/* ---- scores ---- */
+/* The room behind it is darker than behind the other screens, because the names and scores stand on it. */
+.wm-rhythm .wm-rhythm-scores { background-color: rgba(4, 8, 10, 0.93); }
+.wm-rhythm .wm-rhythm-scores-sheet { position: absolute; left: 50%; margin-left: -596px; top: 0; bottom: 0; width: 1196px; }
+.wm-rhythm .wm-rhythm-scores-sheet .wm-rhythm-title { left: 0; }
+.wm-rhythm .wm-rhythm-scores-sheet .wm-rhythm-corner { right: 0; }
+/* The title, the numbers and their names are on one baseline. The two fonts sit differently in their lines. */
+.wm-rhythm .wm-rhythm-scores-totals { position: absolute; right: 0; top: 38px; flex-direction: row; align-items: flex-start; }
+.wm-rhythm .wm-rhythm-scores-name { font-size: 15px; color: rgb(169, 188, 193); margin: 11.5px 10px 0 34px; }
+.wm-rhythm .wm-rhythm-scores-total { font-size: 26px; color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-scores-total--average { color: rgb(255, 138, 87); }
+.wm-rhythm .wm-rhythm-scores-dances { position: absolute; left: 0; right: 0; top: 108px; flex-direction: row; justify-content: space-between; }
+.wm-rhythm .wm-rhythm-scores-dance { width: 160px; }
+.wm-rhythm .wm-rhythm-scores-head { flex-direction: row; align-items: center; height: 20px; margin-bottom: 8px; }
+.wm-rhythm .wm-rhythm-scores-glyph { flex-shrink: 0; width: 18px; height: 18px; margin-right: 6px; -unity-background-image-tint-color: rgb(232, 228, 246); }
+.wm-rhythm .wm-rhythm-scores-buff { flex-shrink: 1; min-width: 0; font-size: 13px; color: rgb(205, 214, 217); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wm-rhythm .wm-rhythm-scores-song { height: 240px; }
+.wm-rhythm .wm-rhythm-scores-cover { width: 160px; height: 160px; }
+/* It goes over the frame a little, so that no line shows between them. */
+.wm-rhythm .wm-rhythm-scores-full { position: absolute; right: -1px; bottom: -1px; font-size: 12px; color: rgb(26, 18, 4); background-color: rgb(255, 194, 61); padding: 2px 5px 0 8px; }
+.wm-rhythm .wm-rhythm-scores-title { font-size: 13px; color: rgb(205, 214, 217); margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wm-rhythm .wm-rhythm-scores-song--none .wm-rhythm-scores-title { color: rgb(142, 166, 171); }
+.wm-rhythm .wm-rhythm-scores-best { font-size: 22px; color: rgb(255, 255, 255); }
+.wm-rhythm .wm-rhythm-scores-best--full { color: rgb(255, 194, 61); }
+.wm-rhythm .wm-rhythm-scores-none { font-size: 14px; color: rgb(142, 166, 171); margin-top: 5px; }
 
 /* ---- how to play ---- */
 .wm-rhythm .wm-rhythm-howto { align-items: center; justify-content: center; }

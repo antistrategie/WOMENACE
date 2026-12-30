@@ -1,3 +1,4 @@
+using System.Text;
 using WOMENACE.Code;
 
 var checks = 0;
@@ -180,9 +181,29 @@ foreach (var rate in new[] { 30, 60, 240 })
     Assert(scores.Add(song, new RhythmBest(93.07, false)) && Kept() == new RhythmBest(93.07, true),
         "A better score must not take the full combo away");
     Assert(new RhythmScores(path).Of(RhythmSongs.All[1]) == null, "One song's best must not be another's");
-    File.WriteAllText(path, "nonsense\n\n" + song.Id + " 50.00 full\n" + song.Id + " half\n");
+    File.WriteAllBytes(path, RhythmScores.Pack(new[] { "nonsense", "", song.Id + " 50.00 full", song.Id + " half" }));
     Assert(Kept() == new RhythmBest(50, true), "Lines that cannot be read must be passed over");
-    File.Delete(path);
+    // The file is not for a text editor, and one that was changed is not taken and not lost.
+    var file = File.ReadAllBytes(path);
+    Assert(!Encoding.Latin1.GetString(file).Contains(song.Id) && !Encoding.Latin1.GetString(file).Contains("50.00"), "The file must not say what is in it");
+    foreach (var changed in Enumerable.Range(0, file.Length).Select(at => file.Select((part, i) => i == at ? (byte)(part ^ 1) : part).ToArray())
+        .Append(file[..^3]).Append(Array.Empty<byte>()).Append(Encoding.UTF8.GetBytes(song.Id + " 100.00 full")))
+    {
+        if (RhythmScores.Unpack(changed) is { } same)
+        {
+            Assert(same.SequenceEqual(RhythmScores.Unpack(file)!), "A file that is taken must say what was written");
+            continue;
+        }
+        File.WriteAllBytes(path, changed);
+        var refused = new RhythmScores(path);
+        Assert(refused.Of(song) == null && !File.Exists(path) && File.ReadAllBytes(refused.SetAside).SequenceEqual(changed), "A file that was changed must be put aside");
+        File.Delete(refused.SetAside);
+    }
+    Assert(new RhythmScores(path).SetAside == null, "There is nothing to put aside before the first score");
+    // What the Scores screen adds up is the dances' songs, and not a map of the player's own.
+    Assert(new RhythmScores(path).Totals() == (0, 0, 0), "There is nothing to add up before the first score");
+    File.WriteAllBytes(path, RhythmScores.Pack(new[] { song.Id + " 80.00 full", RhythmSongs.All[1].Id + " 91.00", "osu:0123 100.00 full" }));
+    Assert(new RhythmScores(path).Totals() == (85.5, 1, 2), "The average must be of the songs that were cleared");
 }
 
 {
