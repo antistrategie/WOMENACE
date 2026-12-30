@@ -1,4 +1,3 @@
-using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace WOMENACE.Code;
@@ -17,19 +16,22 @@ internal sealed class RhythmErrorBar
 
     private readonly VisualElement _pointer;
     private readonly VisualElement[] _marks = new VisualElement[Marks];
+    // When each mark was made, and NaN once it has faded.
     private readonly double[] _made = new double[Marks];
-    private readonly double _reach;
     private double _average, _shown;
     private int _pressed;
 
-    internal RhythmErrorBar(VisualElement parent, RhythmWindows windows)
+    // The furthest a hit may be out, which is at either end of the strip.
+    private static double Reach => RhythmWindows.Standard.Good;
+
+    internal RhythmErrorBar(VisualElement parent)
     {
         parent.Clear();
-        _reach = windows.Good;
+        var windows = RhythmWindows.Standard;
         foreach (var (grade, window) in new[] { ("good", windows.Good), ("great", windows.Great), ("perfect", windows.Perfect) })
         {
             var zone = RhythmField.Make($"wm-rhythm-error-zone wm-rhythm-{grade}", parent);
-            var width = (float)(Width * window / _reach);
+            var width = (float)(Width * window / Reach);
             zone.style.width = width;
             zone.style.left = (Width - width) / 2f;
         }
@@ -37,7 +39,7 @@ internal sealed class RhythmErrorBar
         for (var i = 0; i < Marks; i++)
         {
             _marks[i] = RhythmField.Make("wm-rhythm-error-mark", parent);
-            _made[i] = double.NegativeInfinity;
+            _made[i] = double.NaN;
         }
         _pointer = RhythmField.Make("wm-rhythm-error-pointer", parent);
     }
@@ -58,12 +60,19 @@ internal sealed class RhythmErrorBar
     internal void Tick(double now, double step)
     {
         for (var i = 0; i < Marks; i++)
-            RhythmBackdrop.SetOpacity(_marks[i], 1 - (now - _made[i]) / MarkSeconds);
+        {
+            if (double.IsNaN(_made[i]))
+                continue;
+            var left = 1 - (now - _made[i]) / MarkSeconds;
+            RhythmBackdrop.SetOpacity(_marks[i], left);
+            if (left <= 0)
+                _made[i] = double.NaN;
+        }
         _shown += (_average - _shown) * (1 - Math.Exp(-step * 10));
         Move(_pointer, _shown);
         RhythmBackdrop.SetOpacity(_pointer, _pressed > 0 ? 1 : 0);
     }
 
     private void Move(VisualElement element, double error)
-        => element.style.translate = new StyleTranslate(new Translate((float)((Math.Clamp(error / _reach, -1, 1) + 1) * Width / 2), 0f));
+        => element.style.translate = new StyleTranslate(new Translate((float)((Math.Clamp(error / Reach, -1, 1) + 1) * Width / 2), 0f));
 }

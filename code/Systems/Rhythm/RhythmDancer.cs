@@ -1,5 +1,4 @@
 using System.Threading.Tasks;
-using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Jiangyu.Sdk;
 using UnityEngine;
@@ -23,7 +22,6 @@ internal sealed class RhythmDancer
     private Texture2D _sheet;
     private RhythmDance _dance;
     private System.Numerics.Vector2[] _points;
-    private ushort[] _corners;
     private Il2CppStructArray<Vertex> _vertices;
     private Il2CppStructArray<ushort> _indices;
     private string _clip;
@@ -39,8 +37,7 @@ internal sealed class RhythmDancer
         _context = context;
         _element = element;
         Become(name);
-        element.generateVisualContent += DelegateSupport.ConvertDelegate<Il2CppSystem.Action<MeshGenerationContext>>(
-            (Action<MeshGenerationContext>)Paint);
+        RhythmMesh.Draw(element, Paint);
     }
 
     // Gives the place to another doll. It is empty until her dances are read.
@@ -94,7 +91,6 @@ internal sealed class RhythmDancer
             _dance = _loading.Result;
             _points = new System.Numerics.Vector2[_dance.Vertices];
             _vertices = new Il2CppStructArray<Vertex>(_dance.Vertices);
-            _corners = new ushort[_dance.Corners];
             _indices = new Il2CppStructArray<ushort>(_dance.Corners);
             _clip = null;
         }
@@ -113,26 +109,22 @@ internal sealed class RhythmDancer
         var rect = _element.contentRect;
         if (!(rect.width > 0 && rect.height > 0))
             return;
-        _dance.Pose(_dance.Clips[_clip], _seconds, _points, _corners);
-        var mesh = context.Allocate(_dance.Vertices, _corners.Length, _sheet);
+        _dance.Pose(_dance.Clips[_clip], _seconds, _points, _indices.AsSpan());
+        var mesh = context.Allocate(_dance.Vertices, _dance.Corners, _sheet);
         // Where the panel has put the sheet, if it has packed it with others.
         var region = mesh.uvRegion;
         float scale = rect.height / Height, middle = rect.width / 2f, ground = rect.height;
         var tint = new Color32 { r = Tint, g = Tint, b = Tint, a = 255 };
-        var near = Vertex.nearZ;
         var uvs = _dance.Uvs;
+        // Taken once, because the array asks the engine for its place each time it is written to.
+        Span<Vertex> vertices = _vertices.AsSpan();
         for (var i = 0; i < _points.Length; i++)
         {
-            var vertex = new Vertex { tint = tint };
-            vertex.position.x = middle + _points[i].X * scale;
-            vertex.position.y = ground - _points[i].Y * scale;
-            vertex.position.z = near;
+            var vertex = RhythmMesh.Corner(middle + _points[i].X * scale, ground - _points[i].Y * scale, tint);
             vertex.uv.x = region.m_XMin + uvs[i].X * region.m_Width;
             vertex.uv.y = region.m_YMin + uvs[i].Y * region.m_Height;
-            _vertices[i] = vertex;
+            vertices[i] = vertex;
         }
-        for (var i = 0; i < _corners.Length; i++)
-            _indices[i] = _corners[i];
         mesh.SetAllVertices(_vertices);
         mesh.SetAllIndices(_indices);
     }

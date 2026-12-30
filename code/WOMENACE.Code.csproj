@@ -32,6 +32,11 @@
       <HintPath>$(GameAssembliesDir)/UnityEngine.AudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- Music from the player's own files (OsuClip). -->
+    <Reference Include="UnityEngine.UnityWebRequestModule">
+      <HintPath>$(GameAssembliesDir)/UnityEngine.UnityWebRequestModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <!-- Raw mouse deltas for the aim trainer's locked-cursor look. Both
          backends referenced because the game ships both; AimInput picks
          whichever answers at runtime. -->

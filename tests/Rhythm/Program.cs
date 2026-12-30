@@ -9,7 +9,7 @@ void Assert(bool value, string message)
 
 RhythmNote Tap(int lane, int at) => new(lane, at, at);
 RhythmNote Hold(int lane, int at, int end) => new(lane, at, end);
-RhythmChart Chart(params RhythmNote[] notes) => new(RhythmDifficulty.Hard, notes);
+RhythmChart Chart(params RhythmNote[] notes) => new(RhythmDifficulty.Normal, notes);
 (RhythmJudge Judge, List<RhythmMark> Marks) Run(RhythmChart chart)
 {
     var judge = new RhythmJudge(chart);
@@ -53,6 +53,37 @@ foreach (var difficulty in Enum.GetValues<RhythmDifficulty>())
     Assert(judge.Life == life && judge.Strays == strays, "A press just after its note was given up must not cost a second time");
     judge.Press(0, 1575);
     Assert(judge.Strays == strays + 1, "Only one press may be excused by a missed note");
+}
+{
+    // A line 80 too long waits, goes to its end, waits there and comes back, and never leaves its place.
+    const double over = 80, way = over / RhythmMarquee.Speed, wait = RhythmMarquee.Wait;
+    foreach (var (at, along) in new[] { (0, 0), (wait, 0), (wait + way / 2, over / 2), (wait + way, over), (2 * wait + way, over),
+        (2 * wait + way * 1.5, over / 2), (2 * (wait + way), 0), (3 * wait + 2.5 * way, over / 2) })
+        Assert(Math.Abs(RhythmMarquee.Along(at, over) - along) < 1e-6, $"A long line must be {along} along after {at} s");
+}
+// A held arrow key takes a step at once, waits, and then goes on at one pace however fast the frames are.
+foreach (var rate in new[] { 30, 60, 240 })
+{
+    var keys = new RhythmRepeat();
+    var steps = new List<double>();
+    int Frame(int frame, int pressed, bool less, bool more) => keys.Tick(pressed, less, more, frame / (double)rate);
+    for (var frame = 0; frame < 2 * rate; frame++)
+        if (Frame(frame, frame == 0 ? 1 : 0, false, true) is var way && way != 0)
+        {
+            Assert(way == 1, "A held key must keep to its way");
+            steps.Add(frame / (double)rate);
+        }
+    var slack = 1.0 / rate + 1e-9;
+    Assert(steps.Count > 9 && steps[0] == 0 && steps[1] >= RhythmRepeat.After && steps[1] <= RhythmRepeat.After + slack, $"The second step at {rate} fps must come after the wait");
+    for (var i = 2; i < steps.Count; i++)
+        Assert(steps[i] - steps[i - 1] >= RhythmRepeat.Every - 1e-9 && steps[i] - steps[i - 1] <= RhythmRepeat.Every + slack, $"The steps at {rate} fps must be evenly apart");
+    var at = 2 * rate;
+    Assert(Frame(at, 0, false, false) == 0 && Frame(at + rate, 0, false, true) == 0, "A key that came up must be pressed to go on");
+    Assert(Frame(at + rate, -1, true, true) == -1 && Frame(at + 2 * rate, 0, true, true) == -1, "The key that went down last must count");
+    Assert(Frame(at + 3 * rate, 0, false, true) == 0, "Letting go of it must stop the steps");
+    Assert(Frame(at + 3 * rate, 1, false, true) == 1, "A key must step again when it is pressed again");
+    keys.Rest();
+    Assert(Frame(at + 4 * rate, 0, false, true) == 0, "A key held onto another screen must do nothing there");
 }
 {
     // A repeat 86 ms apart, as sixteenths at 175 BPM are.
@@ -162,7 +193,7 @@ foreach (var difficulty in Enum.GetValues<RhythmDifficulty>())
         Assert(song.Chart.Notes[0].Start - opening >= RhythmChart.LeadIn && opening <= -RhythmChart.Quiet, $"{song.Id} must not start before the player is ready");
         Assert(song.Chart.Opening(60000) <= 60000 - RhythmChart.Quiet, $"{song.Id} must open before the place it is played from");
     }
-    Assert(new RhythmChart(RhythmDifficulty.Easy, Array.Empty<RhythmNote>()).Opening(1000) == 1000 - RhythmChart.Quiet, "A chart with no notes must open before its music");
+    Assert(new RhythmChart(RhythmDifficulty.Beginner, Array.Empty<RhythmNote>()).Opening(1000) == 1000 - RhythmChart.Quiet, "A chart with no notes must open before its music");
 }
 
 {
@@ -202,13 +233,18 @@ foreach (var difficulty in Enum.GetValues<RhythmDifficulty>())
     var setlist = new DanceSetlist(state, scores, learned.Contains, new DanceLimits(Cooldown: 1, Times: 2));
     RhythmSong Easier(RhythmBuff buff) => RhythmSongs.Pairs.First(pair => pair.Buff == buff).Easier;
     RhythmSong Harder(RhythmBuff buff) => RhythmSongs.Pairs.First(pair => pair.Buff == buff).Harder;
-    void Clear(RhythmSong song, double score, bool fullCombo = false) => scores.Add(song, new RhythmBest(score, fullCombo));
+    void Clear(RhythmSong song, double score, bool fullCombo = false)
+    {
+        scores.Add(song, new RhythmBest(score, fullCombo));
+        setlist.Clear(song);
+    }
     void Holds(string when, params RhythmSong[] songs) => Assert(setlist.Songs.SequenceEqual(songs),
         $"{when}, the setlist must be {string.Join(", ", songs.Select(song => song.Id))}, not {string.Join(", ", setlist.Songs.Select(song => song.Id))}");
     var (accuracy, damage, guard) = (Easier(RhythmBuff.Accuracy), Easier(RhythmBuff.Damage), Easier(RhythmBuff.DamageReduction));
 
     Holds("Before any song is cleared", accuracy);
     Assert(scores.Strength(accuracy) == 1 && scores.Turns(accuracy) == 1, "The first song must be worth the weakest dance before it is cleared");
+    Assert(scores.Strength(damage) == 0 && scores.DanceStrength(damage) == 1, "A song without a score must be worth the weakest dance where it is danced");
     Assert(setlist.Refusal(accuracy) == DanceRefusal.OnlyOne, "The only song must stay");
     Assert(setlist.Refusal(damage) == DanceRefusal.NotCleared, "A song must be cleared to be added");
     Clear(damage, 60);
@@ -224,7 +260,9 @@ foreach (var difficulty in Enum.GetValues<RhythmDifficulty>())
     Holds("With a song taken out", accuracy);
     var accuracies = RhythmSongs.Pairs.First(pair => pair.Buff == RhythmBuff.Accuracy);
     Assert(setlist.SongFor(accuracies) == accuracy, "The song in the setlist must stand for its dance, before a better one that is not");
+    Assert(setlist.DancedTo(accuracies) == accuracy, "A dance must be worth what the song in the setlist makes it");
     Assert(setlist.SongFor(RhythmSongs.Pairs.First(pair => pair.Buff == RhythmBuff.Damage)) == damage, "The better song must stand for a dance that is not in the setlist");
+    Assert(setlist.DancedTo(RhythmSongs.Pairs.First(pair => pair.Buff == RhythmBuff.CriticalChance)) == null, "A dance with no song cleared must be worth nothing");
     Clear(guard, 60);
     Holds("Once the player has changed it, with another song cleared", accuracy);
 
@@ -256,6 +294,7 @@ foreach (var difficulty in Enum.GetValues<RhythmDifficulty>())
     setlist.Dance(damage, 7);
     var saved = System.Text.Json.JsonSerializer.Deserialize<DanceState>(System.Text.Json.JsonSerializer.Serialize(state));
     var loaded = new DanceSetlist(saved, scores, learned.Contains, new DanceLimits(Cooldown: 1, Times: 2));
+    Assert(loaded.Songs.SequenceEqual(setlist.Songs), "A save must hold the songs cleared and chosen");
     Assert(!loaded.IsOpen(damage) && loaded.IsOpen(guard) && !loaded.CanDance(8) && loaded.CanDance(9) && loaded.IsLastTime && loaded.Repeatable(8) == null,
         "A save must hold how far through she is");
     setlist.Dance(guard, 9);
@@ -272,10 +311,101 @@ foreach (var difficulty in Enum.GetValues<RhythmDifficulty>())
     setlist.Guard(RhythmBuff.Suppression, 7);
     Assert(setlist.TakeOver(5).Count == 0 && setlist.TakeOver(6).SequenceEqual(new[] { RhythmBuff.DamageReduction }) && setlist.TakeOver(6).Count == 0,
         "A guard must be over once, in its round");
+    // Another campaign keeps the scores and asks for the songs again, at any score.
+    var fresh = new DanceSetlist(new DanceState(), scores, learned.Contains);
+    var strongest = Harder(RhythmBuff.Accuracy);
+    Assert(fresh.Songs.SequenceEqual(new[] { accuracy }) && fresh.Refusal(strongest) == DanceRefusal.NotCleared, "A new campaign must start with the first song alone");
+    Assert(scores.Strength(strongest) == RhythmStrength.Most && scores.Unlocked(strongest), "A new campaign must not take a score or a harder song away");
+    Assert(fresh.SongFor(accuracies) == accuracy, "A song that can be danced must stand for its dance before a better one that cannot");
+    fresh.Clear(strongest);
+    Assert(fresh.Songs.SequenceEqual(new[] { strongest }), "A song cleared again must be as good as the player's best makes it");
     setlist.Start();
     Assert(setlist.CanDance(5) && setlist.IsOpen(damage) && setlist.Repeatable(5) == null && setlist.TakeOver(9).Count == 0, "A new mission must start afresh");
     Holds("In a new mission", accuracy, damage, guard);
     File.Delete(path);
+}
+
+{
+    // What floats in the air is where it can be drawn at any time of a song, and the paper comes down.
+    var air = new RhythmAir();
+    var quads = new List<RhythmAir.Quad>();
+    foreach (var scene in Enum.GetValues<RhythmScene>())
+        for (var at = 0.0; at < 12; at += 0.21)
+            foreach (var beat in new[] { double.NaN, at * 2.3 - 4 })
+            {
+                var weather = new RhythmWeather
+                {
+                    Scene = scene,
+                    Width = 1280,
+                    Height = 720,
+                    Seconds = 90000 + at,
+                    Beat = beat,
+                    Colour = new(150, 96, 255),
+                    Heat = 1,
+                    Thrown = at - 1,
+                    Pieces = RhythmAir.MostPieces,
+                    Gold = true,
+                };
+                foreach (var far in new[] { true, false })
+                {
+                    if (far) air.Far(weather, quads); else air.Near(weather, quads);
+                    Assert(quads.All(quad => float.IsFinite(quad.At.X + quad.At.Y + quad.Size.X + quad.Size.Y + quad.Angle) && quad.Alpha is >= 0 and <= 1),
+                        $"What floats in {scene} must be somewhere {at:F1} s in");
+                    Assert(quads.Count * 4 <= ushort.MaxValue, "What floats must fit one mesh");
+                    Assert(at < 8.1 || quads.All(quad => quad.Cell != RhythmAir.Cell.Paper), "The paper must come down");
+                }
+            }
+    Assert(Enum.GetValues<RhythmAir.Cell>().Length == RhythmAir.Cells.Length && RhythmAir.Cells.All(cell => cell.X + cell.Z <= 1 && cell.Y + cell.W <= 1),
+        "Every kind must have its place on the sheet");
+}
+
+{
+    // What a hit throws off stays in one mesh in the busiest song, goes out by itself, is different from hit
+    // to hit, falls on both sides of the note, and is more the better the hit is.
+    const float line = 586;
+    var quads = new List<RhythmAir.Quad>();
+    int At(RhythmSparks from, double now)
+    {
+        from.Fill(now, line, quads);
+        Assert(quads.All(quad => float.IsFinite(quad.At.X + quad.At.Y + quad.Size.X + quad.Size.Y + quad.Angle) && quad.Size.X > 0 && quad.Size.Y > 0 && quad.Alpha is >= 0 and <= 1),
+            "What a hit throws off must be somewhere");
+        return quads.Count;
+    }
+    foreach (var song in RhythmSongs.All)
+    {
+        var sparks = new RhythmSparks();
+        var (next, most) = (0, 0);
+        var notes = song.Chart.Notes;
+        for (var now = 0.0; now < song.Chart.LastEnd / 1000.0 + 1; now += 1 / 60.0)
+        {
+            for (; next < notes.Count && notes[next].Start <= now * 1000; next++)
+                sparks.Strike(notes[next].Lane, RhythmGrade.Perfect, now);
+            for (var lane = 0; lane < RhythmChart.Lanes; lane++)
+                sparks.Hold(lane, notes.Skip(Math.Max(0, next - 12)).Take(12).Any(note => note.IsHold && note.Lane == lane && note.Start <= now * 1000 && note.End > now * 1000), now);
+            most = Math.Max(most, At(sparks, now));
+        }
+        Assert(most is > 40 and < 1500, $"{song.Title} throws off {most} at once");
+        Assert(At(sparks, song.Chart.LastEnd / 1000.0 + 3) == 0, $"The sparks of {song.Title} must go out");
+    }
+    var counts = new List<int>();
+    foreach (var grade in new[] { RhythmGrade.Miss, RhythmGrade.Good, RhythmGrade.Great, RhythmGrade.Perfect })
+    {
+        var one = new RhythmSparks();
+        one.Strike(1, grade, 5);
+        counts.Add(At(one, 5.1));
+    }
+    Assert(counts[0] == 0 && counts.Zip(counts.Skip(1)).All(pair => pair.First < pair.Second), "A better hit must throw off more");
+    var twice = new RhythmSparks();
+    List<System.Numerics.Vector2> Thrown(double when)
+    {
+        twice.Strike(1, RhythmGrade.Perfect, when);
+        At(twice, when + 0.1);
+        return quads.Where(quad => quad.Cell == RhythmAir.Cell.Spark).Select(quad => quad.At).ToList();
+    }
+    var (first, second) = (Thrown(10), Thrown(20));
+    var middle = RhythmLane.Width * 1.5f;
+    Assert(first.Count > 10 && !first.SequenceEqual(second), "No two hits may throw the same sparks");
+    Assert(new[] { first, second }.All(thrown => Math.Abs(thrown.Count(at => at.X < middle) * 2 - thrown.Count) <= 2), "The sparks must go to both sides alike");
 }
 
 // The audio clock steps by a whole buffer, a few milliseconds late each time, and drifts against the
@@ -336,10 +466,12 @@ foreach (var (stall, buffer, frame) in new[] { (0.06, 256 / 48000.0, 1 / 240.0),
 // with too few hits to say, offers none.
 foreach (var (error, notes, better) in new (int, int, int?)[] { (-37, 60, 18), (40, 60, 95), (-3, 60, null), (-37, 20, null) })
 {
-    var (judge, _) = Run(new RhythmChart(RhythmDifficulty.Normal, Enumerable.Range(1, notes).Select(i => Tap(i % 4, i * 500))));
+    var (judge, _) = Run(new RhythmChart(RhythmDifficulty.Easy, Enumerable.Range(1, notes).Select(i => Tap(i % 4, i * 500))));
     for (var i = 1; i <= notes; i++)
         judge.Press(i % 4, i * 500 + error + (i % 2 == 0 ? 4 : -4));
     Assert(judge.BetterOffset(55) == better, $"{notes} hits {error} ms late must offer {better}, offered {judge.BetterOffset(55)}");
+    if (better > 55)
+        Assert(judge.BetterOffset(480) == RhythmJudge.OffsetReach && judge.BetterOffset(RhythmJudge.OffsetReach) == null, "No more than can be set must be offered");
 }
 
 // Someone who plays by eye presses as early or late whatever the notes are set to, so the offer has to put
@@ -348,12 +480,66 @@ foreach (var habit in new[] { -45, -20, 12, 60 })
 {
     int? Offer(int press)
     {
-        var (judge, _) = Run(new RhythmChart(RhythmDifficulty.Normal, Enumerable.Range(1, 60).Select(i => Tap(i % 4, i * 500))));
+        var (judge, _) = Run(new RhythmChart(RhythmDifficulty.Easy, Enumerable.Range(1, 60).Select(i => Tap(i % 4, i * 500))));
         for (var i = 1; i <= 60; i++)
             judge.Press(i % 4, i * 500 + habit - press);
         return judge.BetterOffset(press);
     }
     Assert(Offer(0) == habit && Offer(habit) == null, $"A habit of {habit} ms must be put right by one offer");
+}
+
+// Faster notes are offered on the songs that are too busy to read at the speed they were played at, a step at
+// a time until they are not, after a run that was good enough. The beginner songs never need them.
+foreach (var song in RhythmSongs.All)
+{
+    var speeds = new List<double> { 2 };
+    while (RhythmAdvice.FasterNotes(song.Chart, speeds[^1], 90) is { } faster)
+    {
+        Assert(faster > speeds[^1] && faster <= speeds[^1] + 0.5, $"{song.Id}: the notes must go up a step at a time, not from {speeds[^1]} to {faster}");
+        speeds.Add(faster);
+    }
+    Console.WriteLine($"{song.Id}: {song.Chart.Difficulty}, note speed {string.Join(", ", speeds)}");
+    Assert(song.Chart.Difficulty switch
+    {
+        RhythmDifficulty.Beginner => speeds.Count == 1,
+        RhythmDifficulty.Easy => speeds[^1] is >= 2.5 and <= 3,
+        _ => speeds[^1] is >= 3 and <= 4,
+    }, $"{song.Id}: faster notes are offered up to {speeds[^1]}");
+    Assert(RhythmAdvice.FasterNotes(song.Chart, 2, 74.99) == null, $"{song.Id}: a poor run must not be told to go faster");
+}
+Assert(RhythmAdvice.FasterNotes(Chart(), 1, 100) == null && RhythmAdvice.FasterNotes(Chart(Tap(0, 1000)), 1, 100) == null, "A chart with next to nothing in it needs no speed");
+
+// Why a run failed: someone who leaves the notes alone, one who presses all the time, and one who presses
+// in time but late, or early.
+{
+    var notes = Enumerable.Range(1, 400).Select(i => Tap(i % 4, i * 300)).ToArray();
+    RhythmTrouble Fail(RhythmDifficulty difficulty, Action<RhythmJudge, int> play)
+    {
+        var (judge, _) = Run(new RhythmChart(difficulty, notes));
+        for (var i = 1; i <= notes.Length && !judge.Failed; i++)
+            play(judge, i);
+        Assert(judge.Failed, "The run must fail to say why it did");
+        Assert(Math.Abs(judge.LostToMisses - judge.Count(RhythmGrade.Miss) * (difficulty == RhythmDifficulty.Beginner ? 1 : 2)) < 1e-9 && judge.LostToStrays <= judge.Strays,
+            "The life lost must be of the misses and the extra presses there were");
+        return RhythmAdvice.TroubleIn(judge);
+    }
+    foreach (var difficulty in Enum.GetValues<RhythmDifficulty>())
+    {
+        Assert(Fail(difficulty, (judge, i) => judge.Advance(i * 300)) == RhythmTrouble.Misses, $"{difficulty}: notes left alone must be misses");
+        Assert(Fail(difficulty, (judge, i) =>
+        {
+            for (var press = 0; press < 8; press++)
+                judge.Press(press % 4, i * 300 - 150 + press * 37);
+        }) == RhythmTrouble.ExtraPresses, $"{difficulty}: pressing all the time must be extra presses");
+        // The wrong key each time is a note missed, though it is an extra press as well.
+        Assert(Fail(difficulty, (judge, i) => judge.Press((i + 1) % 4, i * 300)) == RhythmTrouble.Misses, $"{difficulty}: the wrong keys must be misses");
+        foreach (var error in new[] { 100, -100 })
+            Assert(Fail(difficulty, (judge, i) =>
+            {
+                if (i % 3 == 0)
+                    judge.Press(i % 4, i * 300 + error);
+            }) == RhythmTrouble.OffTime, $"{difficulty}: presses {error} ms out must be off time");
+    }
 }
 
 Assert(RhythmSongs.Embedded.Order().SequenceEqual(RhythmSongs.All.Select(song => song.Id).Order()), "Every song file must be in the list of songs, and every song listed must have its file");
@@ -419,7 +605,7 @@ foreach (var song in RhythmSongs.All)
 }
 
 foreach (var (score, strength) in new[] { (0.0, 1), (74.99, 1), (75, 2), (84.99, 2), (85, 3), (92, 4), (96.99, 4), (97, 5), (100, 5) })
-    foreach (var (difficulty, cap) in new[] { (RhythmDifficulty.Easy, 3), (RhythmDifficulty.Normal, 4), (RhythmDifficulty.Hard, 5) })
+    foreach (var (difficulty, cap) in new[] { (RhythmDifficulty.Beginner, 3), (RhythmDifficulty.Easy, 3), (RhythmDifficulty.Normal, 5) })
         Assert(RhythmStrength.Of(score, difficulty) == Math.Min(strength, cap) && RhythmStrength.Cap(difficulty) == cap,
             $"A score of {score} on {difficulty} must give strength {Math.Min(strength, cap)}, not {RhythmStrength.Of(score, difficulty)}");
 
@@ -531,4 +717,5 @@ foreach (var entering in new[] { true, false })
 }
 
 Console.WriteLine($"Checks passed: {checks}");
+OsuSongs.Run();
 return Simulation.Run();

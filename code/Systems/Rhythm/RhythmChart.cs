@@ -5,9 +5,9 @@ namespace WOMENACE.Code;
 
 internal enum RhythmDifficulty
 {
+    Beginner,
     Easy,
     Normal,
-    Hard,
 }
 
 // One note, in whole milliseconds of the song. A tap ends where it starts.
@@ -66,14 +66,39 @@ internal sealed class RhythmSong
     internal string Id { get; private init; }
     internal string Title { get; private init; }
     internal string Artist { get; private init; }
+    // Who made its chart.
+    internal string Mapper { get; private init; }
     internal RhythmTempo Tempo { get; private init; }
     // What the clip is played at, which brings every song to the same loudness.
-    internal float Volume { get; private init; }
+    internal float Volume { get => Map == null ? _volume : Map.Heard?.Volume ?? RhythmHearing.UsualVolume; private init => _volume = value; }
+    private readonly float _volume;
     // Where the song list plays it from, in milliseconds.
     internal double Preview { get; private init; }
     // What its bars are lit in on the stage's screen.
-    internal (byte Red, byte Green, byte Blue) Colour { get; private init; }
+    internal (byte Red, byte Green, byte Blue) Colour { get => Map == null ? _colour : (Map.Look ?? OsuLook.Plain).Colour; private init => _colour = value; }
+    private readonly (byte Red, byte Green, byte Blue) _colour;
     internal RhythmChart Chart { get; private init; }
+    // The map it is, in a file of the player's own, or null for a song of the mod's.
+    internal OsuMap Map { get; private init; }
+
+    // A song of the player's own. How loud it is and what colour it is are not known before its music has been
+    // heard and its picture seen (OsuLook, RhythmHeard). Shift is how much later its music starts than the map
+    // says, in milliseconds.
+    internal static RhythmSong Of(OsuMap map, OsuChart chart, double shift)
+    {
+        var late = (int)Math.Round(shift);
+        return new RhythmSong
+        {
+            Id = map?.Id,
+            Title = map?.Title ?? chart.Title,
+            Artist = chart.Artist,
+            Mapper = chart.Mapper,
+            Tempo = RhythmTempo.Loose(chart.Tempos, shift),
+            Preview = OsuFile.PreviewOf(chart) + shift,
+            Chart = new RhythmChart(OsuFile.DifficultyOf(chart.Notes), chart.Notes.Select(note => note with { Start = note.Start + late, End = note.End + late })),
+            Map = map,
+        };
+    }
 
     internal static RhythmSong Parse(string id, TextReader reader)
     {
@@ -101,6 +126,7 @@ internal sealed class RhythmSong
             Id = id,
             Title = facts["title"],
             Artist = facts["artist"],
+            Mapper = facts["mapper"],
             Tempo = new RhythmTempo(tempos),
             Volume = float.Parse(facts["volume"], CultureInfo.InvariantCulture),
             Preview = facts.TryGetValue("preview", out var preview) ? double.Parse(preview, CultureInfo.InvariantCulture) : 0,

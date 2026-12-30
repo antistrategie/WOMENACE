@@ -1,10 +1,9 @@
-using Jiangyu.Game.Ui;
 using Jiangyu.Sdk;
 using UnityEngine.UIElements;
 
 namespace WOMENACE.Code;
 
-// The pictures of How to play's second page: what each grade is worth, the score each step of a dance's
+// The pictures of How to play's third page: what each grade is worth, the score each step of a dance's
 // strength takes and how far a song of each difficulty goes, and the dances as a mission offers them.
 // Every number is the rules' own.
 internal static class RhythmScoring
@@ -38,8 +37,7 @@ internal static class RhythmScoring
             var step = RhythmField.Make("wm-rhythm-scoring-step", steps);
             step.style.height = FirstStep + StepUp * (strength - 1);
             step.EnableInClassList("wm-rhythm-scoring-step--top", strength == RhythmStrength.Most);
-            Write(strength == 1 ? Locale.Text("WOMENACE::ui/rhythm/clear", "Clear") : Percent(RhythmStrength.Needed(strength)),
-                "wm-rhythm-scoring-needed", step);
+            Write(Needed(strength), "wm-rhythm-scoring-needed", step);
         }
         foreach (var difficulty in Enum.GetValues<RhythmDifficulty>())
         {
@@ -75,14 +73,11 @@ internal static class RhythmScoring
     internal static string DancesSay() => Locale.Format("WOMENACE::ui/rhythm/scoring_missions_say",
         "Pick a dance from your setlist to buff all allies. Hit every note for a full combo and it lasts {0} turns.", RhythmStrength.Turns(true));
 
+    internal static string Needed(int strength)
+        => strength == 1 ? Locale.Text("WOMENACE::ui/rhythm/clear", "Clear") : Percent(RhythmStrength.Needed(strength));
+
     private static string Percent(double value) => Locale.Format("WOMENACE::ui/rhythm/percent", "{0}%", value);
 
     private static Label Write(string text, string name, VisualElement parent)
-    {
-        var label = new Label(text) { pickingMode = PickingMode.Ignore };
-        label.AddToClassList(name);
-        label.AddToClassList("wm-rhythm-display");
-        parent.Add(label);
-        return label;
-    }
+        => RhythmField.Write(text, name + " wm-rhythm-display", parent);
 }

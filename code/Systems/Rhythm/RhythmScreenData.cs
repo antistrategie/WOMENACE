@@ -9,7 +9,7 @@ namespace WOMENACE.Code;
 // cover, and describes the file.
 internal sealed class RhythmScreenData
 {
-    private const double FramesPerSecond = 30;
+    private const double FramesPerSecond = RhythmHearing.FramesPerSecond;
 
     private readonly byte[] _levels;
     private readonly Vector3[] _colours;
@@ -41,6 +41,13 @@ internal sealed class RhythmScreenData
         for (var i = 0; i < _levels.Length; i++)
             if (i % Frames != 0)
                 _levels[i] += _levels[i - 1];
+    }
+
+    // The same, for a song that was listened to in the game (RhythmHearing).
+    internal RhythmScreenData(byte[] levels, int bars, Vector3[] colours, int across, byte cover)
+    {
+        (_levels, Bars, Frames) = (levels, bars, levels.Length / bars);
+        (_colours, Across, Down, Cover) = (colours, across, colours.Length / across, cover);
     }
 
     // How high a bar stands at a moment of the song, 0 to 1, from the bass to the treble. It is on the

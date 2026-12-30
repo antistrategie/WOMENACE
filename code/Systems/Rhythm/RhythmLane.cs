@@ -21,19 +21,18 @@ internal sealed class RhythmLane
 
     internal RhythmLane(int lane, string keyName, VisualElement lights, VisualElement hits, VisualElement cones)
     {
-        var side = IsOuter(lane) ? "wm-rhythm-outer" : "wm-rhythm-inner";
+        var side = SideClass(lane);
         _light = RhythmField.Make("wm-rhythm-light", RhythmField.Make($"wm-rhythm-lane {side}", lights));
         _held = RhythmField.Make($"wm-rhythm-held {side}", hits);
         _missed = RhythmField.Make("wm-rhythm-missed", hits);
         _held.style.left = _missed.style.left = Width * (lane + 0.5f);
         _cone = new RhythmCone(cones);
-        var key = new Label(keyName) { pickingMode = PickingMode.Ignore };
-        key.AddToClassList("wm-rhythm-key");
-        key.EnableInClassList("wm-rhythm-key--long", keyName.Length > 6);
-        _cone.Root.Add(key);
+        RhythmField.Write(keyName, "wm-rhythm-key", _cone.Root).EnableInClassList("wm-rhythm-key--long", keyName.Length > 6);
     }
 
     internal static bool IsOuter(int lane) => lane is 0 or RhythmChart.Lanes - 1;
+
+    internal static string SideClass(int lane) => IsOuter(lane) ? "wm-rhythm-outer" : "wm-rhythm-inner";
 
     internal void Press(bool down)
     {

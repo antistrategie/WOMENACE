@@ -11,8 +11,6 @@ namespace WOMENACE.Code;
 // as they come into view and used again once they are gone.
 internal sealed class RhythmField
 {
-    // The time a note takes from the top of the lanes to the line at speed 1, in milliseconds.
-    private const double FallAtSpeedOne = 3000;
     private const float NoteHeight = 18f;
     // How long a note that was missed keeps falling past the line.
     private const double Past = 700;
@@ -22,18 +20,18 @@ internal sealed class RhythmField
     // How long things last, in seconds. A judgement is in full view for the first half of its time.
     private const double GradeSeconds = 0.5, PopSeconds = 0.09, GoldSeconds = 0.5;
 
-    private const int Bursts = 12, LifeBars = 50;
+    private const int LifeBars = 50;
     private const float LifeBarHeight = 10f, LowLife = 0.25f;
     private const int ShownCombos = 5, GoldCombos = 50;
+    private const int ProgressParts = 2000;
 
     private static readonly string[] GradeClasses = { "wm-rhythm-miss", "wm-rhythm-good", "wm-rhythm-great", "wm-rhythm-perfect" };
 
     private sealed class NoteView
     {
         internal VisualElement Root;
-        internal VisualElement Body;
         internal int Index;
-        internal bool Broken;
+        internal bool Held, Broken;
     }
 
     private readonly RhythmRun _run;
@@ -51,19 +49,19 @@ internal sealed class RhythmField
     private readonly double _speed;
     private double _last = RhythmAudio.Now;
     private double _graded = double.NegativeInfinity, _golden = double.NegativeInfinity, _counted = double.NegativeInfinity;
-    private int _shownCombo = -1, _shownAccuracy = -1, _shownCount = -1, _shownBars = -1;
+    private int _shownCombo = -1, _shownAccuracy = -1, _shownCount = -1, _shownBars = -1, _shownPart = -1;
     private int _next, _nextBar;
     private float _lineY, _height;
     private double _scale, _easedLife = 1, _easedStrength;
     private bool _over;
 
-    internal RhythmField(VisualElement root, RhythmRun run, double speed, IReadOnlyList<string> keyNames)
+    internal RhythmField(VisualElement root, RhythmRun run, double speed, IReadOnlyList<string> keyNames, Texture2D sparkSheet)
     {
         _run = run;
         _speed = speed;
         _done = new bool[run.Chart.Notes.Count];
         // The lines of the bars come down through the quiet before the music as well.
-        _nextBar = (int)Math.Floor(run.Beat / RhythmTempo.BeatsPerBar);
+        _nextBar = run.Song.Tempo.BarAt(run.Time);
         VisualElement Find(string name) => UI.Find(root, UiSelector.Name("wm-rhythm-" + name)) ?? throw new InvalidOperationException($"no element {name}");
         VisualElement Empty(string name)
         {
@@ -83,7 +81,7 @@ internal sealed class RhythmField
         _accuracy = Find("accuracy").Cast<Label>();
         _count = Find("count").Cast<Label>();
         _banner = Find("banner").Cast<Label>();
-        _errors = new RhythmErrorBar(Find("errors"), run.Judge.Windows);
+        _errors = new RhythmErrorBar(Find("errors"));
         _sheet = new VisualElement { pickingMode = PickingMode.Ignore, usageHints = UsageHints.GroupTransform };
         _sheet.AddToClassList("wm-rhythm-sheet");
         _band = Make("wm-rhythm-band", _sheet);
@@ -92,7 +90,7 @@ internal sealed class RhythmField
         VisualElement lights = Empty("lights"), hits = Empty("hits"), cones = Empty("cones"), strength = Empty("strength");
         for (var i = 0; i < _keys.Length; i++)
             _keys[i] = new RhythmLane(i, keyNames[i], lights, hits, cones);
-        _bursts = new RhythmBursts(hits, Bursts);
+        _bursts = new RhythmBursts(hits, sparkSheet);
         var cap = RhythmStrength.Cap(run.Chart.Difficulty);
         for (var i = 0; i < _strength.Length; i++)
         {
@@ -116,6 +114,21 @@ internal sealed class RhythmField
         parent.Add(element);
         return element;
     }
+
+    internal static T Add<T>(T element, string classes, VisualElement parent) where T : VisualElement
+    {
+        // Text is never what is clicked, but what it stands on may be.
+        if (element is Label)
+            element.pickingMode = PickingMode.Ignore;
+        foreach (var name in classes.Split(' '))
+            element.AddToClassList(name);
+        parent.Add(element);
+        return element;
+    }
+
+    internal static VisualElement Add(string classes, VisualElement parent) => Add(new VisualElement(), classes, parent);
+
+    internal static Label Write(string text, string classes, VisualElement parent) => Add(new Label(text), classes, parent);
 
     // Brings the rig up onto the stage, or takes it off.
     internal void Raise(bool up)
@@ -153,7 +166,7 @@ internal sealed class RhythmField
             return true;
         _height = height;
         _lineY = _line.layout.y;
-        _scale = _lineY / (FallAtSpeedOne / _speed);
+        _scale = _lineY / (RhythmAdvice.FallAtSpeedOne / _speed);
         _sheet.style.top = _lineY;
         foreach (var view in _views)
             Place(view);
@@ -172,9 +185,9 @@ internal sealed class RhythmField
                 continue;
             var hold = notes[_next].IsHold;
             var spare = hold ? _spareHolds : _spareTaps;
-            var view = spare.Count > 0 ? spare.Pop() : NewNote(hold);
+            var view = spare.Count > 0 ? spare.Pop() : new NoteView { Root = MakeNote(_sheet, hold) };
             view.Index = _next;
-            view.Broken = false;
+            view.Held = view.Broken = false;
             view.Root.EnableInClassList("wm-rhythm-lost", false);
             view.Root.EnableInClassList("wm-rhythm-note--held", false);
             view.Root.EnableInClassList("wm-rhythm-outer", RhythmLane.IsOuter(notes[_next].Lane));
@@ -183,7 +196,7 @@ internal sealed class RhythmField
             view.Root.SetVisible(true);
             _views.Add(view);
         }
-        double Bar(int index) => _run.Song.Tempo.TimeOf(index * RhythmTempo.BeatsPerBar);
+        double Bar(int index) => _run.Song.Tempo.TimeOfBar(index);
         for (; Bar(_nextBar) <= ahead; _nextBar++)
         {
             var at = Bar(_nextBar);
@@ -197,14 +210,20 @@ internal sealed class RhythmField
         }
     }
 
-    private NoteView NewNote(bool hold)
+    internal static VisualElement MakeNote(VisualElement parent, bool hold)
     {
-        var root = Make("wm-rhythm-note", _sheet);
-        var view = new NoteView { Root = root };
+        var note = Make("wm-rhythm-note", parent);
         if (hold)
-            view.Body = Make("wm-rhythm-body", root);
-        Make("wm-rhythm-head", root);
-        return view;
+            Make("wm-rhythm-body", note);
+        Make("wm-rhythm-head", note);
+        return note;
+    }
+
+    // Puts a note's head at a height, with this much of it above.
+    internal static void Stretch(VisualElement note, float head, float length)
+    {
+        note.style.top = head - length - NoteHeight / 2f;
+        note.style.height = length + NoteHeight;
     }
 
     private void Place(NoteView view)
@@ -216,11 +235,7 @@ internal sealed class RhythmField
     // A hold is drawn from a moment to its end. While it is held that moment is now, so its head
     // stays on the line and the rest runs down into it.
     private void Stretch(NoteView view, RhythmNote note, double from)
-    {
-        var length = (float)((note.End - from) * _scale);
-        view.Root.style.top = (float)(-from * _scale) - length - NoteHeight / 2f;
-        view.Root.style.height = length + NoteHeight;
-    }
+        => Stretch(view.Root, (float)(-from * _scale), (float)((note.End - from) * _scale));
 
     private void Sweep(double time)
     {
@@ -232,14 +247,18 @@ internal sealed class RhythmField
             if (_done[view.Index] || note.End < time - Past)
             {
                 view.Root.SetVisible(false);
-                (view.Body != null ? _spareHolds : _spareTaps).Push(view);
+                (note.IsHold ? _spareHolds : _spareTaps).Push(view);
                 _views.RemoveAt(i);
                 continue;
             }
             if (_run.Judge.HoldIn(note.Lane) != view.Index)
                 continue;
             var held = _run.Judge.Holding(note.Lane);
-            view.Root.EnableInClassList("wm-rhythm-note--held", held);
+            if (held != view.Held)
+            {
+                view.Held = held;
+                view.Root.EnableInClassList("wm-rhythm-note--held", held);
+            }
             if (held == view.Broken)
             {
                 view.Broken = !held;
@@ -281,7 +300,7 @@ internal sealed class RhythmField
         {
             if (!note.IsHold || mark.Tail)
                 _done[mark.Note] = true;
-            _bursts.Add(mark.Lane, _lineY, mark.Grade);
+            _bursts.Add(mark.Lane, mark.Grade);
         }
         else
         {
@@ -306,13 +325,19 @@ internal sealed class RhythmField
 
     private void ShowGrade(RhythmMark mark)
     {
-        _grade.text = GradeName(mark.Grade).ToUpperInvariant();
-        SetGrade(_grade, mark.Grade);
-        _side.text = !mark.Pressed || mark.Grade is RhythmGrade.Perfect ? ""
+        ShowMark(_grade, _side, mark);
+        _graded = RhythmAudio.Now;
+    }
+
+    // Writes a judgement, and under it which side of the note the press was on.
+    internal static void ShowMark(Label grade, Label side, RhythmMark mark)
+    {
+        grade.text = GradeName(mark.Grade).ToUpperInvariant();
+        SetGrade(grade, mark.Grade);
+        side.text = !mark.Pressed || mark.Grade is RhythmGrade.Perfect ? ""
             : mark.Error < 0 ? Locale.Text("WOMENACE::ui/rhythm/early", "Early")
             : Locale.Text("WOMENACE::ui/rhythm/late", "Late");
-        _side.EnableInClassList("wm-rhythm-side--early", mark.Error < 0);
-        _graded = RhythmAudio.Now;
+        side.EnableInClassList("wm-rhythm-side--early", mark.Error < 0);
     }
 
     internal static string GradeName(RhythmGrade grade) => grade switch
@@ -338,10 +363,14 @@ internal sealed class RhythmField
     // Everything that answers a key or a hit, and dies away after it.
     private void Move(double now)
     {
-        var thump = _run.Phase is RhythmPhase.Playing or RhythmPhase.Returning ? RhythmBackdrop.Pulse(_run.Beat) : 0;
+        var thump = _run.Phase is RhythmPhase.Playing or RhythmPhase.Returning ? RhythmTempo.Pulse(_run.Beat) : 0;
         for (var i = 0; i < _keys.Length; i++)
-            _keys[i].Show(now, thump, _run.Phase == RhythmPhase.Playing && _run.Judge.Holding(i));
-        _bursts.Tick(now);
+        {
+            var held = _run.Phase == RhythmPhase.Playing && _run.Judge.Holding(i);
+            _keys[i].Show(now, thump, held);
+            _bursts.Hold(i, held);
+        }
+        _bursts.Tick(now, _lineY);
         RhythmBackdrop.SetOpacity(_side, ShowGrade(_grade, now - _graded));
         var golden = now - _golden;
         _combo.EnableInClassList("wm-rhythm-combo--gold", golden < GoldSeconds);
@@ -403,8 +432,13 @@ internal sealed class RhythmField
         _easedStrength += (RhythmStrength.Of(judge.Accuracy, _run.Chart.Difficulty) - _easedStrength) * (1 - Math.Exp(-step * 7));
         for (var i = 0; i < _strength.Length; i++)
             SetScale(_strength[i], 1f, (float)Math.Clamp(_easedStrength - i, 0, 1));
-        _progress.style.width = new StyleLength(new Length(
-            (float)Math.Clamp(time / _run.Chart.LastEnd, 0, 1) * 100f, LengthUnit.Percent));
+        // It takes a pixel at a time, because the panel lays itself out again for each change.
+        var part = (int)(Math.Clamp(time / _run.Chart.LastEnd, 0, 1) * ProgressParts);
+        if (part != _shownPart)
+        {
+            _shownPart = part;
+            _progress.style.width = Length.Percent(100f * part / ProgressParts);
+        }
         var left = CountDown(time);
         if (left == _shownCount)
             return;

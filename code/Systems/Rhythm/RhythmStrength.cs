@@ -12,13 +12,9 @@ internal static class RhythmStrength
 
     internal static double Needed(int strength) => Steps[strength - 1];
 
-    // The strongest a song of this difficulty can make its dance.
-    internal static int Cap(RhythmDifficulty difficulty) => difficulty switch
-    {
-        RhythmDifficulty.Easy => 3,
-        RhythmDifficulty.Normal => 4,
-        _ => Most,
-    };
+    // The strongest a song of this difficulty can make its dance. Only a normal one goes past the step that
+    // opens it, or a good player would get as much from a near perfect run of the easier song.
+    internal static int Cap(RhythmDifficulty difficulty) => difficulty == RhythmDifficulty.Normal ? Most : 3;
 
     // Score is out of 100, of a run that was cleared.
     internal static int Of(double score, RhythmDifficulty difficulty) => Math.Min(Steps.Count(step => score >= step), Cap(difficulty));

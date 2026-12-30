@@ -203,7 +203,7 @@ public sealed class DanceSystem : JiangyuSystem
     // ---- what a dance gives --------------------------------------------------
 
     private static double Amount(RhythmSong song)
-        => RhythmBuffs.Amount(RhythmSongs.BuffOf(song), Math.Max(1, RhythmScores.Player.Strength(song)));
+        => RhythmBuffs.Amount(RhythmSongs.BuffOf(song), RhythmScores.Player.DanceStrength(song));
 
     private void Write(RhythmSong song)
     {
@@ -294,7 +294,7 @@ public sealed class DanceSystem : JiangyuSystem
         {
             var buff = RhythmSongs.BuffOf(song);
             var (name, open, turns) = (RhythmSongList.BuffName(buff), setlist.IsOpen(song), RhythmScores.Player.Turns(song));
-            var amount = RhythmSongList.AmountOf(buff, Math.Max(1, RhythmScores.Player.Strength(song)));
+            var amount = RhythmSongList.AmountOf(buff, RhythmScores.Player.DanceStrength(song));
             var lasts = turns > 1 ? RhythmSongList.TurnsText(turns) : "";
             yield return new SkillBarPanel.Row(name, Templates.ById<SkillTemplate>(DanceBook.Of(buff).Effect)?.Icon, amount, Bad: false,
                 Chosen: false, open, () => Use(actor, skill, song), () => new Tooltip("wm-dances", 240)

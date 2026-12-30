@@ -116,14 +116,20 @@ public sealed class GunnerMountSystem : JiangyuSystem
 
     public override void OnSceneLoaded(int buildIndex, string sceneName)
     {
-        // A jeep can be made before the last of its scenes has loaded, so only the destroyed ones go.
+        // A jeep can be made and boarded before the last of its scenes has loaded, so only what was
+        // destroyed goes.
         foreach (var (key, mount) in _mounts)
             if (mount.Ring == null)
                 _gone.Add(key);
         Forget();
         _failed = false;
-        _inside.Clear();
-        _exits.Clear();
+        foreach (var (key, hidden) in _inside)
+            if (hidden.TrueForAll(renderer => renderer == null))
+                _gone.Add(key);
+        foreach (var key in _gone)
+            _inside.Remove(key);
+        _gone.Clear();
+        _exits.Forget();
     }
 
     public override void OnUnload()

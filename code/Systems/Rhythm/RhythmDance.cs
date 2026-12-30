@@ -118,7 +118,7 @@ internal sealed class RhythmDance
     // Places every vertex as it is at a moment of a clip, in the rig's own units: up is positive and
     // the point between her feet is the origin. A piece that is not showing is drawn as nothing. Corners
     // gets the triangles over those vertices, from the back to the front.
-    internal void Pose(Clip clip, double seconds, Vector2[] into, ushort[] corners)
+    internal void Pose(Clip clip, double seconds, Vector2[] into, Span<ushort> corners)
     {
         var at = Math.Clamp((float)seconds, 0f, clip.Seconds) * FramesPerSecond;
         var frame = Math.Min((int)at, clip.Frames - 1);

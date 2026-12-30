@@ -4,6 +4,9 @@ namespace WOMENACE.Code;
 // made partway through a mission holds both.
 public sealed class DanceState
 {
+    // The songs cleared in this campaign, by id. The scores are the player's own and go with them to every
+    // campaign, but each campaign asks for a song to be cleared once before she dances it there.
+    public List<string> Cleared { get; set; } = [];
     // Song ids. Empty until the player changes it, and the songs are picked for them until then.
     public List<string> Setlist { get; set; } = [];
     // The songs danced since the setlist last started over.
@@ -59,7 +62,18 @@ internal sealed class DanceSetlist
         }
     }
 
-    private bool CanDance(RhythmSong song) => _scores.Strength(song) > 0 && _knows(RhythmSongs.BuffOf(song));
+    private bool CanDance(RhythmSong song) => IsCleared(song) && _knows(RhythmSongs.BuffOf(song));
+
+    // Whether a song has been cleared in this campaign. She knows the first one from the start, so she has
+    // a dance for her first mission.
+    internal bool IsCleared(RhythmSong song) => song == RhythmSongs.All[0] || _state.Cleared.Contains(song.Id);
+
+    // Any score will do, and she dances to the player's best. One of the player's own songs is no dance.
+    internal void Clear(RhythmSong song)
+    {
+        if (song.Map == null && !_state.Cleared.Contains(song.Id))
+            _state.Cleared.Add(song.Id);
+    }
 
     // The setlist of a player who has not changed it: the strongest dances she has, each by its better song.
     private RhythmSong[] Picked()
@@ -70,12 +84,15 @@ internal sealed class DanceSetlist
 
     private (int, int) Worth(RhythmSong song) => (_scores.Strength(song), _scores.Turns(song));
 
-    // The song that stands for a dance: the one in the setlist, or else the better of its two.
+    // The song that stands for a dance: the one in the setlist, or else the better of those cleared.
     internal RhythmSong SongFor(RhythmPair pair)
     {
         var songs = Songs;
-        return pair.Songs.FirstOrDefault(songs.Contains) ?? pair.Songs.MaxBy(Worth);
+        return pair.Songs.FirstOrDefault(songs.Contains) ?? pair.Songs.MaxBy(song => (IsCleared(song), Worth(song)));
     }
+
+    // The song she would dance a dance to, or null before one of its songs is cleared.
+    internal RhythmSong DancedTo(RhythmPair pair) => SongFor(pair) is var song && IsCleared(song) ? song : null;
 
     // ---- choosing ------------------------------------------------------------
 
@@ -86,7 +103,7 @@ internal sealed class DanceSetlist
             return songs.Count == 1 ? DanceRefusal.OnlyOne : DanceRefusal.None;
         if (!_knows(RhythmSongs.BuffOf(song)))
             return DanceRefusal.NotLearned;
-        if (_scores.Strength(song) == 0)
+        if (!IsCleared(song))
             return DanceRefusal.NotCleared;
         return songs.Count == Most && !songs.Any(other => SameDance(other, song)) ? DanceRefusal.Full : DanceRefusal.None;
     }

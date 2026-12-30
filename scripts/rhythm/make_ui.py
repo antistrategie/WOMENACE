@@ -3,11 +3,11 @@
 # dependencies = ["numpy", "pillow"]
 # ///
 """Draws the rhythm game's pictures: the speaker frame round the lanes, the cones, the notes, the
-bursts, the lights, the curtain and the song list's icons.
+lights, what floats in the air and what a hit throws off, the curtain and the song list's icons.
 
     uv run scripts/rhythm/make_ui.py [--art <dir>]
 
-It writes to unity/Assets/UI/rhythm/, and the curtain to assets/textures/rhythm/. Everything is drawn here except the backgrounds and Yoohee's
+It writes to unity/Assets/UI/rhythm/, and the curtain and the air to assets/textures/rhythm/. Everything is drawn here except the backgrounds and Yoohee's
 picture, which are the GFL2 client's own. --art names a folder holding those as PNGs, exported with
 `scripts/support_team/gfl2_client.py texture`, and is only needed to make them again:
 
@@ -15,9 +15,6 @@ picture, which are the GFL2 client's own. --art names a folder holding those as 
 
 UI Toolkit cannot add light to what is under it, so a glow is drawn as its colour at the opacity of
 its brightness. Over the dark lanes the two look the same.
-
-A burst is a flipbook, one sheet of frames for each grade, so a hit costs one moving picture however
-many pieces fly out of it. RhythmField knows the sheet's layout by the constants below.
 """
 
 import argparse
@@ -25,7 +22,7 @@ import math
 import pathlib
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "unity/Assets/UI/rhythm"
@@ -33,11 +30,6 @@ OUT = ROOT / "unity/Assets/UI/rhythm"
 CLOTH = ROOT / "assets/textures/rhythm"
 
 SHELL, INK, ORANGE = (241, 238, 246), (12, 10, 18), (255, 91, 31)
-# The burst sheets: frames across and down, one frame's size in pixels and in panel units, and where
-# in it the line is, in panel units.
-ACROSS, DOWN, FRAMES = 6, 4, 24
-TILE, UNITS, LINE = (320, 240), (256, 192), (128, 142)
-FRAME_SECONDS = 1 / 60
 OVER = 4  # how much larger shapes are drawn, to smooth their edges
 
 
@@ -183,6 +175,54 @@ def lights():
     save("life_bars", white(bars))
 
 
+def air():
+    """What floats in the air and what a hit throws off, one white picture for each kind on one sheet.
+    RhythmAir has the places."""
+    sheet = np.zeros((256, 512))
+    # Light falling in: narrow where it comes from, soft at its sides and gone before its end.
+    y, x = np.mgrid[0:256, 0:128]
+    down, off = y / 255, np.abs(x - 63.5) / 63.5
+    wide = .05 + .87 * down
+    sheet[:, :128] = np.clip(1 - off / wide, 0, 1) ** 1.6 * np.interp(down, [0, .1, .45, .8, 1], [.6, 1, .72, .3, 0])
+    # A lamp out of focus: an even disc, a little brighter at its rim.
+    y, x = np.mgrid[0:128, 0:128]
+    r = np.hypot(x - 63.5, y - 63.5) / 60
+    sheet[:128, 128:256] = np.interp(r, [0, .7, .9, .955, 1, 1.03], [.5, .56, .8, .92, .35, 0])
+    # A glint: four long thin arms, and a small round light in the middle.
+    x, y = np.abs(x - 63.5) / 62, np.abs(y - 63.5) / 62
+    arms = np.maximum(np.clip(1 - x, 0, 1) ** 2.2 * np.exp(-(y / (.012 + .05 * np.clip(1 - x, 0, 1) ** 3)) ** 2),
+                      np.clip(1 - y, 0, 1) ** 2.2 * np.exp(-(x / (.012 + .05 * np.clip(1 - y, 0, 1) ** 3)) ** 2))
+    sheet[:128, 256:384] = np.clip(arms * 1.25 + np.exp(-(np.hypot(x, y) / .13) ** 2) + .28 * np.exp(-(np.hypot(x, y) / .3) ** 2), 0, 1)
+    # A speck of dust, all but its middle a faint light.
+    y, x = np.mgrid[0:64, 0:64]
+    sheet[128:192, 128:192] = np.interp(np.hypot(x - 31.5, y - 31.5) / 31, [0, .2, .36, .62, 1], [1, 1, .42, .12, 0])
+    # Paper. The code draws the middle half of it, so its edges stay hard. It stops short of its neighbours,
+    # which would show it along their own edges.
+    sheet[136:184, 200:248] = 1
+    # A soft light that is gone before the edge of its picture.
+    y, x = np.mgrid[0:128, 0:128]
+    r = np.hypot(x - 63.5, y - 63.5) / 62
+    sheet[:128, 384:512] = np.clip(np.exp(-(r / .42) ** 2) - np.exp(-(1 / .42) ** 2), 0, 1)
+    # A ring, sharp outside and trailing off inwards.
+    sheet[128:256, 384:512] = np.clip(np.where(r > .86, np.exp(-((r - .86) / .035) ** 2), np.maximum(np.exp(-((r - .86) / .05) ** 2), .04 * np.exp((r - .86) / .2))), 0, 1)
+    # A note lit up: its shape in the middle and the light round it, 76 by 18 of 128 by 64.
+    y, x = np.mgrid[0:64, 0:128]
+    x, y = np.abs(x - 63.5), np.abs(y - 31.5)
+    x, y = np.maximum(x - 34, 0), np.maximum(y - 5, 0)
+    away = np.hypot(x, y) - 4
+    sheet[128:192, 256:384] = np.where(away < 0, 1, .7 * np.exp(-away / 5)) * np.clip((21 - away) / 9, 0, 1)
+    # A spark flying to the right: a bright head and a tail that thins out behind it, in a faint glow.
+    y, x = np.mgrid[0:32, 0:128]
+    along, off = (x - 4) / 118, np.abs(y - 15.5)
+    wide = np.where(along < .78, np.clip(along / .78, 0, 1) ** 1.1, np.sqrt(np.clip(1 - ((along - .78) / .22) ** 2, 0, 1)))
+    core = np.exp(-(off / (.3 + 3.1 * wide)) ** 2.4) * np.clip(wide * 1.3, 0, 1)
+    sheet[192:224, 256:384] = np.maximum(core, .36 * wide * np.exp(-(off / (.6 + 7 * wide)) ** 2)) * np.clip((15 - off) / 4, 0, 1)
+    CLOTH.mkdir(parents=True, exist_ok=True)
+    picture = white(sheet)
+    picture.save(CLOTH / "air.png", optimize=True)
+    print(f"air.png  {picture.width} x {picture.height}")
+
+
 def curtain():
     """One half of the curtain, hung from its left edge, which the code mirrors for the other half. It is
     as bright as it can be, and the code gives it its colour: compression would show in dark cloth."""
@@ -216,71 +256,45 @@ def white(alpha):
     return Image.fromarray(out, "RGBA")
 
 
-def noise(i, j):
-    x = math.sin(i * 127.1 + j * 311.7) * 43758.5453
-    return x - math.floor(x)
+def hands():
+    """The left hand as it lies on the keys, for How to play, which turns it round for the right one. The
+    two fingers that play are in the colours of their lanes. 152 by 192 units, the tips at the top."""
+    s, size = 3, (456, 576)
+    k = s * OVER
 
+    def limb(points):
+        """A finger: a line of circles, each as wide as is given, run together."""
+        def draw(d):
+            for (x0, y0, r0), (x1, y1, r1) in zip(points, points[1:]):
+                for i in range(61):
+                    t = i / 60
+                    x, y, r = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r0 + (r1 - r0) * t
+                    d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=255)
+        return draw
 
-def ease(x):
-    return 1 - (1 - min(max(x, 0), 1)) ** 3
-
-
-def bursts():
-    """The light, rings and shards that come off the line when a note is hit."""
-    s = TILE[0] / UNITS[0]
-    y, x = np.mgrid[0:TILE[1], 0:TILE[0]] / s
-    lx, ly = LINE
-
-    def blob(w, h, a):
-        r = np.clip(np.hypot((x - lx) / max(w / 2, .01), (y - ly) / max(h / 2, .01)), 0, 1)
-        return np.interp(r, [0, .12, .3, .55, 1], [1, .8, .4, .13, 0]) * max(a, 0)
-
-    for name, colour, rings, shards in (
-            ("burst_perfect", (255, 226, 140), 2, 12), ("burst_great", (255, 140, 80), 1, 7), ("burst_good", (96, 190, 230), 1, 0)):
-        colour = np.array(colour) / 255
-        sheet = np.zeros((DOWN * TILE[1], ACROSS * TILE[0], 4), np.uint8)
-        for f in range(FRAMES):
-            t = f * FRAME_SECONDS
-            light = np.zeros((TILE[1], TILE[0], 3))
-            light += (blob(150 * (1 - t), 110 * (1 - t), 1 - t / .1))[..., None]
-            light += blob(210, 118, .95 * (1 - t / .24))[..., None] * colour
-            for i in range(rings):
-                q = ease((t - i * .05) / .3)
-                if not 0 < q < 1:
-                    continue
-                a, b, w = 20 + 58 * q, 8 + 24 * q, (5 - i * 2) * (1 - q) + .6
-                k = s * OVER
-                ring = mask(TILE, lambda d: d.ellipse([(lx - a) * k, (ly - b) * k, (lx + a) * k, (ly + b) * k], outline=255, width=max(1, round(w * k))))
-                light += (np.asarray(ring, float) / 255 * .95 * (1 - q))[..., None] * colour
-            for i in range(shards):
-                u, v = noise(i, 7), noise(i, 47)
-                angle, q = -math.pi * (.1 + .8 * (i + u) / shards), ease(t / .4)
-                reach, big = (24 + 88 * v) * q, (5 + 7 * u) * (1 - t / .4)
-                if big <= 0:
-                    continue
-                px, py = lx + math.cos(angle) * reach, ly + math.sin(angle) * reach * 1.02 + 60 * t * t
-                turn = angle + t * 5 * (u - .5)
-                c, n = math.cos(turn), math.sin(turn)
-                points = [(px + c * dx * big - n * dy * big, py + n * dx * big + c * dy * big) for dx, dy in ((1.8, 0), (0, .5), (-.9, 0), (0, -.5))]
-                shard = np.asarray(polygon(TILE, s, points), float) / 255
-                light += shard[..., None] * (colour if i % 3 else 1)
-            # Nothing may reach a frame's edge, or it shows in the frame beside it.
-            edge = np.minimum.reduce([x, y, UNITS[0] - x, UNITS[1] - y])
-            light *= np.clip(edge / 8, 0, 1)[..., None]
-            bright = light.max(-1)
-            alpha = np.clip(bright, 0, 1)
-            rgb = np.where(bright[..., None] > 1e-3, np.clip(light, 0, None) / np.maximum(bright, 1e-3)[..., None], colour)
-            # Where the light is brighter than white can show, it goes to white.
-            rgb += (1 - rgb) * np.clip((bright - 1) / 1.2, 0, 1)[..., None]
-            row, col = divmod(f, ACROSS)
-            at = np.s_[row * TILE[1]:(row + 1) * TILE[1], col * TILE[0]:(col + 1) * TILE[0]]
-            sheet[at] = np.concatenate([np.clip(rgb * 255, 0, 255), alpha[..., None] * 255], -1).astype(np.uint8)
-        save(name, Image.fromarray(sheet, "RGBA"))
+    skin, edge = (92, 118, 127), (9, 13, 16)
+    palm = [(36, 130, 20), (62, 127, 22), (88, 132, 19), (92, 156, 18), (64, 166, 34), (42, 156, 18), (36, 130, 20)]
+    wrist, thumb = [(64, 160, 32), (66, 200, 29)], [(88, 160, 17), (114, 142, 13), (130, 118, 10.5)]
+    fingers = [([(27, 134, 11), (15, 106, 10), (9, 86, 8.5)], skin),
+               ([(45, 126, 12), (36, 86, 11), (32, 54, 9.5)], skin),
+               ([(67, 122, 12), (64, 76, 11.5), (63, 36, 10)], SHELL),
+               ([(90, 126, 12), (98, 84, 11), (102, 47, 9.5)], ORANGE)]
+    hand = Image.new("RGBA", size, (0, 0, 0, 0))
+    # Each finger has a dark edge, which is what keeps it apart from the next.
+    for points, colour in fingers:
+        put(hand, edge, mask(size, limb([(x, y, r + 1.8) for x, y, r in points])))
+        put(hand, colour, mask(size, limb(points)))
+    # The rest is one shape over the knuckles, blurred and cut again to round the corners where its parts meet.
+    whole = Image.new("L", size)
+    for part in (palm, wrist, thumb):
+        whole = ImageChops.lighter(whole, mask(size, limb(part)))
+    put(hand, skin, whole.filter(ImageFilter.GaussianBlur(9)).point([max(0, min(255, (v - 118) * 13)) for v in range(256)]))
+    save("hand", bleed(hand, skin))
 
 
 def glyphs():
     """The song list's icons: one for each buff a dance gives, the lock, and a plus and a tick for the
-    setlist. All are white, for a tint."""
+    setlist. Then the headphones of How to play. All are white, for a tint."""
     size, k = (64, 64), 64 / 32 * OVER
 
     def glyph(name, draw):
@@ -362,10 +376,17 @@ def glyphs():
     def tick(d):
         shape(d, [(3.5, 16.5), (7.1, 12.9), (13, 18.8), (24.9, 6.9), (28.5, 10.5), (13, 26)])
 
+    def headphones(d):
+        round_(d, 16, 16, 13)
+        round_(d, 16, 16, 10, 0)
+        box(d, 0, 17, 32, 32, 0)
+        for x in (2.5, 22.5):
+            d.rounded_rectangle([x * k, 16 * k, (x + 7) * k, 28 * k], radius=2.4 * k, fill=255)
+
     for name, draw in (("accuracy", accuracy), ("damage", damage), ("damagereduction", shield),
                        ("armourpenetration", penetration), ("suppression", suppression),
                        ("actionpoints", hourglass), ("criticalchance", star), ("lock", lock),
-                       ("plus", plus), ("tick", tick)):
+                       ("plus", plus), ("tick", tick), ("headphones", headphones)):
         glyph(name, draw)
 
 
@@ -390,7 +411,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--art", type=pathlib.Path, help="folder of the GFL2 pictures, to make those again")
     options = parser.parse_args()
-    for part in (frame, cones, notes, lights, curtain, bursts, glyphs):
+    for part in (frame, cones, notes, lights, air, curtain, hands, glyphs):
         part()
     if options.art:
         art(options.art)

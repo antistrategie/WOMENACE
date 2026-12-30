@@ -9,11 +9,16 @@ namespace WOMENACE.Code;
 //
 //   {"verb":"Rhythm.Open","mutate":true}                                  the song list
 //   {"verb":"Rhythm.Enter","mutate":true} and Rhythm.Leave                in and out behind the curtain
-//   {"verb":"Rhythm.HowTo","mutate":true}                                 how to play
+//   {"verb":"Rhythm.HowTo","args":[2],"mutate":true}                      a page of how to play, the first by itself
+//   {"verb":"Rhythm.Settings","mutate":true}
 //   {"verb":"Rhythm.Play","args":["what_am_i_fighting_for"],"mutate":true}
 //   {"verb":"Rhythm.Auto","args":["what_am_i_fighting_for",110000,10,0.98],"mutate":true}
 //       plays itself from 110 s in, with a 10 ms spread, hitting 98 notes in 100. A fifth argument of true
 //       keeps the score as the player's
+//   {"verb":"Rhythm.Maps","mutate":true}                                  the player's own songs, and what is in their folder
+//   {"verb":"Rhythm.ChooseMap","args":[0,1],"mutate":true}                the second map of the first file
+//   {"verb":"Rhythm.ScrollMaps","args":[200],"mutate":true}
+//   {"verb":"Rhythm.AutoMap","args":[0,1,60000,10,0.98],"mutate":true}    plays that map by itself, as Auto does a song
 //   {"verb":"Rhythm.UnlockAll","mutate":true}                             every song can be played until the game is shut
 //   {"verb":"Rhythm.Partner","args":["belka"],"mutate":true}              who dances beside Yoohee
 //   {"verb":"Rhythm.State"}                                               the run, the clock and the frame rate
@@ -44,10 +49,24 @@ public static class Rhythm
     }
 
     [MutatingVerb]
-    public static object HowTo()
+    public static object HowTo(int page = 1)
     {
-        RhythmSystem.Instance?.Open()?.ShowHowTo();
-        return new { ok = RhythmView.Current?.Screen == "howto" };
+        var view = RhythmSystem.Instance?.Open();
+        switch (page)
+        {
+            case 2: view?.ShowTiming(); break;
+            case 3: view?.ShowScoring(); break;
+            default: view?.ShowHowTo(); break;
+        }
+        return new { ok = view != null, screen = view?.Screen };
+    }
+
+    [MutatingVerb]
+    public static object Settings()
+    {
+        var view = RhythmSystem.Instance?.Open();
+        view?.ShowSettings();
+        return new { ok = view != null, screen = view?.Screen };
     }
 
     [MutatingVerb]
@@ -66,11 +85,58 @@ public static class Rhythm
 
     private static object Start(string song, double from, Func<RhythmChart, RhythmRun, IRhythmKeys> player, bool counts = false)
     {
+        if (RhythmSongs.Find(song) is not { } found)
+            return new { error = $"no song '{song}'" };
         var view = RhythmSystem.Instance?.Open();
         if (view == null)
             return new { error = "the rhythm game did not open, see the log" };
-        view.Play(song, from, player, counts);
+        view.Play(found, from, player, counts);
         return new { ok = true, phase = view.Run.Phase.ToString() };
+    }
+
+    // The folder is read behind the frames, so a second call shows what has been found since the first.
+    [MutatingVerb]
+    public static string Maps()
+    {
+        var view = RhythmSystem.Instance?.Open();
+        if (view == null)
+            return "the rhythm game did not open, see the log";
+        view.ShowTab(maps: true);
+        var lines = new List<string> { $"{OsuList.FolderPath}, chosen {view.Maps.Song?.Map.Name ?? "-"}" };
+        foreach (var file in OsuList.Files)
+        {
+            lines.Add($"{file.Name}: {file.Trouble}");
+            foreach (var map in file.Maps)
+                lines.Add(FormattableString.Invariant($"  {map.Title} / {map.Artist} / {map.Name}: {map.NotesPerSecond:F2} notes a second, {map.LastEnd / 1000.0:F0} s, {map.Speed.Slowest:F1} to {map.Speed.Fastest:F1} BPM, shift {map.Shift:F2}, volume {map.Heard?.Volume:F2}, colour {map.Look?.Colour}"));
+        }
+        return string.Join('\n', lines);
+    }
+
+    [MutatingVerb]
+    public static object ChooseMap(int file, int map)
+    {
+        if (RhythmView.Current is not { } view || file >= OsuList.Files.Count || map >= OsuList.Files[file].Maps.Count)
+            return new { error = "not open, or there is no such map" };
+        view.ShowTab(maps: true);
+        view.Maps.Choose(OsuList.Files[file].Maps[map]);
+        return new { ok = true, song = view.Maps.Song?.Title };
+    }
+
+    [MutatingVerb]
+    public static object ScrollMaps(float by)
+    {
+        RhythmView.Current?.Maps.Scroll(by);
+        return new { ok = true };
+    }
+
+    [MutatingVerb]
+    public static object AutoMap(int file, int map, double from = 0, double spread = 0, double skill = 1, bool counts = false)
+    {
+        var chosen = ChooseMap(file, map);
+        if (RhythmView.Current is not { Maps.Song: { } song } view)
+            return chosen;
+        view.Play(song, from, (chart, run) => new AutoPlayer(chart, run, spread, skill), counts);
+        return new { ok = true, song = song.Title, map = song.Map.Name };
     }
 
     [MutatingVerb]

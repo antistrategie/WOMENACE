@@ -8,7 +8,7 @@ namespace WOMENACE.Code;
 //   {"verb":"Dances.State"}                                         the setlist and how far through it she is
 //   {"verb":"Dances.Toggle","args":["one_hit_kill"],"mutate":true}  puts a song in the setlist or takes it out
 //   {"verb":"Dances.Clear","args":["one_hit_kill",93,true],"mutate":true}
-//       keeps a score as the player's best, with a full combo or without
+//       clears a song in this campaign and keeps the score as the player's best, with a full combo or without
 //   {"verb":"Dances.Show","args":["one_hit_kill"],"mutate":true}    the effects, the song and its card, without the dance.
 //       The light round her goes out at once unless she has what the dance gives.
 //   {"verb":"Dances.Skip","mutate":true}                            skips the song that is on
@@ -24,8 +24,9 @@ public static class Dances
         var state = system.Context.State.Get<DanceState>();
         return new
         {
-            songs = setlist.Songs.Select(song => $"{song.Id} {RhythmSongs.BuffOf(song)} strength {RhythmScores.Player.Strength(song)}, "
+            songs = setlist.Songs.Select(song => $"{song.Id} {RhythmSongs.BuffOf(song)} strength {RhythmScores.Player.DanceStrength(song)}, "
                 + $"{RhythmScores.Player.Turns(song)} turn(s), {(setlist.IsOpen(song) ? "open" : "danced")}").ToArray(),
+            cleared = state.Cleared.ToArray(),
             chosen = state.Setlist.ToArray(),
             last = state.Last,
             lastRound = state.LastRound,
@@ -39,7 +40,9 @@ public static class Dances
     [MutatingVerb]
     public static object Toggle(string song)
     {
-        if (DanceSystem.Instance is not { } system || RhythmSongs.Find(song) is not { } found)
+        if (DanceSystem.Instance is not { } system)
+            return new { error = "no dance system" };
+        if (RhythmSongs.Find(song) is not { } found)
             return new { error = $"no song '{song}'" };
         var setlist = system.SetlistOf(DanceSystem.HiredLeader());
         var refusal = setlist.Refusal(found);
@@ -50,8 +53,11 @@ public static class Dances
     [MutatingVerb]
     public static object Clear(string song, double score, bool fullCombo = false)
     {
+        if (DanceSystem.Instance is not { } system)
+            return new { error = "no dance system" };
         if (RhythmSongs.Find(song) is not { } found)
             return new { error = $"no song '{song}'" };
+        system.SetlistOf(DanceSystem.HiredLeader()).Clear(found);
         RhythmScores.Player.Add(found, new RhythmBest(score, fullCombo));
         return new { best = RhythmScores.Player.Of(found)?.ToString(), strength = RhythmScores.Player.Strength(found) };
     }
@@ -59,7 +65,9 @@ public static class Dances
     [MutatingVerb]
     public static object Show(string song)
     {
-        if (DanceSystem.Instance is not { } system || RhythmSongs.Find(song) is not { } found)
+        if (DanceSystem.Instance is not { } system)
+            return new { error = "no dance system" };
+        if (RhythmSongs.Find(song) is not { } found)
             return new { error = $"no song '{song}'" };
         if (Il2CppMenace.Tactical.TacticalManager.Get()?.GetActiveActor() is not { } actor)
             return new { error = "no active unit" };

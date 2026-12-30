@@ -1,7 +1,7 @@
 using WOMENACE.Code;
 
 // Plays every song with made-up players, to hold the life numbers to what they are for: pressing
-// without listening always fails, someone who hits four notes in five gets through, and on an easy
+// without listening always fails, someone who hits four notes in five gets through, and on a beginner
 // song so does someone who hits two in three.
 internal static class Simulation
 {
@@ -34,8 +34,8 @@ internal static class Simulation
             Player("all four on every half beat", random => Mash(chart, OnBeats(song, random, 2)), 0, 0);
             Player("right rhythm, random lane", random => WrongLanes(chart, random), 0, 0);
             // Someone new, whose timing is loose as well.
-            var easy = chart.Difficulty == RhythmDifficulty.Easy;
-            Player("hits 67%, spread 60 ms", random => Hands(chart, random, 0.67, 60), easy ? 0.85 : 0, easy ? 1 : 0.1);
+            var beginner = chart.Difficulty == RhythmDifficulty.Beginner;
+            Player("hits 67%, spread 60 ms", random => Hands(chart, random, 0.67, 60), beginner ? 0.85 : 0, beginner ? 1 : 0.1);
             Player("hits 80%, spread 35 ms", random => Hands(chart, random, 0.80, 35), 0.7, 1);
             Player("hits 88%, spread 30 ms", random => Hands(chart, random, 0.88, 30), 0.97, 1);
             Player("hits 97%, spread 18 ms", random => Hands(chart, random, 0.97, 18), 1, 1);

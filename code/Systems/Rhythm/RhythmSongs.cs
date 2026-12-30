@@ -22,10 +22,10 @@ internal static class RhythmSongs
         (RhythmBuff.Accuracy, "1_2_beat", "chronos"),
         (RhythmBuff.Damage, "one_hit_kill", "pretty_pretty_spark"),
         (RhythmBuff.DamageReduction, "what_am_i_fighting_for", "tragedy_eternity"),
-        (RhythmBuff.ArmourPenetration, "crazy", "chewingood"),
+        (RhythmBuff.ArmourPenetration, "pit_a_pet", "chewingood"),
         (RhythmBuff.Suppression, "youre_under_arrest", "overcome_me"),
-        (RhythmBuff.ActionPoints, "pit_a_pet", "under_construxion"),
-        (RhythmBuff.CriticalChance, "all_the_time", "exitium_extended"),
+        (RhythmBuff.ActionPoints, "crazy", "under_construxion"),
+        (RhythmBuff.CriticalChance, "all_the_time", "invisible_frenzy"),
     };
 
     private static IReadOnlyList<RhythmPair> _pairs;
@@ -52,9 +52,12 @@ internal static class RhythmSongs
 
     internal static string ClipName(RhythmSong song) => "rhythm__" + song.Id;
 
-    // What the stage's screen shows for it, which is a file beside the song's own.
+    // What the stage's screen shows for it, which is a file beside the song's own. One of the player's own songs
+    // has it from being heard, and null before then.
     internal static RhythmScreenData LoadScreen(RhythmSong song)
     {
+        if (song.Map is { } map)
+            return map.Heard is { } heard ? (map.Look ?? OsuLook.Plain).Screen(heard) : null;
         using var file = Assembly.GetExecutingAssembly().GetManifestResourceStream(ScreenPrefix + song.Id)
             ?? throw new FileNotFoundException($"no screen for {song.Id}");
         return new RhythmScreenData(file);

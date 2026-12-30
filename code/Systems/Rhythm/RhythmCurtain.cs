@@ -5,6 +5,7 @@ using Jiangyu.Game.Ui;
 using Jiangyu.Sdk;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static WOMENACE.Code.RhythmMesh;
 
 namespace WOMENACE.Code;
 
@@ -63,9 +64,6 @@ internal sealed class RhythmCurtain
         _root.SetVisible(false);
     }
 
-    private static void Draw(VisualElement element, Action<MeshGenerationContext> paint)
-        => element.generateVisualContent += DelegateSupport.ConvertDelegate<Il2CppSystem.Action<MeshGenerationContext>>(paint);
-
     internal void Begin(RhythmStaging staging)
     {
         _staging = staging;
@@ -122,15 +120,6 @@ internal sealed class RhythmCurtain
         if (lit < _name.Length)
             _text.Append("<color=#FFFFFF00>").Append(_name, lit, _name.Length - lit).Append("</color>");
         _title.text = _text.ToString();
-    }
-
-    private static Vertex Corner(float x, float y, Color32 colour)
-    {
-        var vertex = new Vertex { tint = colour };
-        vertex.position.x = x;
-        vertex.position.y = y;
-        vertex.position.z = Vertex.nearZ;
-        return vertex;
     }
 
     // The triangles are always the same ones. The panel draws only those whose corners go clockwise, which

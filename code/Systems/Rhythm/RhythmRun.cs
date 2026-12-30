@@ -1,4 +1,3 @@
-using Jiangyu.Sdk;
 using UnityEngine;
 
 namespace WOMENACE.Code;
@@ -28,18 +27,15 @@ internal sealed class RhythmRun
     private const double FadeSeconds = 1.2;
     // The most the music is slowed as it winds down.
     private const float WindDown = 0.6f;
-    internal const float SoundVolume = 0.5f;
 
-    private readonly ModContext _context;
     private readonly RhythmAudio _audio;
     private readonly IRhythmKeys _keys;
-    private readonly AudioClip _clip;
+    private readonly RhythmMusic _music;
     private readonly AudioClip _sound;
     private readonly double _opening;
     private readonly List<RhythmKeyEvent> _events = new();
     private double _paused;
     private double _fadeFrom;
-    private bool _missing;
 
     internal RhythmSong Song { get; }
     internal RhythmChart Chart { get; }
@@ -49,38 +45,30 @@ internal sealed class RhythmRun
     // How late the player's presses usually are, below nought for early, which they are judged without.
     internal double PressOffset { get; }
     internal RhythmPhase Phase { get; private set; } = RhythmPhase.Loading;
-    internal int Pauses { get; private set; }
     // Where the song is as the player hears it, in milliseconds.
     internal double Time { get; private set; }
     // The same in beats, from the song's first.
     internal double Beat => Song.Tempo.BeatAt(Time);
     internal double PausedAt => _paused;
-    internal bool Missing => _missing;
+    internal bool Missing => _music.Missing;
 
     // Lane keys as they go down and up, for the field to light.
     internal event Action<int, bool> KeyChanged;
 
     // Sound is what a press plays, or null for none.
-    internal RhythmRun(ModContext context, RhythmAudio audio, IRhythmKeys keys, RhythmSong song, RhythmChart chart, double offset,
+    internal RhythmRun(RhythmAudio audio, IRhythmKeys keys, RhythmMusic music, RhythmChart chart, double offset,
         double pressOffset, double from = 0, AudioClip sound = null)
     {
-        _context = context;
         _audio = audio;
         _keys = keys;
         Offset = offset;
         PressOffset = pressOffset;
         _sound = sound;
-        Song = song;
+        Song = music.Song;
+        _music = music;
         Chart = chart;
         Judge = new RhythmJudge(chart);
         Time = _opening = chart.Opening(from);
-        _clip = context.Assets.Load<AudioClip>(RhythmSongs.ClipName(song));
-        if (_clip == null)
-        {
-            context.Log.Warn($"rhythm: clip {RhythmSongs.ClipName(song)} is not in the mod bundles");
-            _missing = true;
-            Phase = RhythmPhase.Done;
-        }
     }
 
     internal void Tick()
@@ -91,14 +79,13 @@ internal sealed class RhythmRun
         switch (Phase)
         {
             case RhythmPhase.Loading:
-                if (_clip.loadState == AudioDataLoadState.Failed)
+                var ready = _music.Ready(_audio);
+                if (_music.Missing)
                 {
-                    _context.Log.Warn($"rhythm: {_clip.name} did not load");
-                    _missing = true;
                     Phase = RhythmPhase.Done;
                     return;
                 }
-                if (!_audio.Load(_clip) || !_audio.Ready)
+                if (!ready || !_audio.Ready)
                     return;
                 Start(Time);
                 Phase = RhythmPhase.Playing;
@@ -116,7 +103,7 @@ internal sealed class RhythmRun
         }
         // Keys that go down together make one sound between them.
         if (_sound != null && _events.Any(key => key.Down))
-            _audio.Strike(_sound, SoundVolume * PlayerSettingsSystem.RhythmHitVolume / 100f);
+            _audio.Strike(_sound);
         foreach (var key in _events)
         {
             KeyChanged?.Invoke(key.Slot, key.Down);
@@ -154,7 +141,7 @@ internal sealed class RhythmRun
     // Where the song is, as the player hears it, at a moment of the stopwatch.
     internal double SongTime(double stopwatch) => _audio.At(stopwatch) - Offset;
 
-    private void Start(double at) => _audio.Play(_clip, (at + Offset) / 1000, Song.Volume);
+    private void Start(double at) => _audio.Play(_music.Clip, (at + Offset) / 1000, Song.Volume);
 
     private void BeginFade(RhythmPhase phase, double now)
     {
@@ -171,7 +158,6 @@ internal sealed class RhythmRun
         // Paused again on the way back, the place to come back to is still the first one.
         if (Phase == RhythmPhase.Playing)
             _paused = Math.Max(Time, _opening);
-        Pauses++;
         _audio.Stop();
         Time = _paused;
         Phase = RhythmPhase.Paused;

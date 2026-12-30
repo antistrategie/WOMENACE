@@ -7,9 +7,10 @@ namespace WOMENACE.Code;
 // The most a player has done on a song. A full combo counts on any run, not only the best one.
 internal readonly record struct RhythmBest(double Score, bool FullCombo);
 
-// The player's best on every song they have cleared. It is theirs and not a campaign's, so a new
-// campaign does not ask for the songs again. The file has a line for each: the song, the score, and
-// "full" after a full combo.
+// The player's best on every song they have cleared. It is theirs and not a campaign's, so no score has to
+// be got twice. What a campaign asks for is in DanceState. A song from osu! is kept under a name made from its
+// map, so it is the same song wherever its file is. The file has a line for each song: its name, the
+// score, and "full" after a full combo.
 internal sealed class RhythmScores
 {
     // The score on a dance's easier song that unlocks its harder one.
@@ -38,12 +39,17 @@ internal sealed class RhythmScores
     internal static RhythmScores Player
         => _player ??= new RhythmScores(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "UserData", "womenace-rhythm-scores")));
 
-    internal RhythmBest? Of(RhythmSong song) => _bests.TryGetValue(song.Id, out var best) ? best : null;
+    internal RhythmBest? Of(RhythmSong song) => Of(song.Id);
+
+    internal RhythmBest? Of(string song) => _bests.TryGetValue(song, out var best) ? best : null;
 
     // How strong the player's best on a song makes its dance, or 0 before it is cleared. Yoohee knows the
-    // first song from the start, so she has a dance for her first mission.
+    // first song from the start, so that one is worth something without a score.
     internal int Strength(RhythmSong song)
         => Of(song) is { } best ? RhythmStrength.Of(best.Score, song.Chart.Difficulty) : song == RhythmSongs.All[0] ? 1 : 0;
+
+    // How strong she dances a song that this campaign has cleared. One without a score still gives the least.
+    internal int DanceStrength(RhythmSong song) => Math.Max(1, Strength(song));
 
     internal int Turns(RhythmSong song) => RhythmStrength.Turns(Of(song) is { FullCombo: true });
 

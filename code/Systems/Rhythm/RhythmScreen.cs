@@ -1,9 +1,9 @@
-using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Jiangyu.Game.Ui;
 using Jiangyu.Sdk;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static WOMENACE.Code.RhythmMesh;
 
 namespace WOMENACE.Code;
 
@@ -26,7 +26,8 @@ internal sealed class RhythmScreen
     private const double Dim = 0.6;
     // A bar goes up at once and comes down slowly, in its whole height a second.
     private const double Rise = 45, Fall = 1.8;
-    private const double PaintSeconds = 1 / 60.0;
+    // A song runs far faster than what is behind the lanes needs to be seen to move.
+    internal const double PaintSeconds = 1 / 60.0;
 
     private readonly ModContext _context;
     private readonly VisualElement _back, _bars, _cover, _dark;
@@ -51,18 +52,26 @@ internal sealed class RhythmScreen
     // How far the screen is on, 0 to 1.
     internal double Power => _power;
 
-    private static void Draw(VisualElement element, Action<MeshGenerationContext> paint)
-        => element.generateVisualContent += DelegateSupport.ConvertDelegate<Il2CppSystem.Action<MeshGenerationContext>>(paint);
-
     internal void Show(RhythmSong song)
     {
         if (song == _song)
             return;
         _song = song;
-        _data = RhythmSongs.LoadScreen(song);
-        _levels = new double[_data.Bars];
-        if (RhythmSongList.Cover(_context, song) is { } cover)
+        _data = null;
+        var cover = RhythmSongList.Cover(_context, song);
+        _cover.SetVisible(cover != null);
+        if (cover != null)
             _cover.style.backgroundImage = new StyleBackground(cover);
+        Fill();
+    }
+
+    // A song of the player's own is still being listened to while its name is up.
+    private void Fill()
+    {
+        _data = RhythmSongs.LoadScreen(_song);
+        if (_data == null)
+            return;
+        _levels = new double[_data.Bars];
         var grey = _data.Cover / 255f;
         _cover.style.unityBackgroundImageTintColor = new Color { r = grey, g = grey, b = grey, a = 1f };
         _back.MarkDirtyRepaint();
@@ -81,6 +90,8 @@ internal sealed class RhythmScreen
     // are up and pulse the beat, both 0 to 1.
     internal void Tick(bool on, double milliseconds, double pulse, double lit, double now, double step)
     {
+        if (on && _data == null && _song != null)
+            Fill();
         on &= _data != null && PlayerSettingsSystem.RhythmStageScreen;
         _power += ((on ? 1 : 0) - _power) * (1 - Math.Exp(-step * 6));
         // The panel blends in linear light, so what is left of the brightness is given as light.
@@ -95,7 +106,6 @@ internal sealed class RhythmScreen
                 : Math.Max(level, _levels[i] - step * Fall);
         }
         RhythmField.SetScale(_cover, (float)(1 + 0.02 * pulse));
-        // A song runs far faster than bars need to be seen to move.
         if (now - _painted < PaintSeconds)
             return;
         _painted = now;
@@ -105,16 +115,7 @@ internal sealed class RhythmScreen
     private static Color32 Solid(System.Numerics.Vector3 colour, byte alpha = 255)
         => new() { r = (byte)colour.X, g = (byte)colour.Y, b = (byte)colour.Z, a = alpha };
 
-    private static Vertex Corner(float x, float y, Color32 colour)
-    {
-        var vertex = new Vertex { tint = colour };
-        vertex.position.x = x;
-        vertex.position.y = y;
-        vertex.position.z = Vertex.nearZ;
-        return vertex;
-    }
-
-    private static void Box(Il2CppStructArray<Vertex> vertices, Il2CppStructArray<ushort> indices, int firstVertex, int firstIndex,
+    private static void Box(Span<Vertex> vertices, Span<ushort> indices, int firstVertex, int firstIndex,
         float x, float y, float width, float height, Color32 colour)
     {
         vertices[firstVertex] = Corner(x, y, colour);
@@ -122,15 +123,6 @@ internal sealed class RhythmScreen
         vertices[firstVertex + 2] = Corner(x + width, y + height, colour);
         vertices[firstVertex + 3] = Corner(x, y + height, colour);
         Turn(indices, firstIndex, firstVertex, firstVertex + 1, firstVertex + 2, firstVertex + 3);
-    }
-
-    // The two triangles of a box, whose corners are given clockwise.
-    private static void Turn(Il2CppStructArray<ushort> indices, int at, int a, int b, int c, int d)
-    {
-        indices[at] = indices[at + 5] = (ushort)a;
-        indices[at + 1] = (ushort)b;
-        indices[at + 2] = indices[at + 3] = (ushort)c;
-        indices[at + 4] = (ushort)d;
     }
 
     // The song's colours, blended from corner to corner, with the dark threads between the lamps.
@@ -142,8 +134,10 @@ internal sealed class RhythmScreen
         int wide = _data.Across, high = _data.Down;
         int columns = (int)(rect.width / Weave), rows = (int)(rect.height / Weave);
         int vertexCount = wide * high + (columns + rows) * 4, indexCount = ((wide - 1) * (high - 1) + columns + rows) * 6;
-        var vertices = new Il2CppStructArray<Vertex>(vertexCount);
-        var indices = new Il2CppStructArray<ushort>(indexCount);
+        var vertexArray = new Il2CppStructArray<Vertex>(vertexCount);
+        var indexArray = new Il2CppStructArray<ushort>(indexCount);
+        Span<Vertex> vertices = vertexArray.AsSpan();
+        Span<ushort> indices = indexArray.AsSpan();
         for (var y = 0; y < high; y++)
             for (var x = 0; x < wide; x++)
                 vertices[y * wide + x] = Corner(rect.width * x / (wide - 1), rect.height * y / (high - 1), Solid(_data.Colour(x, y)));
@@ -161,8 +155,8 @@ internal sealed class RhythmScreen
         for (var i = 0; i < rows; i++, vertex += 4, index += 6)
             Box(vertices, indices, vertex, index, 0, i * Weave, rect.width, Thread, thread);
         var mesh = context.Allocate(vertexCount, indexCount, null);
-        mesh.SetAllVertices(vertices);
-        mesh.SetAllIndices(indices);
+        mesh.SetAllVertices(vertexArray);
+        mesh.SetAllIndices(indexArray);
     }
 
     // Every cell of every bar, lit or not. A cell is a solid colour, mixed here with what is behind it,
@@ -180,6 +174,9 @@ internal sealed class RhythmScreen
         }
         var colour = new System.Numerics.Vector3(_song.Colour.Red, _song.Colour.Green, _song.Colour.Blue);
         var white = new System.Numerics.Vector3(255f);
+        // Taken once, because the arrays ask the engine for their place each time they are written to.
+        Span<Vertex> vertices = _vertices.AsSpan();
+        Span<ushort> indices = _indices.AsSpan();
         var cell = 0;
         foreach (var left in new[] { true, false })
         {
@@ -198,7 +195,7 @@ internal sealed class RhythmScreen
                     var lamp = System.Numerics.Vector3.Lerp(colour * (0.6f + 0.3f * row / rows), white, Glint * top);
                     var behind = _data.ColourAt((x + BarWidth / 2) / rect.width, (y + CellHeight / 2) / rect.height);
                     var shown = System.Numerics.Vector3.Lerp(System.Numerics.Vector3.Lerp(behind, colour, Unlit), lamp, Lit * lit);
-                    Box(_vertices, _indices, cell * 4, cell * 6, x, y, BarWidth, CellHeight, Solid(shown));
+                    Box(vertices, indices, cell * 4, cell * 6, x, y, BarWidth, CellHeight, Solid(shown));
                 }
             }
         }

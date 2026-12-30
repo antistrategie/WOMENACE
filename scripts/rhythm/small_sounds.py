@@ -3,16 +3,15 @@
 # dependencies = ["numpy"]
 # ///
 """Makes the rhythm game's own small sounds under assets/audio/rhythm: the tick its buttons make,
-tick.ogg, and the two sounds a hit can have, hit_clap.wav and hit_glass.wav.
+tick.ogg, and the sounds a hit can have, hit_<name>.wav.
 
-    uv run scripts/rhythm/small_sounds.py <Clap_rr1.wav> <glass_005.ogg>
+    uv run scripts/rhythm/small_sounds.py <osu-resources>
 
-Both hits are cut from recordings anyone may use for anything (CC0). The clap is
-"Idiophones/Struck Idiophones/Claps/Clap_rr1.wav" of the Versilian Community Sample Library
-(github.com/sgossner/VCSL), and the glass is glass_005.ogg of Kenney's Interface Sounds (kenney.nl).
+The hits are cut from the samples of osu! (github.com/ppy/osu-resources), which are licensed under
+CC BY-NC 4.0. They may only be used in something that is not sold, and the README credits them.
 
 A hit has to be heard as the key goes down and be gone before the next one, so each is cut to start
-on its attack and faded out in about a tenth of a second. Both are as loud as each other to the ear.
+on its attack and faded out in about a tenth of a second. All are as loud as each other to the ear.
 They are written at 96 kHz, which the compile keeps uncompressed, with nothing to decode between the
 press and the sound.
 """
@@ -28,21 +27,29 @@ RATE = 48000
 FINE = 96000
 # The loudest 50 ms of a hit, as an A-weighted level.
 LOUDNESS = 0.1151
+SAMPLES = "osu.Game.Resources/Samples/Gameplay"
+# What each hit is cut from, how many seconds of it are kept and the lowest pitch left in, in Hz.
+HITS = {
+    "click": ("ArgonPro/normal-hitnormal.wav", 0.06, 120),
+    "clap": ("normal-hitclap.wav", 0.13, 200),
+    "tick": ("Argon/soft-hitnormal.wav", 0.1, 300),
+    "rim": ("Argon/taiko-normal-hitclap.wav", 0.11, 200),
+}
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 2:
         sys.exit(__doc__)
     # A soft knock with a little ring to it.
     at = np.arange(int(0.12 * RATE)) / RATE
     write("tick", 0.45 * np.sin(2 * np.pi * (420 + 900 * np.exp(-at / 0.006)) * at) * np.exp(-at / 0.018), RATE)
-    write("hit_clap", hit(sys.argv[1], 0.13, 250), FINE)
-    write("hit_glass", hit(sys.argv[2], 0.09, 150), FINE)
+    for name, (sample, seconds, lowest) in HITS.items():
+        write("hit_" + name, hit(pathlib.Path(sys.argv[1]) / SAMPLES / sample, seconds, lowest), FINE)
 
 
 def hit(source, seconds, lowest):
     """The first moments of a recording from its attack on, without what lies under the lowest pitch."""
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", source, "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"],
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(source), "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"],
                          capture_output=True, check=True).stdout
     sound = np.frombuffer(raw, np.float32).astype(float)
     level = np.abs(sound)

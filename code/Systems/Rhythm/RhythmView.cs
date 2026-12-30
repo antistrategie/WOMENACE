@@ -20,7 +20,7 @@ namespace WOMENACE.Code;
 internal sealed class RhythmView
 {
     private const float SlowestNotes = 1f, FastestNotes = 12f, SpeedStep = 0.1f;
-    private const int OffsetStep = 1, OffsetReach = 500;
+    private const int OffsetStep = 1;
     // A step button that is held down goes on by itself, in milliseconds.
     private const long RepeatAfter = 350, RepeatEvery = 45;
     // The least time between two sounds of the buttons, in seconds.
@@ -32,7 +32,7 @@ internal sealed class RhythmView
     private const double FullHeat = 120;
     private const float ClickVolume = 0.5f, ConeVolume = 0.35f;
     private const int VolumeStep = 5, LoudestMusic = 150, LoudestHits = 200;
-    private static readonly string[] HitSounds = { "clap", "glass" };
+    private static readonly string[] HitSounds = { "click", "clap", "tick", "rim" };
 
     private static RhythmView _open;
 
@@ -43,10 +43,13 @@ internal sealed class RhythmView
     private readonly RhythmBackdrop _backdrop;
     private readonly RhythmPreview _preview;
     private readonly RhythmSongList _songs;
+    // The player's own songs, in the dances' place while their tab is up.
+    private readonly OsuList _maps;
     private readonly AudioClip _click;
     private readonly Dictionary<string, AudioClip> _hits = new(StringComparer.Ordinal);
     private readonly RhythmScores _scores;
     // Null when there is no Yoohee to choose one for.
+    private readonly DanceSetlist _dances;
     private readonly RhythmSetlist _setlist;
     private readonly Dictionary<string, VisualElement> _screens = new(StringComparer.Ordinal);
     // The buttons the arrow keys go between on a screen, and what each does.
@@ -56,11 +59,15 @@ internal sealed class RhythmView
     private readonly bool _cursor;
     private RhythmInput _input;
     private RhythmRun _run;
+    private RhythmMusic _music;
     private RhythmField _field;
     private RhythmResult _result;
     private RhythmHowTo _howTo;
+    private RhythmTiming _timing;
+    private RhythmSample _sample;
     private Func<RhythmChart, RhythmRun, IRhythmKeys> _player;
     private string _screen;
+    private readonly RhythmRepeat _down = new(), _across = new();
     private int _listening = -1, _menuAt;
     private double _introUntil = double.NaN, _clicked, _struck;
     private bool _closed, _escapeTaken, _soundsLoaded;
@@ -80,7 +87,12 @@ internal sealed class RhythmView
     internal bool Held { get; set; }
     // Where the song that plays in the list is, in beats, and NaN when none does.
     internal double Beat => _preview.Beat;
-    internal double Bpm => _songs.Song.Tempo.Bpm;
+    internal double Bpm => Shown.Tempo.Bpm;
+    // The chosen song, which is none while the player has no songs of their own to choose.
+    private RhythmSong Song => _maps is { Visible: true } ? _maps.Song : _songs.Song;
+    // The song whose colours and notes are shown, which there always is.
+    private RhythmSong Shown => Song ?? _songs.Song;
+    internal OsuList Maps => _maps;
 
     // Opens the game in its place in the layout. It takes the audio, and shuts that as well if it cannot
     // open. Leave is asked for when the player wants to go, and left is called once it is shut.
@@ -121,19 +133,14 @@ internal sealed class RhythmView
                 context.Log.Warn($"rhythm: clip rhythm__hit_{name} is not in the mod bundles");
         }
         _scores = RhythmScores.Player;
-        foreach (var name in new[] { "songs", "howto", "scoring", "settings", "stage", "pause", "failed", "result" })
+        _dances = setlist;
+        foreach (var name in new[] { "songs", "howto", "timing", "scoring", "settings", "stage", "pause", "failed", "result" })
             _screens[name] = Find("wm-rhythm-" + name);
         _backdrop = new RhythmBackdrop(context, _root);
         _preview = new RhythmPreview(context, audio);
-        _songs = new RhythmSongList(context, Find("wm-rhythm-list"), _scores, setlist, () =>
-        {
-            Click();
-            _preview.Play(_songs.Song);
-            _setlist?.Refresh();
-            ShowPlayable();
-        }, SetlistChanged);
-        Find("wm-rhythm-setlist").SetVisible(setlist != null);
-        Find("wm-rhythm-setlist-hint").SetVisible(setlist != null);
+        _songs = new RhythmSongList(context, Find("wm-rhythm-list"), _scores, setlist, SongChanged, SetlistChanged);
+        RhythmMusic.Sweep();
+        _maps = new OsuList(context, name => Find("wm-rhythm-" + name), _scores, SongChanged);
         if (setlist != null)
             _setlist = new RhythmSetlist(context, _root, setlist, _songs, _songs.Pick, SetlistChanged);
         Bind();
@@ -146,6 +153,17 @@ internal sealed class RhythmView
 
     private VisualElement Find(string name)
         => UI.Find(_root, UiSelector.Name(name)) ?? throw new InvalidOperationException($"no element {name}");
+
+    // Another song or map has been chosen, or there is none any more.
+    private void SongChanged()
+    {
+        if (_screen != "songs")
+            return;
+        Click();
+        _preview.Play(Song);
+        _setlist?.Refresh();
+        ShowPlayable();
+    }
 
     private void SetlistChanged()
     {
@@ -173,7 +191,7 @@ internal sealed class RhythmView
         if (HitSound is not { } sound || RhythmAudio.Now - _struck < ClickEvery)
             return;
         _struck = RhythmAudio.Now;
-        _audio.Strike(sound, RhythmRun.SoundVolume * PlayerSettingsSystem.RhythmHitVolume / 100f);
+        _audio.Strike(sound);
     }
 
     private void OnClick(string name, string text, Action act, bool quiet = false)
@@ -218,7 +236,16 @@ internal sealed class RhythmView
         var settings = Locale.Text("WOMENACE::ui/rhythm/settings", "Settings");
         var songs = Locale.Text("WOMENACE::ui/rhythm/songs", "Song list");
         var retry = Locale.Text("WOMENACE::ui/rhythm/retry", "Retry");
+        var next = Locale.Text("WOMENACE::ui/rhythm/next", "Next");
         OnClick("close", close, _leave);
+        OnClick("tab-dances", Locale.Text("WOMENACE::ui/rhythm/dances", "Dances"), () => ShowTab(maps: false));
+        OnClick("tab-maps", Locale.Text("WOMENACE::ui/rhythm/osu_maps", "osu! maps"), () => ShowTab(maps: true));
+        var folder = Locale.Text("WOMENACE::ui/rhythm/open_folder", "Open folder");
+        OnClick("folder-open", folder, () => _maps.OpenFolder());
+        OnClick("maps-open", folder, () => _maps.OpenFolder());
+        var rescan = Locale.Text("WOMENACE::ui/rhythm/rescan_folder", "Rescan folder");
+        OnClick("folder-rescan", rescan, () => _maps.Rescan());
+        OnClick("maps-rescan", rescan, () => _maps.Rescan());
         OnClick("play", Locale.Text("WOMENACE::ui/rhythm/play", "Play"), PlayChosen);
         OnClick("howto-open", Locale.Text("WOMENACE::ui/rhythm/howto", "How to play"), ShowHowTo);
         OnClick("settings-open", settings, ShowSettings);
@@ -232,8 +259,10 @@ internal sealed class RhythmView
         OnHold("music-less", () => ChangeMusicVolume(-VolumeStep));
         OnHold("music-more", () => ChangeMusicVolume(VolumeStep));
         OnClick("sound-off", Locale.Text("WOMENACE::ui/rhythm/off", "Off"), () => ChangeHitSound("off"));
+        OnClick("sound-click", Locale.Text("WOMENACE::ui/rhythm/click", "Click"), () => ChangeHitSound("click"), quiet: true);
         OnClick("sound-clap", Locale.Text("WOMENACE::ui/rhythm/clap", "Clap"), () => ChangeHitSound("clap"), quiet: true);
-        OnClick("sound-glass", Locale.Text("WOMENACE::ui/rhythm/glass", "Glass"), () => ChangeHitSound("glass"), quiet: true);
+        OnClick("sound-tick", Locale.Text("WOMENACE::ui/rhythm/tick", "Tick"), () => ChangeHitSound("tick"), quiet: true);
+        OnClick("sound-rim", Locale.Text("WOMENACE::ui/rhythm/rim", "Rim"), () => ChangeHitSound("rim"), quiet: true);
         OnHold("hits-less", () => ChangeHitVolume(-VolumeStep), quiet: true);
         OnHold("hits-more", () => ChangeHitVolume(VolumeStep), quiet: true);
         OnClick("screen-off", Locale.Text("WOMENACE::ui/rhythm/off", "Off"), () => ShowStageScreen(false));
@@ -242,13 +271,18 @@ internal sealed class RhythmView
         {
             PlayerSettingsSystem.RhythmKeys = PlayerSettingsSystem.RhythmKeysDefault;
             ShowSettings();
+            ShowSample();
         });
         OnClick("result-offset", null, TakeOffset);
+        OnClick("result-speed", null, TakeSpeed);
         Menu("howto",
             ("close", close, ShowSongs),
-            ("next", Locale.Text("WOMENACE::ui/rhythm/next", "Next"), ShowScoring));
-        Menu("scoring",
+            ("next", next, ShowTiming));
+        Menu("timing",
             ("back", back, ShowHowTo),
+            ("next", next, ShowScoring));
+        Menu("scoring",
+            ("back", back, ShowTiming),
             ("close", close, ShowSongs));
         Menu("pause",
             ("resume", Locale.Text("WOMENACE::ui/rhythm/resume", "Resume"), Resume),
@@ -282,8 +316,10 @@ internal sealed class RhythmView
             "failed" => RhythmScene.Failed,
             "result" => RhythmScene.Result,
             _ => RhythmScene.Backstage,
-        });
+        }, figure: screen != "settings");
         _listening = -1;
+        _down.Rest();
+        _across.Rest();
         PointAt(0);
         UnityEngine.Cursor.visible = screen != "stage";
     }
@@ -335,21 +371,39 @@ internal sealed class RhythmView
         _field?.Raise(false);
         _backdrop.ShowDancers(false);
         StopPlaying();
+        DropMusic();
         Show("songs");
+        ShowTab(_maps.Visible);
+    }
+
+    // The dances, or the player's own songs. The setlist is of the dances, and the folder has its place.
+    internal void ShowTab(bool maps)
+    {
+        _maps.Show(maps);
+        Find("wm-rhythm-tab-dances").EnableInClassList("wm-rhythm-button--at", !maps);
+        Find("wm-rhythm-tab-maps").EnableInClassList("wm-rhythm-button--at", maps);
+        Find("wm-rhythm-list").SetVisible(!maps);
+        Find("wm-rhythm-dances-hint").SetVisible(!maps);
+        Find("wm-rhythm-maps-hint").SetVisible(maps);
+        Find("wm-rhythm-setlist").SetVisible(!maps && _dances != null);
+        Find("wm-rhythm-setlist-hint").SetVisible(!maps && _dances != null);
         ShowUnlocks();
-        _preview.Play(_songs.Song);
+        _preview.Play(Song);
     }
 
     // The songs again, after something that may have unlocked one.
     internal void ShowUnlocks()
     {
         _songs.Refresh();
+        _maps.Refresh();
         _setlist?.Refresh();
         ShowPlayable();
     }
 
     // A locked song can be looked at and heard, but not played.
-    private void ShowPlayable() => Find("wm-rhythm-play").SetEnabled(_scores.Unlocked(_songs.Song));
+    private bool Playable => Song is { } song && _scores.Unlocked(song);
+
+    private void ShowPlayable() => Find("wm-rhythm-play").SetEnabled(Playable);
 
     // ---- how to play ---------------------------------------------------------
 
@@ -359,10 +413,18 @@ internal sealed class RhythmView
         PlayerSettingsSystem.RhythmHowToSeen = true;
         Show("howto");
         PointAt(1);
-        _howTo = new RhythmHowTo(Find("wm-rhythm-howto-notes"), Find("wm-rhythm-howto-holds"), Find("wm-rhythm-howto-meters"), KeyNames());
+        _howTo = new RhythmHowTo(Find("wm-rhythm-howto-notes"), Find("wm-rhythm-howto-holds"), Find("wm-rhythm-howto-meters"), KeyNames(), _backdrop.Sheet);
     }
 
-    // Its second page: how a run is scored and what the score is for.
+    // Its second page: the hands, the timing bar and headphones that play late.
+    internal void ShowTiming()
+    {
+        Show("timing");
+        PointAt(1);
+        _timing = new RhythmTiming(Find("wm-rhythm-timing-hands"), Find("wm-rhythm-timing-presses"), Find("wm-rhythm-timing-music"), KeyNames());
+    }
+
+    // Its third page: how a run is scored and what the score is for.
     internal void ShowScoring()
     {
         Show("scoring");
@@ -390,11 +452,13 @@ internal sealed class RhythmView
 
     private static string[] KeyNames() => Keys().Select(VanillaBinds.Label).ToArray();
 
-    private void ShowSettings()
+    internal void ShowSettings()
     {
         StopPlaying();
+        if (_screen != "settings")
+            ShowSample();
         Show("settings");
-        Text("wm-rhythm-speed").text = PlayerSettingsSystem.RhythmSpeed.ToString("0.0");
+        Text("wm-rhythm-speed").text = Speed(PlayerSettingsSystem.RhythmSpeed);
         Text("wm-rhythm-offset").text = Milliseconds(MusicOffset);
         Text("wm-rhythm-press").text = Milliseconds(PlayerSettingsSystem.RhythmPressOffset);
         Text("wm-rhythm-music").text = Percent(PlayerSettingsSystem.RhythmMusicVolume);
@@ -406,6 +470,8 @@ internal sealed class RhythmView
         Find("wm-rhythm-screen-on").EnableInClassList("wm-rhythm-button--at", PlayerSettingsSystem.RhythmStageScreen);
         ShowKeys();
     }
+
+    private void ShowSample() => _sample = new RhythmSample(Find("wm-rhythm-sample"), Shown.Chart, KeyNames(), _backdrop.Sheet);
 
     private void ShowStageScreen(bool show)
     {
@@ -421,9 +487,7 @@ internal sealed class RhythmView
             _keyButtons[i].text = i == _listening ? "..." : VanillaBinds.Label(keys[i]);
             _keyButtons[i].EnableInClassList("wm-rhythm-button--at", i == _listening);
         }
-        Text("wm-rhythm-settings-note").text = _listening >= 0
-            ? Locale.Text("WOMENACE::ui/rhythm/press_key", "Press a key, or Escape to cancel.")
-            : Locale.Text("WOMENACE::ui/rhythm/offsets_note", "Raise Music offset if the notes come before the music, or lower it if they come after. Press offset changes when a key press counts as on time if you usually press early or late. The results screen can set Press offset for you.");
+        Text("wm-rhythm-settings-note").text = _listening >= 0 ? Locale.Text("WOMENACE::ui/rhythm/press_key", "Press a key, or Escape to cancel.") : "";
     }
 
     private void ChangeSpeed(float by)
@@ -435,17 +499,17 @@ internal sealed class RhythmView
 
     private void ChangeMusicOffset(int by)
     {
-        PlayerSettingsSystem.RhythmMusicOffset = Math.Clamp(MusicOffset + by, -OffsetReach, OffsetReach);
+        PlayerSettingsSystem.RhythmMusicOffset = Math.Clamp(MusicOffset + by, -RhythmJudge.OffsetReach, RhythmJudge.OffsetReach);
         ShowSettings();
     }
 
     private void ChangePressOffset(int by)
     {
-        PlayerSettingsSystem.RhythmPressOffset = Math.Clamp(PlayerSettingsSystem.RhythmPressOffset + by, -OffsetReach, OffsetReach);
+        PlayerSettingsSystem.RhythmPressOffset = Math.Clamp(PlayerSettingsSystem.RhythmPressOffset + by, -RhythmJudge.OffsetReach, RhythmJudge.OffsetReach);
         ShowSettings();
     }
 
-    private static string Milliseconds(int time) => Locale.Format("WOMENACE::ui/rhythm/milliseconds", "{0} ms", time);
+    internal static string Milliseconds(int time) => Locale.Format("WOMENACE::ui/rhythm/milliseconds", "{0} ms", time);
 
     private static string Percent(int volume) => Locale.Format("WOMENACE::ui/rhythm/percent", "{0}%", volume);
 
@@ -484,6 +548,7 @@ internal sealed class RhythmView
             PlayerSettingsSystem.RhythmKeys = string.Join(' ', keys);
             _listening = -1;
             ShowKeys();
+            ShowSample();
             return;
         }
     }
@@ -504,42 +569,67 @@ internal sealed class RhythmView
 
     // Player stands in for the keyboard, and from starts partway, for testing. Neither can be the player's
     // best, unless counts says so.
-    internal void Play(string song = null, double from = 0, Func<RhythmChart, RhythmRun, IRhythmKeys> player = null, bool counts = false)
+    internal void Play(RhythmSong other = null, double from = 0, Func<RhythmChart, RhythmRun, IRhythmKeys> player = null, bool counts = false)
     {
         StopPlaying();
         _preview.Stop();
-        if (song != null)
+        if (other != null)
         {
             _player = player;
             _counts = counts || player == null && from <= 0;
-            _songs.Choose(RhythmSongs.All.First(s => s.Id == song));
+            if (other.Map == null)
+            {
+                _maps.Show(false);
+                _songs.Choose(other);
+            }
         }
-        var chart = _songs.Song.Chart;
+        var song = Song;
+        var chart = song.Chart;
         if (from > 0)
             chart = new RhythmChart(chart.Difficulty, chart.Notes.Where(note => note.Start >= from));
         Show("stage");
         _backdrop.ShowDancers(true);
-        _backdrop.ShowSong(_songs.Song);
+        _backdrop.ShowSong(song);
         HoldFrameRate(true);
         var keys = Keys();
         _input = new RhythmInput(_context, keys);
         var source = new KeySource { Keys = _input };
-        _run = new RhythmRun(_context, _audio, source, _songs.Song, chart, MusicOffset, _player == null ? PlayerSettingsSystem.RhythmPressOffset : 0, from, HitSound);
+        _run = new RhythmRun(_audio, source, MusicOf(song), chart, MusicOffset, _player == null ? PlayerSettingsSystem.RhythmPressOffset : 0, from, HitSound);
         if (_player != null)
             source.Keys = _player(chart, _run);
-        _field = new RhythmField(_root, _run, PlayerSettingsSystem.RhythmSpeed, KeyNames());
-        Text("wm-rhythm-stage-song").text = Text("wm-rhythm-intro-title").text = _songs.Song.Title;
-        Text("wm-rhythm-stage-level").text = Text("wm-rhythm-intro-level").text = RhythmSongList.DifficultyName(_songs.Song);
-        Text("wm-rhythm-intro-artist").text = _songs.Song.Artist;
-        if (RhythmSongList.Cover(_context, _songs.Song) is { } cover)
-            Find("wm-rhythm-intro-cover").style.backgroundImage = new StyleBackground(cover);
+        _field = new RhythmField(_root, _run, PlayerSettingsSystem.RhythmSpeed, KeyNames(), _backdrop.Sheet);
+        Text("wm-rhythm-stage-song").text = Text("wm-rhythm-intro-title").text = song.Title;
+        Text("wm-rhythm-intro-level").text = RhythmSongList.DifficultyName(song);
+        Text("wm-rhythm-stage-artist").text = Text("wm-rhythm-intro-artist").text = song.Artist;
+        var cover = Find("wm-rhythm-intro-cover");
+        var picture = RhythmSongList.Cover(_context, song);
+        cover.SetVisible(picture != null);
+        if (picture != null)
+            cover.style.backgroundImage = new StyleBackground(picture);
+        _root.EnableInClassList("wm-rhythm--practice", song.Map != null);
         Find("wm-rhythm-intro").EnableInClassList("wm-rhythm-intro--in", false);
     }
 
-    // The song's name goes, and the lanes come up.
+    // The music of a song, which is kept for as long as it is played again.
+    private RhythmMusic MusicOf(RhythmSong song)
+    {
+        if (_music is { Missing: false } && _music.Song == song)
+            return _music;
+        DropMusic();
+        return _music = new RhythmMusic(_context, song);
+    }
+
+    private void DropMusic()
+    {
+        _music?.Dispose();
+        _music = null;
+    }
+
+    // The song's name goes, and the lanes come up. One of the player's own songs is made ready behind it.
     private void TickIntro()
     {
-        if (RhythmAudio.Now < _introUntil)
+        var ready = _music.Ready(_audio) || _music.Missing;
+        if (RhythmAudio.Now < _introUntil || !ready)
             return;
         _introUntil = double.NaN;
         _backdrop.ShowDancers(true);
@@ -580,8 +670,14 @@ internal sealed class RhythmView
                 : Locale.Text("WOMENACE::ui/rhythm/failed", "Failed");
             Text("wm-rhythm-failed-say").text = run.Missing
                 ? Locale.Text("WOMENACE::ui/rhythm/no_music", "This song's music file is missing.")
-                : Locale.Format("WOMENACE::ui/rhythm/failed_at", "{0} / {1}",
-                    RhythmSongList.Clock(run.Time), RhythmSongList.Clock(run.Chart.LastEnd));
+                : TroubleSay(run.Judge);
+            var rows = Find("wm-rhythm-failed-rows");
+            rows.Clear();
+            rows.SetVisible(!run.Missing);
+            RhythmResult.Row(rows, Locale.Text("WOMENACE::ui/rhythm/failed_time", "Time"),
+                Locale.Format("WOMENACE::ui/rhythm/failed_at", "{0} / {1}", RhythmSongList.Clock(run.Time), RhythmSongList.Clock(run.Chart.LastEnd)));
+            RhythmResult.Row(rows, RhythmField.GradeName(RhythmGrade.Miss), run.Judge.Count(RhythmGrade.Miss).ToString());
+            RhythmResult.Row(rows, RhythmResult.StraysName(), run.Judge.Strays.ToString());
             return;
         }
         Show("result");
@@ -590,6 +686,7 @@ internal sealed class RhythmView
         var best = Keep(run);
         var unlocked = locked && _scores.Unlocked(harder) ? harder : null;
         _result = new RhythmResult(_root, run, best, unlocked, () => _audio.Tick(_click, ConeVolume));
+        _backdrop.Celebrate(_result.Strength, run.Judge.FullCombo, _result.LastCone);
         _preview.Play(run.Song);
         var better = run.Judge.BetterOffset(run.PressOffset);
         var button = Find("wm-rhythm-result-offset").Cast<Button>();
@@ -597,6 +694,41 @@ internal sealed class RhythmView
         button.SetEnabled(true);
         if (better is { } offset)
             button.text = Locale.Format("WOMENACE::ui/rhythm/set_press_offset", "Set press offset to {0} ms", offset);
+        var faster = FasterNotes(run);
+        Find("wm-rhythm-result-faster").SetVisible(faster != null);
+        var speed = Find("wm-rhythm-result-speed").Cast<Button>();
+        speed.SetEnabled(true);
+        if (faster is { } notes)
+            speed.text = Locale.Format("WOMENACE::ui/rhythm/set_speed", "Set note speed to {0}", Speed(notes));
+    }
+
+    // Why a run failed, and what to do about it.
+    private static string TroubleSay(RhythmJudge judge)
+    {
+        var off = (int)Math.Round(judge.AverageError);
+        return RhythmAdvice.TroubleIn(judge) switch
+        {
+            RhythmTrouble.OffTime when off > 0 => Locale.Format("WOMENACE::ui/rhythm/failed_late", "You pressed {0} ms late on average. Press offset in Settings can correct this.", off),
+            RhythmTrouble.OffTime => Locale.Format("WOMENACE::ui/rhythm/failed_early", "You pressed {0} ms early on average. Press offset in Settings can correct this.", -off),
+            RhythmTrouble.ExtraPresses => Locale.Text("WOMENACE::ui/rhythm/failed_strays", "Too many extra presses. Only press when a note reaches the line."),
+            _ => Locale.Text("WOMENACE::ui/rhythm/failed_misses", "You missed too many notes."),
+        };
+    }
+
+    private static double? FasterNotes(RhythmRun run)
+        => RhythmAdvice.FasterNotes(run.Chart, Math.Round(PlayerSettingsSystem.RhythmSpeed, 1), run.Judge.ShownScore);
+
+    private static string Speed(double speed) => speed.ToString("0.0");
+
+    // Takes the note speed the song just played would have been easier to read at.
+    private void TakeSpeed()
+    {
+        if (_run == null || FasterNotes(_run) is not { } speed)
+            return;
+        PlayerSettingsSystem.RhythmSpeed = (float)speed;
+        var button = Find("wm-rhythm-result-speed").Cast<Button>();
+        button.text = Locale.Format("WOMENACE::ui/rhythm/speed_set", "Note speed set to {0}", Speed(speed));
+        button.SetEnabled(false);
     }
 
     // Takes the offset the song just played would have been on time with.
@@ -604,17 +736,19 @@ internal sealed class RhythmView
     {
         if (_run?.Judge.BetterOffset(_run.PressOffset) is not { } offset)
             return;
-        PlayerSettingsSystem.RhythmPressOffset = Math.Clamp(offset, -OffsetReach, OffsetReach);
+        PlayerSettingsSystem.RhythmPressOffset = offset;
         var button = Find("wm-rhythm-result-offset").Cast<Button>();
         button.text = Locale.Format("WOMENACE::ui/rhythm/press_offset_set", "Press offset set to {0} ms", offset);
         button.SetEnabled(false);
     }
 
-    // Keeps a cleared run with the player's bests, and says whether it beat their best score.
+    // Keeps a cleared run for the campaign and with the player's bests, and says whether it beat their best
+    // score.
     private bool Keep(RhythmRun run)
     {
         if (!_counts)
             return false;
+        _dances?.Clear(run.Song);
         try
         {
             return _scores.Add(run.Song, new RhythmBest(run.Judge.ShownScore, run.Judge.FullCombo));
@@ -659,9 +793,17 @@ internal sealed class RhythmView
             Rebind(keyboard);
         if (_run != null && _screen == "stage")
             TickStage();
+        if (_screen == "songs" && !_maps.Visible)
+            _songs.Tick(RhythmAudio.Now);
+        if (_screen == "songs" && _maps.Visible)
+            _maps.Tick(RhythmAudio.Now);
         if (_screen == "howto")
             _howTo.Tick();
+        if (_screen == "timing")
+            _timing.Tick();
         _preview.Tick();
+        if (_screen == "settings")
+            _sample.Tick(_preview.Time - MusicOffset, _preview.Level, PlayerSettingsSystem.RhythmSpeed);
         _result?.Tick(_preview.Beat);
         TickBackdrop();
         if (keyboard == null)
@@ -699,36 +841,50 @@ internal sealed class RhythmView
         if (_run == null || _screen is not ("stage" or "pause"))
         {
             var on = _screen == "result" ? 1 : 0;
-            _backdrop.Tick(_preview.Beat, _songs.Song.Tempo.Bpm, on, on);
+            _backdrop.Tick(_preview.Beat, Shown, on, on);
             return;
         }
         var life = _run.Judge.Life / RhythmJudge.FullLife;
         var heat = Math.Min(1, _run.Judge.Combo / FullHeat);
-        _backdrop.Tick(_screen == "pause" ? double.NaN : _run.Beat, _run.Song.Tempo.Bpm,
+        _backdrop.Tick(_screen == "pause" ? double.NaN : _run.Beat, _run.Song,
             (0.22 + 0.78 * heat) * Math.Clamp(life * 2.2 - 0.1, 0, 1), heat * Math.Clamp(life * 2, 0, 1));
     }
 
-    // The arrow keys and Enter, on the songs and wherever there is a row of buttons.
+    // The arrow keys and Enter, on the songs and wherever there is a row of buttons. Held arrow keys go on
+    // through the songs.
     private void MenuKeys(Keyboard keyboard)
     {
+        if (!_menus.TryGetValue(_screen, out var menu) && _screen != "songs")
+            return;
         int Along(Key less, Key more) => (keyboard[more].wasPressedThisFrame ? 1 : 0) - (keyboard[less].wasPressedThisFrame ? 1 : 0);
         int down = Along(Key.UpArrow, Key.DownArrow), across = Along(Key.LeftArrow, Key.RightArrow);
         var enter = keyboard[Key.Enter].wasPressedThisFrame || keyboard[Key.NumpadEnter].wasPressedThisFrame;
         if (_screen == "songs")
         {
-            if (down != 0)
-                _songs.Step(down);
-            if (keyboard[Key.Space].wasPressedThisFrame && _setlist is { CanToggle: true })
-                _setlist.Toggle();
-            if (enter && _scores.Unlocked(_songs.Song))
+            var now = RhythmAudio.Now;
+            down = _down.Tick(down, keyboard[Key.UpArrow].isPressed, keyboard[Key.DownArrow].isPressed, now);
+            across = _across.Tick(across, keyboard[Key.LeftArrow].isPressed, keyboard[Key.RightArrow].isPressed, now);
+            if (_maps.Visible)
+            {
+                if (down != 0)
+                    _maps.Step(down);
+                if (across != 0)
+                    _maps.StepFile(across);
+            }
+            else
+            {
+                if (down != 0)
+                    _songs.Step(down);
+                if (keyboard[Key.Space].wasPressedThisFrame && _setlist is { CanToggle: true })
+                    _setlist.Toggle();
+            }
+            if (enter && Playable)
             {
                 Click();
                 PlayChosen();
             }
             return;
         }
-        if (!_menus.TryGetValue(_screen, out var menu))
-            return;
         if (down + across != 0)
         {
             Click();
@@ -786,10 +942,13 @@ internal sealed class RhythmView
             _open = null;
         StopPlaying();
         _preview.Stop();
+        DropMusic();
         _audio.Dispose();
         KeyBinding.IsInputFocused = _inputFocus;
         UnityEngine.Cursor.visible = _cursor;
         _root.RemoveFromHierarchy();
+        OsuPictures.Clear();
+        RhythmMusic.Sweep();
         _left();
     }
 }
@@ -799,7 +958,11 @@ public sealed class RhythmSystem : JiangyuSystem
 {
     internal static RhythmSystem Instance { get; private set; }
 
-    public override void OnInit() => Instance = this;
+    public override void OnInit()
+    {
+        Instance = this;
+        OsuList.MakeFolder(Context);
+    }
 
     public override void OnSceneLoaded(int buildIndex, string sceneName) => RhythmEntrance.Current?.Drop();
 

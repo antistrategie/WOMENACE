@@ -150,6 +150,14 @@ internal sealed class JeepExits
         _arrivals.Clear();
     }
 
+    // Drops the seats that were destroyed. Tick drops the exits and arrivals whose soldiers were.
+    public void Forget()
+    {
+        foreach (var seats in new[] { _seated, _left })
+            foreach (var element in seats.Where(seat => seat.Value.Point == null).Select(seat => seat.Key).ToArray())
+                seats.Remove(element);
+    }
+
     // Whether there is anything for Tick to do.
     public bool Busy => _exits.Count > 0 || _arrivals.Count > 0;
 

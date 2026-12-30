@@ -19,17 +19,13 @@ internal enum RhythmScene
 // out. The screen behind them follows the song. Nothing here changes how the game is played, and nothing moves over the lanes.
 internal sealed class RhythmBackdrop
 {
-    private const int Beams = 5, Motes = 18;
+    private const int Beams = 5;
     // The lamps' places along the stage picture and down it, in panel units from its middle and top.
     private static readonly (float X, float Y, float Lean)[] Lamps = { (-557, 48, -20), (-252, 4, -9), (-21, 2, 0), (235, 4, 9), (555, 48, 20) };
     private const float DimStage = 0.2f;
     private const int DimDancer = 190;
-
-    private sealed class Mote
-    {
-        internal VisualElement Element;
-        internal float Life, Start, Across, Reach, Size;
-    }
+    // Pieces of paper thrown for each step of strength.
+    private const int PaperEach = 26;
 
     // Kept while the game is closed, so the next song to be played brings on someone else.
     private static string _partner;
@@ -38,14 +34,23 @@ internal sealed class RhythmBackdrop
     private readonly VisualElement[] _beams = new VisualElement[Beams], _flares = new VisualElement[Beams];
     private readonly RhythmDancer _beside;
     private readonly RhythmDancer[] _dancers;
-    private readonly Mote[] _motes = new Mote[Motes];
+    private readonly RhythmAir _air = new();
+    private readonly RhythmAirLayer _far, _near;
     private readonly RhythmScreen _screen;
     private RhythmScene _scene;
     private RhythmSong _song;
     private bool _present;
-    private double _shown, _last = RhythmAudio.Now;
+    private double _shown, _drifted, _last = RhythmAudio.Now;
     private double _lit, _heat;
     private int _tint = -1;
+    // The colour of the light in the air, which goes over to the chosen song's.
+    private System.Numerics.Vector3? _colour;
+    private double _thrown = double.MaxValue;
+    private int _pieces;
+    private bool _gold;
+
+    // The sheet of what floats in the air, which the hits throw off sparks from as well.
+    internal Texture2D Sheet { get; }
 
     internal RhythmBackdrop(ModContext context, VisualElement root)
     {
@@ -71,37 +76,30 @@ internal sealed class RhythmBackdrop
                 part.style.opacity = 0f;
             }
         }
-        var dust = Find("dust");
-        var random = new System.Random(7);
-        float Next(double from, double to) => (float)(from + random.NextDouble() * (to - from));
-        for (var i = 0; i < Motes; i++)
-        {
-            var mote = _motes[i] = new Mote
-            {
-                Element = RhythmField.Make("wm-rhythm-mote", dust),
-                Life = Next(5, 9),
-                Start = Next(0, 9),
-                Across = Next(0, 1),
-                Reach = Next(0.45, 1),
-                Size = Next(7, 18),
-            };
-            mote.Element.style.width = mote.Element.style.height = mote.Size;
-            mote.Element.style.left = new StyleLength(new Length(mote.Across * 100f, LengthUnit.Percent));
-        }
+        Sheet = context.Assets.Load<Texture2D>("rhythm__air");
+        if (Sheet == null)
+            context.Log.Warn("rhythm: texture rhythm__air is not in the mod bundles");
+        _far = new RhythmAirLayer(Find("air-far"), Sheet);
+        _near = new RhythmAirLayer(Find("air-near"), Sheet);
     }
 
-    internal void Show(RhythmScene scene)
+    // Figure is whether Yoohee is in the picture, where the scene has her at all.
+    internal void Show(RhythmScene scene, bool figure = true)
     {
+        _figure.SetVisible(figure && scene is (RhythmScene.Backstage or RhythmScene.Result));
         if (scene == _scene && _shown > 0)
             return;
         _scene = scene;
         _shown = RhythmAudio.Now;
         foreach (var value in Enum.GetValues<RhythmScene>())
             _root.EnableInClassList("wm-rhythm-back--" + value.ToString().ToLowerInvariant(), value == scene);
-        _figure.SetVisible(scene is RhythmScene.Backstage or RhythmScene.Result);
         if (scene == RhythmScene.Backstage)
             _screen.Cut();
     }
+
+    // Throws paper for a cleared song in a moment, more of it the stronger its dance, and gold for a full combo.
+    internal void Celebrate(int strength, bool fullCombo, double after)
+        => (_pieces, _gold, _thrown) = (strength * PaperEach, fullCombo, RhythmAudio.Now + after);
 
     internal string Partner => _beside.Name;
     internal RhythmScreen Screen => _screen;
@@ -124,37 +122,28 @@ internal sealed class RhythmBackdrop
         _floor.EnableInClassList("wm-rhythm-dancers--away", !show);
     }
 
-    // Beat is where the song is, in beats, and NaN when nothing plays. Lit is how far the stage's
-    // lamps are up and heat how much they move, both 0 to 1, and both are eased towards.
-    internal void Tick(double beat, double bpm, double lit, double heat)
+    // Beat is where the song that is playing or chosen is, in beats, and NaN when nothing plays. Lit is how
+    // far the stage's lamps are up and heat how much they move, both 0 to 1, and both are eased towards.
+    internal void Tick(double beat, RhythmSong song, double lit, double heat)
     {
         var now = RhythmAudio.Now;
         var step = Math.Min(now - _last, 0.1);
         _last = now;
         _lit += (lit - _lit) * (1 - Math.Exp(-step * 2.6));
         _heat += (heat - _heat) * (1 - Math.Exp(-step * 2.6));
-        Drift(now);
+        Drift(now, beat, song, step);
         if (_scene == RhythmScene.Backstage)
             return;
-        var pulse = Pulse(beat);
+        var pulse = RhythmTempo.Pulse(beat);
         Light(double.IsNaN(beat) ? now : beat, pulse);
         _screen.Tick(_scene == RhythmScene.Stage && _present, _song == null ? double.NaN : _song.Tempo.TimeOf(beat), pulse, _lit, now, step);
         foreach (var dancer in _dancers)
             switch (_scene)
             {
                 case RhythmScene.Failed: dancer.Fall(now - _shown); break;
-                case RhythmScene.Stage when !double.IsNaN(beat): dancer.Dance(beat, bpm); break;
+                case RhythmScene.Stage when !double.IsNaN(beat): dancer.Dance(beat, song.Tempo.Bpm); break;
                 default: dancer.Idle(now); break;
             }
-    }
-
-    // A beat as something to move by: 1 as it lands and falling away to the next.
-    internal static double Pulse(double beat)
-    {
-        if (double.IsNaN(beat))
-            return 0;
-        var left = 1 - (beat - Math.Floor(beat));
-        return left * left;
     }
 
     private void Light(double beat, double pulse)
@@ -181,19 +170,34 @@ internal sealed class RhythmBackdrop
         }
     }
 
-    // Dust in the light, rising slowly and swaying, more of it to be seen as the lamps come up.
-    private void Drift(double now)
+    // What floats in front of the scene, in the song's colour.
+    private void Drift(double now, double beat, RhythmSong song, double step)
     {
-        var height = _root.layout.height;
-        if (!(height > 1f))
+        var room = _root.layout;
+        if (!(room.height > 1f))
             return;
-        foreach (var mote in _motes)
+        var colour = new System.Numerics.Vector3(song.Colour.Red, song.Colour.Green, song.Colour.Blue);
+        _colour = _colour is { } last ? System.Numerics.Vector3.Lerp(last, colour, (float)(1 - Math.Exp(-step * 3))) : colour;
+        if (_scene == RhythmScene.Stage && now - _drifted < RhythmScreen.PaintSeconds)
+            return;
+        _drifted = now;
+        var air = new RhythmWeather
         {
-            var at = (now + mote.Start) / mote.Life % 1;
-            mote.Element.style.translate = new StyleTranslate(new Translate(
-                (float)Math.Sin(now * 0.4 + mote.Start) * 14f, height * (float)(1.05 - at * mote.Reach)));
-            SetOpacity(mote.Element, Math.Sin(at * Math.PI) * (0.22 + 0.5 * _heat));
-        }
+            Scene = _scene,
+            Width = room.width,
+            Height = room.height,
+            Seconds = now,
+            Beat = beat,
+            Colour = _colour.Value,
+            Heat = _heat,
+            Thrown = now - _thrown,
+            Pieces = _pieces,
+            Gold = _gold,
+        };
+        _air.Far(air, _far.Quads);
+        _air.Near(air, _near.Quads);
+        _far.Draw();
+        _near.Draw();
     }
 
     internal static void SetOpacity(VisualElement element, double opacity)

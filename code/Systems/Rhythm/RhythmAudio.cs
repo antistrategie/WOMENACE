@@ -36,7 +36,8 @@ internal sealed class RhythmAudio : IDisposable
     internal static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
     internal bool Ready => Now - _settled > Warmup;
-    internal bool Started => !double.IsNaN(_zero);
+    // Whether the engine's audio has been started again, which drops what was loaded before.
+    internal bool Settled => !double.IsNaN(_settled);
     internal AudioSource Source => _source;
 
     // Whether the engine's audio may be started again yet, which stops the picture for a moment.
@@ -71,7 +72,7 @@ internal sealed class RhythmAudio : IDisposable
     // was loaded, so nothing is loaded until that has been done, and this asks again if it has to.
     internal bool Load(AudioClip clip)
     {
-        if (double.IsNaN(_settled))
+        if (!Settled)
             return false;
         if (clip.loadState == AudioDataLoadState.Unloaded)
             clip.LoadAudioData();
@@ -98,6 +99,9 @@ internal sealed class RhythmAudio : IDisposable
     // The rhythm game's own setting for its music, over the player's volume.
     private static float MusicVolume => PlayerSettingsSystem.RhythmMusicVolume / 100f;
 
+    // The same for the sound of a key, which is half as loud as it was recorded at the most.
+    private static float HitVolume => 0.5f * PlayerSettingsSystem.RhythmHitVolume / 100f;
+
     // Once a frame for as long as the game is open.
     internal void Sample()
     {
@@ -106,7 +110,7 @@ internal sealed class RhythmAudio : IDisposable
             return;
         var quiet = Mathf.Clamp01((float)(Now - _holdSince) / MuteSeconds);
         AudioListener.volume = _listenerVolume * (1f - quiet);
-        if (quiet < 1f || !MayRestart || !double.IsNaN(_settled))
+        if (quiet < 1f || !MayRestart || Settled)
             return;
         // Shortening the buffer stops every sound for a moment, which is only heard if it is done sooner.
         // The audio clock is another one after it.
@@ -125,8 +129,9 @@ internal sealed class RhythmAudio : IDisposable
             AudioListener.volume = _listenerVolume;
     }
 
-    // Starts the clip at a place in it, in seconds. A place before its start is silence first.
-    internal void Play(AudioClip clip, double from, float volume)
+    // Starts the clip at a place in its song, in seconds. A place before its start is silence first. Begins is
+    // where in the song the clip itself begins, for one that is only a stretch of it.
+    internal void Play(AudioClip clip, double from, float volume, double begins = 0)
     {
         Stop();
         _clock.Settle();
@@ -134,19 +139,18 @@ internal sealed class RhythmAudio : IDisposable
         _source.pitch = 1f;
         _volume = volume * PlayerVolume();
         _source.volume = _volume * MusicVolume * Level;
-        _source.timeSamples = from > 0 ? (int)Math.Round(from * clip.frequency) : 0;
+        _source.timeSamples = from > begins ? (int)Math.Round((from - begins) * clip.frequency) : 0;
         var start = Math.Max(AudioSettings.dspTime, _clock.At(Now)) + Lead;
-        _source.PlayScheduled(start - Math.Min(0, from));
+        _source.PlayScheduled(start - Math.Min(0, from - begins));
         _zero = start - from;
     }
 
-    // The sound of a key, at once and as loud as the music makes it need to be. Each has a voice of its
-    // own, so a fast run does not cut itself short.
-    internal void Strike(AudioClip sound, float volume)
+    // The sound of a key, at once. Each has a voice of its own, so a fast run does not cut itself short.
+    internal void Strike(AudioClip sound)
     {
         var source = _notes[_nextNote++ % NoteVoices];
         source.clip = sound;
-        source.volume = volume * PlayerVolume();
+        source.volume = HitVolume * PlayerVolume();
         source.Play();
     }
 

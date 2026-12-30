@@ -54,7 +54,7 @@ public sealed class PlayerSettingsSystem : JiangyuSystem
         set => Write(_rhythmSpeed, value);
     }
 
-    // What a key press sounds like over the music: off, clap or glass.
+    // What a key press sounds like over the music: off, click, clap, tick or rim.
     public static string RhythmHitSound
     {
         get => _rhythmHitSound?.Value ?? RhythmHitSoundDefault;
@@ -177,7 +177,7 @@ public sealed class PlayerSettingsSystem : JiangyuSystem
             _rhythmSpeed = _category.CreateEntry("RhythmSpeed", RhythmSpeedDefault, "Rhythm game note speed",
                 "How fast the notes fall, from 1 to 12.");
             _rhythmHitSound = _category.CreateEntry("RhythmHitSound", RhythmHitSoundDefault, "Rhythm game hit sound",
-                "What each press sounds like over the music: off, clap or glass.");
+                "What each press sounds like over the music: off, click, clap, tick or rim.");
             _rhythmMusicVolume = _category.CreateEntry("RhythmMusicVolume", RhythmMusicVolumeDefault, "Rhythm game music volume",
                 "In percent, from 0 to 150, on top of the game's own volume settings.");
             _rhythmHitVolume = _category.CreateEntry("RhythmHitVolume", 100, "Rhythm game hit volume",

@@ -5,9 +5,9 @@
 """Turns an osu!mania 4K chart into a song file for the rhythm game.
 
     uv run scripts/rhythm/import_osu.py --id what_am_i_fighting_for \
-        --title "What Am I Fighting For" --artist "AKINO with bless4" \
+        --title "What Am I Fighting For" --artist "AKINO with bless4" --mapper beanpuppy \
         --audio song.flac --tempo -0.5:175 \
-        --chart steady.osu --difficulty normal
+        --chart steady.osu --difficulty beginner
 
 It writes code/Systems/Rhythm/Songs/<id>.txt, which the game embeds, and the music as
 assets/audio/rhythm/<id>.ogg, and reports what it changed. The volume it writes brings every song to
@@ -38,7 +38,7 @@ import tempo as tempos
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SONGS = REPO / "code/Systems/Rhythm/Songs"
 MUSIC = REPO / "assets/audio/rhythm"
-DIFFICULTIES = ("easy", "normal", "hard")
+DIFFICULTIES = ("beginner", "easy", "normal")
 LANES = 4
 # The parts of a beat charts are written in.
 DIVISIONS = (4, 3, 8, 6)
@@ -193,6 +193,7 @@ def main():
     parser.add_argument("--id", required=True)
     parser.add_argument("--title", required=True)
     parser.add_argument("--artist", required=True)
+    parser.add_argument("--mapper", required=True, help="who made the chart, for the song list")
     parser.add_argument("--audio", required=True, type=pathlib.Path)
     tempos.add_argument(parser)
     parser.add_argument("--chart", required=True, type=pathlib.Path)
@@ -207,7 +208,7 @@ def main():
     loud = loudness(args.audio)
     volume = min(1.0, 10 ** ((LOUDNESS - loud) / 20))
     print(f"{args.title}: sound ends at {end / 1000:.1f} s, {loud:.1f} LUFS, played at {volume:.2f}")
-    lines = [f"title {args.title}", f"artist {args.artist}", *tempo.lines(),
+    lines = [f"title {args.title}", f"artist {args.artist}", f"mapper {args.mapper}", *tempo.lines(),
              f"volume {volume:.3f}", f"preview {args.preview:g}", f"colour {args.colour}"]
     notes, shift, late, crowded, shortened = convert(read_notes(args.chart), tempo, end)
     notes, odd, dropped, stayed = onto_sixteenths(notes, tempo, attacks(args.audio))

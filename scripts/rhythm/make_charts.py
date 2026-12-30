@@ -6,7 +6,7 @@
 It runs in ensomi's own environment (https://github.com/ensomi-labs/ensomi-model, with the released
 model from https://huggingface.co/sed-i/ensomi-r2), and import_osu.py turns what it writes into a
 song. A song has one chart, so --pace names the pace it wants, and leaving it out makes them all to
-choose from. A hard song is made at the pace "quick", and --star says how hard: 2.3 comes to about 6
+choose from. A normal song is made at the pace "quick", and --star says how hard: 2.3 comes to about 6
 notes a second and 3.2 to about 10, and the busier the song, the more.
 
 ensomi learned from charts of two stars and up, and its easiest is far too fast for someone new to
@@ -86,10 +86,13 @@ def load(model):
 
 def listen(system, audio, tempo):
     """What ensomi hears in the song, on the song's measured beat."""
-    from ensomi_model.audio_rows.grid import LAG_MS, corrected_grid
+    from ensomi_model.audio_rows import grid as grids
     prepared = system.rows.prepare(str(audio))
-    grid, seg = corrected_grid(
-        [(at - EARLY + LAG_MS, 60000 / bpm) for at, bpm in zip(tempo.at, tempo.bpm)], prepared["song_ms"])
+    # ensomi takes a tempo near a whole number to be that number, which is wrong for one that was measured:
+    # at 148.25 beats a minute its notes would be a 16th off the music every minute.
+    grids.BPM_ROUNDING = 0
+    grid, seg = grids.corrected_grid(
+        [(at - EARLY + grids.LAG_MS, 60000 / bpm) for at, bpm in zip(tempo.at, tempo.bpm)], prepared["song_ms"])
     return dict(prepared, grid=grid, seg=seg)
 
 

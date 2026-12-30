@@ -49,10 +49,10 @@ internal sealed class RhythmJudge
     private const int StrayReach = 1000;
 
     // Set by the simulated players in tests/Rhythm: a masher fails whatever the chart, and a player
-    // who hits four notes in five gets through. An easy song forgives more, for someone who has never
+    // who hits four notes in five gets through. A beginner song forgives more, for someone who has never
     // played one of these, who gets through on two notes in three.
     internal const double FullLife = 100;
-    private const double MissCost = 2, EasyMissCost = 1;
+    private const double MissCost = 2, BeginnerMissCost = 1;
     private const double StrayCost = 1;
     private const double HitGain = 0.72;
     private const double NearGain = 0.36;
@@ -75,8 +75,9 @@ internal sealed class RhythmJudge
     // The fewest hits that say anything of the player's offset, and the least it is worth changing by.
     private const int OffsetHits = 30;
     private const double OffsetWorth = 5;
+    // The furthest either offset can be set, in milliseconds.
+    internal const int OffsetReach = 500;
 
-    private readonly RhythmWindows _windows = RhythmWindows.Standard;
     private readonly Lane[] _lanes = new Lane[RhythmChart.Lanes];
     private readonly int[] _counts = new int[4];
     private int _near;
@@ -93,6 +94,9 @@ internal sealed class RhythmJudge
     internal int BestCombo { get; private set; }
     internal int Judged { get; private set; }
     internal int Strays { get; private set; }
+    // The life each has cost over the run, whatever was won back since.
+    internal double LostToMisses { get; private set; }
+    internal double LostToStrays { get; private set; }
     internal bool Finished => Judged == _chart.Judgements;
     // The combo ran from the first note to the last. Letting go of a hold ends it, even one picked up again.
     internal bool FullCombo => Finished && BestCombo == _chart.Judgements;
@@ -107,12 +111,16 @@ internal sealed class RhythmJudge
     // sits near zero.
     internal double AverageError => _errors.Count == 0 ? 0 : _errors.Average();
     // The press offset that would have had the run's hits on time, given the one it was played with.
-    // Null when it is as good as right, or too few notes were hit to say.
+    // Null when it is as good as right, or cannot be set any further, or too few notes were hit to say.
     internal int? BetterOffset(double offset)
-        => _errors.Count < OffsetHits || Math.Abs(AverageError) < OffsetWorth ? null : (int)Math.Round(offset + AverageError);
+    {
+        if (_errors.Count < OffsetHits || Math.Abs(AverageError) < OffsetWorth)
+            return null;
+        var better = Math.Clamp((int)Math.Round(offset + AverageError), -OffsetReach, OffsetReach);
+        return better == offset ? null : better;
+    }
     // How late each hit was, for the results to draw.
     internal IReadOnlyList<double> Errors => _errors;
-    internal RhythmWindows Windows => _windows;
 
     internal RhythmJudge(RhythmChart chart)
     {
@@ -159,7 +167,7 @@ internal sealed class RhythmJudge
                     break;
                 var index = lane.Notes[lane.Next];
                 var note = _chart.Notes[index];
-                if (now <= note.Start + _windows.Good)
+                if (now <= note.Start + RhythmWindows.Standard.Good)
                     break;
                 lane.Given = note.Start;
                 TakeHead(i, lane, RhythmGrade.Miss, pressed: false, error: 0);
@@ -177,7 +185,7 @@ internal sealed class RhythmJudge
         if (lane.Hold >= 0)
         {
             // Back onto a hold that was let go of, unless the press is good for the note after it.
-            if (target < 0 || Math.Abs(now - _chart.Notes[lane.Notes[target]].Start) > _windows.Good)
+            if (target < 0 || Math.Abs(now - _chart.Notes[lane.Notes[target]].Start) > RhythmWindows.Standard.Good)
             {
                 lane.Held = true;
                 lane.GraceUntil = double.NaN;
@@ -198,11 +206,11 @@ internal sealed class RhythmJudge
             if (Failed)
                 return;
             var error = now - _chart.Notes[lane.Notes[target]].Start;
-            var grade = _windows.Grade(error);
+            var grade = RhythmWindows.Standard.Grade(error);
             TakeHead(laneIndex, lane, grade, pressed: true, error);
             return;
         }
-        if (now <= lane.Given + _windows.Good + LateGrace)
+        if (now <= lane.Given + RhythmWindows.Standard.Good + LateGrace)
         {
             lane.Given = double.NaN;
             return;
@@ -210,8 +218,10 @@ internal sealed class RhythmJudge
         var costs = NoteWithin(now, StrayReach);
         Strays++;
         Strayed?.Invoke(laneIndex, costs);
-        if (costs)
-            Lose(StrayCost);
+        if (!costs)
+            return;
+        LostToStrays += StrayCost;
+        Lose(StrayCost);
     }
 
     internal void Release(int laneIndex, double now)
@@ -244,10 +254,10 @@ internal sealed class RhythmJudge
         if (lane.Next >= lane.Notes.Count)
             return -1;
         var error = now - _chart.Notes[lane.Notes[lane.Next]].Start;
-        if (error < -(_windows.Good + EarlyMiss))
+        if (error < -(RhythmWindows.Standard.Good + EarlyMiss))
             return -1;
-        if (error > _windows.Great && lane.Next + 1 < lane.Notes.Count
-            && Math.Abs(now - _chart.Notes[lane.Notes[lane.Next + 1]].Start) <= _windows.Perfect)
+        if (error > RhythmWindows.Standard.Great && lane.Next + 1 < lane.Notes.Count
+            && Math.Abs(now - _chart.Notes[lane.Notes[lane.Next + 1]].Start) <= RhythmWindows.Standard.Perfect)
             return lane.Next + 1;
         return lane.Next;
     }
@@ -304,8 +314,11 @@ internal sealed class RhythmJudge
         Marked?.Invoke(mark);
         if (mark.Grade == RhythmGrade.Miss)
         {
-            if (costs)
-                Lose(_chart.Difficulty == RhythmDifficulty.Easy ? EasyMissCost : MissCost);
+            if (!costs)
+                return;
+            var cost = _chart.Difficulty == RhythmDifficulty.Beginner ? BeginnerMissCost : MissCost;
+            LostToMisses += cost;
+            Lose(cost);
         }
         else
             Life = Math.Min(FullLife, Life + (mark.Grade == RhythmGrade.Good ? NearGain : HitGain));

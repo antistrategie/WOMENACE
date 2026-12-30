@@ -101,7 +101,7 @@ internal sealed class RhythmSetlist
         var refusal = _setlist.Refusal(chosen);
         _say.text = refusal switch
         {
-            DanceRefusal.NotCleared => Locale.Text("WOMENACE::ui/rhythm/setlist_not_cleared", "Clear this song to add it."),
+            DanceRefusal.NotCleared => Locale.Text("WOMENACE::ui/rhythm/setlist_not_cleared", "Clear this song in this campaign to add it."),
             DanceRefusal.NotLearned => Locale.Format("WOMENACE::ui/rhythm/setlist_not_learned", "Yoohee needs the {0} perk for this dance.",
                 RhythmSongList.PerkName(RhythmSongs.BuffOf(chosen))),
             DanceRefusal.Full => Locale.Text("WOMENACE::ui/rhythm/setlist_full", "The setlist is full."),
