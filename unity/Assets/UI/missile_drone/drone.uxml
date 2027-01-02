@@ -1,0 +1,91 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="missile_drone.uss" />
+    <ui:VisualElement name="wm-md" class="wm-md-fill" picking-mode="Ignore">
+        <ui:VisualElement name="wm-md-catcher" class="wm-md-fill" picking-mode="Position" />
+        <ui:VisualElement name="wm-md-canvas" class="wm-md-canvas" picking-mode="Ignore">
+            <ui:VisualElement class="wm-md-fill wm-md-tint" picking-mode="Ignore" />
+            <ui:VisualElement name="wm-md-marks" class="wm-md-fill" picking-mode="Ignore" />
+
+            <ui:VisualElement class="wm-md-bar" style="top: 0; height: 43px;" picking-mode="Ignore" />
+            <ui:VisualElement class="wm-md-bar" style="bottom: 0; height: 39px;" picking-mode="Ignore" />
+            <ui:VisualElement class="wm-md-corner" style="left: 35px; top: 48px;" picking-mode="Ignore" />
+            <ui:VisualElement class="wm-md-corner wm-md-turned" style="right: 35px; top: 48px;" picking-mode="Ignore" />
+            <ui:VisualElement class="wm-md-corner" style="left: 35px; bottom: 41px;" picking-mode="Ignore" />
+            <ui:VisualElement class="wm-md-corner wm-md-turned" style="right: 35px; bottom: 41px;" picking-mode="Ignore" />
+
+            <ui:VisualElement class="wm-md-anchor" style="top: 46px;" picking-mode="Ignore">
+                <ui:VisualElement class="wm-md-axis-window" picking-mode="Ignore">
+                    <ui:VisualElement name="wm-md-axis" class="wm-md-axis" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="wm-md-readout" class="wm-md-readout" picking-mode="Ignore">
+                <ui:Label name="wm-md-heading" class="wm-md-small" picking-mode="Ignore" />
+                <ui:Label name="wm-md-altitude" class="wm-md-small" picking-mode="Ignore" />
+                <ui:Label name="wm-md-grid" class="wm-md-small" picking-mode="Ignore" />
+                <ui:Label name="wm-md-zoom" class="wm-md-small" picking-mode="Ignore" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="wm-md-ruler" style="left: 35px;" picking-mode="Ignore">
+                <ui:VisualElement class="wm-md-ruler-scale" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle" style="right: -3px; top: 106px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle" style="right: -3px; top: 115px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle" style="right: -3px; top: 186px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle" style="right: -3px; top: 249px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle" style="right: -3px; top: 259px;" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-md-zoom-caret" class="wm-md-caret" style="left: -11px;" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wm-md-ruler" style="right: 35px;" picking-mode="Ignore">
+                <ui:VisualElement class="wm-md-ruler-scale wm-md-mirrored" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle wm-md-mirrored" style="left: -3px; top: 33px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle wm-md-mirrored" style="left: -3px; top: 43px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle wm-md-mirrored" style="left: -3px; top: 106px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle wm-md-mirrored" style="left: -3px; top: 177px;" picking-mode="Ignore" />
+                <ui:VisualElement class="wm-md-triangle wm-md-mirrored" style="left: -3px; top: 186px;" picking-mode="Ignore" />
+                <ui:VisualElement name="wm-md-altitude-caret" class="wm-md-caret wm-md-mirrored" style="right: -11px;" picking-mode="Ignore" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="wm-md-scope" class="wm-md-anchor" style="top: 360px;" picking-mode="Ignore">
+                <ui:VisualElement class="wm-md-scope-half" style="left: -144px;" picking-mode="Ignore">
+                    <ui:VisualElement class="wm-md-scope-line" style="left: -34px; top: 10px; height: 205px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-md-scope-line" style="left: -53px; top: -1px; height: 227px;" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-md-scope-half wm-md-mirrored" style="left: 0;" picking-mode="Ignore">
+                    <ui:VisualElement class="wm-md-scope-line" style="left: -34px; top: 10px; height: 205px;" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-md-scope-line" style="left: -53px; top: -1px; height: 227px;" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="wm-md-warning" class="wm-md-text wm-md-centre wm-md-warning" style="left: -200px; top: 128px; width: 400px;" picking-mode="Ignore" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="wm-md-missile" picking-mode="Ignore" />
+            <ui:Label name="wm-md-rounds" class="wm-md-text wm-md-rounds" picking-mode="Ignore" />
+
+            <ui:VisualElement name="wm-md-controls" class="wm-md-panel" picking-mode="Ignore">
+                <ui:VisualElement class="wm-md-row" picking-mode="Ignore">
+                    <ui:Label name="@WOMENACE::ui/missile_drone/optics" text="Display" class="wm-md-row-label" picking-mode="Ignore" />
+                    <ui:Label name="wm-md-optics" class="wm-md-row-value" picking-mode="Ignore" />
+                    <ui:Label name="wm-md-optics-key" class="wm-md-key" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-md-row" picking-mode="Ignore">
+                    <ui:Label name="@WOMENACE::ui/missile_drone/mode" text="Mode" class="wm-md-row-label" picking-mode="Ignore" />
+                    <ui:Label name="wm-md-mode" class="wm-md-row-value" picking-mode="Ignore" />
+                    <ui:Label name="wm-md-mode-key" class="wm-md-key" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-md-row" picking-mode="Ignore">
+                    <ui:Label name="@WOMENACE::ui/missile_drone/exit" text="Close" class="wm-md-row-label" picking-mode="Ignore" />
+                    <ui:VisualElement class="wm-md-row-value" picking-mode="Ignore" />
+                    <ui:Label name="wm-md-exit-key" class="wm-md-key" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="wm-md-fire-outer" picking-mode="Ignore">
+                    <ui:VisualElement class="wm-md-fire-inner" picking-mode="Ignore">
+                        <ui:VisualElement class="wm-md-fire" picking-mode="Ignore">
+                            <ui:Label name="@WOMENACE::ui/missile_drone/fire" text="Fire" class="wm-md-fire-label" picking-mode="Ignore" />
+                            <ui:Label name="wm-md-fire-key" class="wm-md-key" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="wm-md-hint" class="wm-md-text wm-md-hint" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

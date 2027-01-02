@@ -32,6 +32,7 @@ internal sealed class FalconerTakeover
     private const float RevealInterval = 0.5f;
 
     private static readonly HashSet<IntPtr> HeldOwners = new();
+    private static int _turnHolds;
 
     private readonly IModLog _log;
     private readonly string _name;
@@ -39,6 +40,7 @@ internal sealed class FalconerTakeover
     private Actor _viewer;
     private Actor _busyOwner;
     private Skill _busySkill;
+    private bool _holdsTurn;
     private TacticalCamera _tacticalCamera;
     private bool _tacticalCamEnabled;
     private Vector3 _camPos;
@@ -68,7 +70,11 @@ internal sealed class FalconerTakeover
     public Camera Camera { get; private set; }
     public bool Held => Camera != null;
 
-    internal static bool AnyHeld => HeldOwners.Count > 0;
+    // What the game hears with. It stands still while the tactical camera is off, and the camera
+    // places it again in its first frame back.
+    public GameObject Listener => _tacticalCamera != null ? _tacticalCamera.GetAudioListenerObject() : null;
+
+    internal static bool AnyHeld => HeldOwners.Count > 0 || _turnHolds > 0;
     internal static bool IsTurnHeldFor(Actor actor) => actor != null && HeldOwners.Contains(actor.Pointer);
 
     // The far clip the view draws to, never nearer than the tactical camera's own.
@@ -77,8 +83,9 @@ internal sealed class FalconerTakeover
     // Takes the screen for a view seen by viewer. Hands everything back and returns false if any
     // part fails, so the caller spends nothing on a view that never opened. When busyOwner and
     // busySkill are given, marks the skill busy in MENACE until End() so Auto End Turn never
-    // ends the squad's turn while the view or flight is still active.
-    public bool Begin(Actor viewer, float farClip, Actor busyOwner = null, Skill busySkill = null)
+    // ends the squad's turn while the view or flight is still active. A view that belongs to no
+    // squad holds the player's turn with holdsTurn instead.
+    public bool Begin(Actor viewer, float farClip, Actor busyOwner = null, Skill busySkill = null, bool holdsTurn = false)
     {
         var cam = Camera.main;
         if (cam == null || Held)
@@ -87,6 +94,11 @@ internal sealed class FalconerTakeover
         {
             Camera = cam;
             _viewer = viewer;
+            if (holdsTurn)
+            {
+                _holdsTurn = true;
+                _turnHolds++;
+            }
             if (busyOwner != null)
             {
                 _busyOwner = busyOwner;
@@ -190,6 +202,11 @@ internal sealed class FalconerTakeover
         Camera = null;
         _tacticalCamera = null;
         _viewer = null;
+        if (_holdsTurn)
+        {
+            _holdsTurn = false;
+            _turnHolds--;
+        }
         var busyOwner = _busyOwner;
         var busySkill = _busySkill;
         _busyOwner = null;

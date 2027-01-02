@@ -624,7 +624,7 @@ public sealed class FalconerCameraFeedSystem : JiangyuSystem
         return useLut;
     }
 
-    private static bool IsNightMission()
+    internal static bool IsNightMission()
     {
         try
         {

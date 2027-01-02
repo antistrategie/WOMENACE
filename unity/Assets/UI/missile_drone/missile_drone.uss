@@ -1,0 +1,271 @@
+/* The Missile Drone's view: GFL2's own missile display, each size two thirds of the client's 1920 by
+   1080 units. The canvas is 720 units tall and code scales it to the screen, so a size here is the
+   same share of the screen at any resolution. */
+
+.wm-md-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.wm-md-canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 720px;
+    transform-origin: left top;
+}
+
+/* GFL2 tints its picture twice as much. Here the picture is what the player aims by. */
+.wm-md-tint {
+    background-color: rgba(0, 60, 82, 0.32);
+}
+
+.wm-md-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background-color: rgba(0, 0, 0, 0.8);
+}
+
+.wm-md-corner {
+    position: absolute;
+    width: 104px;
+    height: 8px;
+    background-image: url("frame2.png");
+}
+
+.wm-md-turned {
+    rotate: 180deg;
+}
+
+.wm-md-mirrored {
+    scale: -1 1;
+}
+
+/* Everything in it is placed from the middle of the screen. */
+.wm-md-anchor {
+    position: absolute;
+    left: 50%;
+    width: 0;
+    height: 0;
+}
+
+.wm-md-axis-window {
+    position: absolute;
+    left: -296px;
+    top: 0;
+    width: 592px;
+    height: 12px;
+    overflow: hidden;
+}
+
+.wm-md-axis {
+    position: absolute;
+    top: 2px;
+    width: 1103px;
+    height: 8px;
+    background-image: url("axis2.png");
+}
+
+.wm-md-ruler {
+    position: absolute;
+    top: 210px;
+    width: 23px;
+    height: 300px;
+}
+
+.wm-md-ruler-scale {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 23px;
+    height: 300px;
+    background-image: url("ruler.png");
+    opacity: 0.5;
+}
+
+.wm-md-triangle {
+    position: absolute;
+    width: 6px;
+    height: 8px;
+    background-image: url("ruler_triangle.png");
+}
+
+.wm-md-caret {
+    position: absolute;
+    width: 24px;
+    height: 10px;
+    background-image: url("ruler_lab.png");
+}
+
+.wm-md-scope-half {
+    position: absolute;
+    top: -113px;
+    width: 144px;
+    height: 226px;
+    background-image: url("missile_scope.png");
+    opacity: 0.85;
+}
+
+.wm-md-scope-line {
+    position: absolute;
+    width: 2px;
+    background-image: url("mg_scope_line.png");
+    -unity-slice-top: 10;
+    -unity-slice-bottom: 10;
+}
+
+.wm-md-missile {
+    position: absolute;
+    right: 86px;
+    top: 106px;
+    width: 102px;
+    height: 38px;
+    background-image: url("missile_icon.png");
+}
+
+.wm-md-text {
+    position: absolute;
+    -unity-font-definition: url("../fonts/Jura-Bold-SDF.asset");
+    font-size: 15px;
+    color: rgb(255, 255, 255);
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+    white-space: nowrap;
+    padding: 0;
+    margin: 0;
+}
+
+
+.wm-md-centre {
+    -unity-text-align: upper-center;
+}
+
+
+.wm-md-warning {
+    color: rgb(255, 190, 70);
+}
+
+.wm-md-hint {
+    left: 0;
+    right: 0;
+    bottom: 64px;
+    -unity-text-align: upper-center;
+}
+
+.wm-md-readout {
+    position: absolute;
+    left: 50%;
+    bottom: 40px;
+    width: 552px;
+    height: 14px;
+    margin-left: -276px;
+    padding: 0 12px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    background-color: rgba(255, 255, 255, 0.32);
+}
+
+.wm-md-small {
+    -unity-font-definition: url("../fonts/Jura-Bold-SDF.asset");
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: rgb(255, 255, 255);
+    white-space: nowrap;
+    padding: 0;
+    margin: 0;
+}
+
+.wm-md-rounds {
+    right: 86px;
+    top: 150px;
+    font-size: 18px;
+}
+
+/* The drone's controls, in the place and the look of GFL2's own confirm button. */
+.wm-md-panel {
+    position: absolute;
+    right: 23px;
+    bottom: 47px;
+    width: 233px;
+}
+
+.wm-md-row {
+    height: 26px;
+    margin: 0 11px 3px 11px;
+    padding: 0 10px;
+    background-color: rgba(0, 0, 0, 0.45);
+    border-width: 0;
+    border-radius: 0;
+    flex-direction: row;
+    align-items: center;
+}
+
+.wm-md-row-label,
+.wm-md-row-value,
+.wm-md-key,
+.wm-md-fire-label {
+    -unity-font-definition: url("../fonts/Jura-Bold-SDF.asset");
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.65);
+    padding: 0;
+    margin: 0;
+}
+
+.wm-md-row-label {
+    width: 66px;
+    -unity-text-align: middle-left;
+}
+
+.wm-md-row-value {
+    flex-grow: 1;
+    color: rgb(255, 255, 255);
+    -unity-text-align: middle-left;
+}
+
+.wm-md-fire-outer {
+    margin-top: 2px;
+    padding: 9px;
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.wm-md-fire-inner {
+    padding: 2px;
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.4);
+}
+
+.wm-md-fire {
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    background-color: rgba(255, 255, 255, 0.72);
+    border-width: 0;
+    border-radius: 0;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+}
+
+.wm-md-fire-label {
+    font-size: 19px;
+    color: rgb(40, 46, 50);
+    margin-right: 10px;
+}
+
+.wm-md-fire .wm-md-key {
+    color: rgba(40, 46, 50, 0.65);
+}
+
+.wm-md-mark {
+    position: absolute;
+    background-color: rgb(255, 96, 84);
+}
+
+.wm-md-friend {
+    background-color: rgb(120, 210, 255);
+}
